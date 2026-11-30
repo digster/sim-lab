@@ -12,3 +12,5 @@
 - The algorithm language can be anything suitable for that algorithm. For example, it could be python, c, c++, rust etc
 - Try and make a plan for this.
 - Also show a rough sketch of the app that you are planning.
+
+- Present the plan in a way I can comment on it.
