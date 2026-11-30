@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+.venv/
+target/
+
+# Build output
+dist/
+build/
+
+# Environment files (keep the example)
+.env
+.env.*
+!.env.example
+
+# Logs and test artefacts
+*.log
+playwright-report/
+test-results/
+
+# OS and editor files
+.DS_Store
+.idea/
+.vscode/
