@@ -25,13 +25,15 @@ import json
 import mmap
 import os
 import queue
+import shutil
 import struct
+import subprocess
 import sys
 import threading
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Iterator
 
-__all__ = ["Program", "FrameFile", "PointerEvent", "KeyEvent", "connect", "HEADER", "MAGIC"]
+__all__ = ["Program", "FrameFile", "VideoWriter", "PointerEvent", "KeyEvent", "connect", "HEADER", "MAGIC"]
 
 MAGIC = b"SLFR"
 VERSION = 1
@@ -114,6 +116,74 @@ class FrameFile:
         self._map.close()
 
 
+class VideoWriter:
+    """Writes frames into a clip that Sim Lab plays on a loop (``output = "video"``).
+
+    For simulations too slow to watch live: render every frame first, as long
+    as that takes, and the app plays the result. Frames are the same as for
+    :meth:`FrameFile.write`. The clip is written to ``<path>.partial`` and
+    renamed on :meth:`close`, so the app never plays half a file; a newer
+    clip (a re-render) replaces the one playing. Needs ffmpeg.
+
+    Use it as a context manager::
+
+        with lab.video(640, 360, fps=30) as clip:
+            for i in range(120):
+                clip.write(render(i))
+    """
+
+    def __init__(self, path: str, width: int, height: int, fps: float = 30.0) -> None:
+        if width <= 0 or height <= 0 or width % 2 or height % 2:
+            raise ValueError(f"video size must be positive and even, got {width}x{height}")
+        ffmpeg = shutil.which("ffmpeg")
+        if not ffmpeg:
+            raise RuntimeError("ffmpeg is needed to write video output (brew install ffmpeg)")
+        self.width, self.height, self.frames = width, height, 0
+        self._path, self._partial = path, path + ".partial"
+        encoders = subprocess.run([ffmpeg, "-hide_banner", "-encoders"], capture_output=True, text=True).stdout
+        codec = ["-c:v", "libx264", "-crf", "18"] if " libx264 " in encoders else ["-c:v", "mpeg4", "-q:v", "2"]
+        self._proc = subprocess.Popen(
+            [ffmpeg, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba"]
+            + ["-video_size", f"{width}x{height}", "-framerate", str(fps), "-i", "-"]
+            # sRGB frames, converted and tagged as HD video so players show the same colours.
+            + ["-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p"]
+            + ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
+            + codec
+            + ["-movflags", "+faststart", "-f", "mp4", self._partial],
+            stdin=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+
+    def write(self, image: Any) -> None:
+        """Appends one frame: ``(height, width, 3 or 4)`` uint8, or RGBA bytes."""
+        assert self._proc.stdin is not None
+        self._proc.stdin.write(_rgba_bytes(image, self.width, self.height))
+        self.frames += 1
+
+    def close(self) -> None:
+        """Finishes the clip and hands it to the app."""
+        assert self._proc.stdin is not None
+        self._proc.stdin.close()
+        errors = self._proc.stderr.read().decode(errors="replace") if self._proc.stderr else ""
+        if self._proc.wait() != 0 or self.frames == 0:
+            if os.path.exists(self._partial):
+                os.remove(self._partial)
+            raise RuntimeError(f"the clip was not written: {errors.strip() or 'no frames'}")
+        os.replace(self._partial, self._path)
+
+    def __enter__(self) -> "VideoWriter":
+        return self
+
+    def __exit__(self, kind: Any, error: Any, trace: Any) -> None:
+        if kind is None:
+            self.close()
+        else:
+            self._proc.kill()
+            self._proc.wait()
+            if os.path.exists(self._partial):
+                os.remove(self._partial)
+
+
 def _rgba_bytes(image: Any, width: int, height: int) -> bytes | memoryview:
     shape = getattr(image, "shape", None)
     if shape is not None:
@@ -154,6 +224,13 @@ class Program:
         if not path:
             raise RuntimeError("SIMLAB_FRAMES is not set: run this program from Sim Lab")
         return FrameFile(path, width, height)
+
+    def video(self, width: int, height: int, fps: float = 30.0, name: str = "clip.mp4") -> VideoWriter:
+        """A clip in ``$SIMLAB_OUT`` the app plays on a loop (``output = "video"``)."""
+        out = os.environ.get("SIMLAB_OUT")
+        if not out:
+            raise RuntimeError("SIMLAB_OUT is not set: run this program from Sim Lab")
+        return VideoWriter(os.path.join(out, name), width, height, fps)
 
     def param(self, name: str, default: Any = None) -> Any:
         return self.params.get(name, default)

@@ -94,3 +94,28 @@ def test_keys_are_tracked_while_held():
     assert [(e.kind, e.code) for e in events] == [("down", "KeyW"), ("down", "ArrowLeft"), ("up", "KeyW")]
     assert events[1].shift and not events[0].shift
     assert lab.key_down("ArrowLeft") and not lab.key_down("KeyW")
+
+
+@pytest.mark.skipif(not __import__("shutil").which("ffmpeg"), reason="ffmpeg not installed")
+def test_video_clips_appear_only_when_complete(tmp_path, monkeypatch):
+    import subprocess
+
+    monkeypatch.setenv("SIMLAB_OUT", str(tmp_path))
+    lab = simlab.connect(stdin=iter([]), environ={})
+    with lab.video(64, 48, fps=12) as clip:
+        for i in range(12):
+            clip.write(np.full((48, 64, 3), i * 20, np.uint8))
+            assert not (tmp_path / "clip.mp4").exists(), "not before it is complete"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["clip.mp4"]
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames"]
+        + ["-show_entries", "stream=width,height,nb_read_frames", "-of", "csv=p=0", str(tmp_path / "clip.mp4")],
+        capture_output=True,
+        text=True,
+    )
+    assert probe.stdout.strip() == "64,48,12"
+
+
+def test_video_sizes_must_be_even(tmp_path):
+    with pytest.raises(ValueError):
+        simlab.VideoWriter(str(tmp_path / "c.mp4"), 63, 48)
