@@ -1,0 +1,4 @@
+# `cargo test` regenerates the TypeScript types the interface imports
+# (ts-rs writes them when its generated export tests run).
+[env]
+TS_RS_EXPORT_DIR = { value = "app/ui/src/core/bindings", relative = true }

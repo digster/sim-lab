@@ -1,0 +1,550 @@
+//! The two manifest formats: `experiment.toml` and `algorithm.toml`.
+//!
+//! Parsing is strict (`deny_unknown_fields`), so a typo such as `defualt`
+//! is reported instead of silently ignored. Parsing only checks shape;
+//! [`AlgorithmManifest::validate`] checks meaning (runtime/output pairs,
+//! files that exist, parameter ranges) and returns every problem at once,
+//! so one look at the gallery shows everything wrong with a manifest.
+
+use std::collections::HashSet;
+use std::path::{Component, Path};
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::issue::Issue;
+
+/// `experiment.toml`: one experiment, which is a folder of algorithms.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct ExperimentManifest {
+    pub title: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    /// Folder name of the algorithm whose thumbnail represents the
+    /// experiment. Defaults to the first algorithm.
+    #[serde(default)]
+    #[ts(optional)]
+    pub cover: Option<String>,
+}
+
+/// How an algorithm's code becomes output (`docs/PLAN.md` §4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum Runtime {
+    /// WGSL or GLSL compiled and run by the app on its GPU surface.
+    Shader,
+    /// Any program with a command line, run as its own process.
+    Native,
+    /// JavaScript drawn by the interface's web view.
+    Web,
+}
+
+/// What the output pane shows (`docs/PLAN.md` §5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum Output {
+    Surface,
+    Frames,
+    Image,
+    Video,
+    Canvas,
+}
+
+impl Output {
+    /// Whether the output moves while you watch.
+    pub fn motion(self) -> Motion {
+        match self {
+            Output::Surface | Output::Frames | Output::Canvas => Motion::Live,
+            Output::Video => Motion::Clip,
+            Output::Image => Motion::Still,
+        }
+    }
+}
+
+/// The badge on an algorithm card.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum Motion {
+    Live,
+    Clip,
+    Still,
+}
+
+/// One tunable value, shown as a control in the parameters panel and passed
+/// to the algorithm (as a shader uniform, or in `SIMLAB_PARAMS`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(tag = "type", rename_all = "lowercase", deny_unknown_fields)]
+#[ts(export)]
+pub enum ParamSpec {
+    Float {
+        name: String,
+        #[serde(default)]
+        #[ts(optional)]
+        label: Option<String>,
+        min: f64,
+        max: f64,
+        default: f64,
+        #[serde(default)]
+        #[ts(optional)]
+        step: Option<f64>,
+    },
+    Int {
+        name: String,
+        #[serde(default)]
+        #[ts(optional)]
+        label: Option<String>,
+        // JSON carries these as plain numbers; keep TypeScript in step.
+        #[ts(type = "number")]
+        min: i64,
+        #[ts(type = "number")]
+        max: i64,
+        #[ts(type = "number")]
+        default: i64,
+    },
+    Bool {
+        name: String,
+        #[serde(default)]
+        #[ts(optional)]
+        label: Option<String>,
+        default: bool,
+    },
+    /// An sRGB colour written as `"#rrggbb"`.
+    Color {
+        name: String,
+        #[serde(default)]
+        #[ts(optional)]
+        label: Option<String>,
+        default: String,
+    },
+}
+
+impl ParamSpec {
+    pub fn name(&self) -> &str {
+        match self {
+            ParamSpec::Float { name, .. }
+            | ParamSpec::Int { name, .. }
+            | ParamSpec::Bool { name, .. }
+            | ParamSpec::Color { name, .. } => name,
+        }
+    }
+}
+
+/// `algorithm.toml`: one algorithm, which is a folder of source files.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct AlgorithmManifest {
+    pub title: String,
+    #[serde(default)]
+    pub description: String,
+    /// Free-form, shown as a chip: `glsl`, `wgsl`, `rust`, `python`, ...
+    pub language: String,
+    pub runtime: Runtime,
+    pub output: Output,
+    /// Source files shown as tabs in the code pane, relative to the folder.
+    pub files: Vec<String>,
+    /// Native programs: command that builds the program (run in its folder).
+    #[serde(default)]
+    #[ts(optional)]
+    pub build: Option<String>,
+    /// Native programs: command that runs the program (run in its folder).
+    #[serde(default)]
+    #[ts(optional)]
+    pub run: Option<String>,
+    #[serde(default)]
+    pub params: Vec<ParamSpec>,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    /// Sort key within the experiment; lower comes first, then by title.
+    #[serde(default)]
+    #[ts(optional)]
+    pub order: Option<i32>,
+    /// Thumbnail image, relative to the folder. Defaults to the first of
+    /// `thumbnail.png`, `thumbnail.jpg`, `thumbnail.webp` that exists.
+    #[serde(default)]
+    #[ts(optional)]
+    pub thumbnail: Option<String>,
+}
+
+/// Shader files the `shader` runtime understands, by extension.
+pub fn shader_stage(file: &str) -> Option<ShaderStage> {
+    match Path::new(file).extension().and_then(|e| e.to_str()) {
+        Some("frag") => Some(ShaderStage::GlslFragment),
+        Some("vert") => Some(ShaderStage::GlslVertex),
+        Some("wgsl") => Some(ShaderStage::Wgsl),
+        _ => None,
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShaderStage {
+    GlslVertex,
+    GlslFragment,
+    /// One WGSL module holding `fs_main` and, optionally, `vs_main`.
+    Wgsl,
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("{message}")]
+pub struct ParseError {
+    pub message: String,
+}
+
+fn parse<T: for<'de> Deserialize<'de>>(text: &str) -> Result<T, ParseError> {
+    toml::from_str(text).map_err(|e| ParseError {
+        // toml's message already names the line and column.
+        message: e.to_string().trim().to_owned(),
+    })
+}
+
+impl ExperimentManifest {
+    pub fn parse(text: &str) -> Result<Self, ParseError> {
+        parse(text)
+    }
+
+    /// Checks the manifest against the algorithms found in its folder.
+    pub fn validate(&self, algorithm_ids: &[&str]) -> Vec<Issue> {
+        let mut issues = Vec::new();
+        if self.title.trim().is_empty() {
+            issues.push(Issue::error("title", "must not be empty"));
+        }
+        if let Some(cover) = &self.cover
+            && !algorithm_ids.contains(&cover.as_str())
+        {
+            issues.push(Issue::warning(
+                "cover",
+                format!("no algorithm folder named \"{cover}\"; using the first algorithm"),
+            ));
+        }
+        issues
+    }
+}
+
+impl AlgorithmManifest {
+    pub fn parse(text: &str) -> Result<Self, ParseError> {
+        parse(text)
+    }
+
+    /// Checks everything parsing cannot: combinations, files and ranges.
+    /// `dir` is the algorithm's folder, used to check that files exist.
+    pub fn validate(&self, dir: &Path) -> Vec<Issue> {
+        let mut issues = Vec::new();
+        if self.title.trim().is_empty() {
+            issues.push(Issue::error("title", "must not be empty"));
+        }
+        self.validate_runtime(&mut issues);
+        self.validate_files(dir, &mut issues);
+        self.validate_params(&mut issues);
+        issues
+    }
+
+    fn validate_runtime(&self, issues: &mut Vec<Issue>) {
+        let allowed: &[Output] = match self.runtime {
+            Runtime::Shader => &[Output::Surface],
+            Runtime::Native => &[Output::Surface, Output::Frames, Output::Image, Output::Video],
+            Runtime::Web => &[Output::Canvas],
+        };
+        if !allowed.contains(&self.output) {
+            let names: Vec<_> = allowed.iter().map(|o| format!("{o:?}").to_lowercase()).collect();
+            issues.push(Issue::error(
+                "output",
+                format!(
+                    "a {} algorithm can output {}",
+                    format!("{:?}", self.runtime).to_lowercase(),
+                    names.join(" or ")
+                ),
+            ));
+        }
+        match self.runtime {
+            Runtime::Native if self.run.as_deref().is_none_or(|r| r.trim().is_empty()) => {
+                issues.push(Issue::error("run", "a native algorithm needs a run command"));
+            }
+            Runtime::Shader => {
+                let stages: Vec<_> = self.files.iter().filter_map(|f| shader_stage(f)).collect();
+                let has_fragment = stages
+                    .iter()
+                    .any(|s| matches!(s, ShaderStage::GlslFragment | ShaderStage::Wgsl));
+                if !has_fragment {
+                    issues.push(Issue::error(
+                        "files",
+                        "a shader algorithm needs a fragment shader (.frag or .wgsl)",
+                    ));
+                }
+                let glsl = stages.iter().any(|s| *s != ShaderStage::Wgsl);
+                let wgsl = stages.contains(&ShaderStage::Wgsl);
+                if glsl && wgsl {
+                    issues.push(Issue::error("files", "mix of GLSL and WGSL shaders; use one language"));
+                }
+                if stages.iter().filter(|s| **s == ShaderStage::Wgsl).count() > 1 {
+                    issues.push(Issue::error("files", "use a single .wgsl file holding all entry points"));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn validate_files(&self, dir: &Path, issues: &mut Vec<Issue>) {
+        if self.files.is_empty() {
+            issues.push(Issue::error("files", "list at least one source file"));
+        }
+        let mut listed: Vec<(&str, &String)> = self.files.iter().map(|f| ("files", f)).collect();
+        if let Some(thumbnail) = &self.thumbnail {
+            listed.push(("thumbnail", thumbnail));
+        }
+        for (field, file) in listed {
+            if !is_inside(file) {
+                issues.push(Issue::error(field, format!("\"{file}\" must be a relative path inside the folder")));
+            } else if !dir.join(file).is_file() {
+                issues.push(Issue::error(field, format!("\"{file}\" does not exist")));
+            }
+        }
+    }
+
+    fn validate_params(&self, issues: &mut Vec<Issue>) {
+        let mut seen = HashSet::new();
+        for (i, param) in self.params.iter().enumerate() {
+            let field = format!("params[{i}]");
+            let name = param.name();
+            if !is_identifier(name) {
+                issues.push(Issue::error(
+                    &field,
+                    format!("name \"{name}\" must be letters, digits and _ (not starting with a digit)"),
+                ));
+            }
+            if !seen.insert(name.to_owned()) {
+                issues.push(Issue::error(&field, format!("duplicate name \"{name}\"")));
+            }
+            match param {
+                ParamSpec::Float { min, max, default, step, .. } => {
+                    // partial_cmp so NaN bounds count as wrong, too.
+                    if min.partial_cmp(max) != Some(std::cmp::Ordering::Less) {
+                        issues.push(Issue::error(&field, format!("min ({min}) must be below max ({max})")));
+                    } else if !(min..=max).contains(&default) {
+                        issues.push(Issue::error(&field, format!("default {default} is outside {min}..{max}")));
+                    }
+                    if step.is_some_and(|s| s <= 0.0) {
+                        issues.push(Issue::error(&field, "step must be positive"));
+                    }
+                }
+                ParamSpec::Int { min, max, default, .. } => {
+                    if min >= max {
+                        issues.push(Issue::error(&field, format!("min ({min}) must be below max ({max})")));
+                    } else if !(min..=max).contains(&default) {
+                        issues.push(Issue::error(&field, format!("default {default} is outside {min}..{max}")));
+                    }
+                }
+                ParamSpec::Color { default, .. } => {
+                    if parse_hex_color(default).is_none() {
+                        issues.push(Issue::error(&field, format!("default \"{default}\" must look like \"#3fa7d6\"")));
+                    }
+                }
+                ParamSpec::Bool { .. } => {}
+            }
+        }
+    }
+}
+
+/// `"#rrggbb"` to linear-free sRGB components in 0..1.
+pub fn parse_hex_color(text: &str) -> Option<[f32; 3]> {
+    let hex = text.strip_prefix('#')?;
+    if hex.len() != 6 || !hex.is_ascii() {
+        return None;
+    }
+    let channel = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).ok().map(|v| f32::from(v) / 255.0);
+    Some([channel(0)?, channel(2)?, channel(4)?])
+}
+
+/// A name usable as a shader identifier and a JSON key.
+pub fn is_identifier(name: &str) -> bool {
+    let mut chars = name.chars();
+    chars.next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+/// True for a relative path that cannot climb out of its folder.
+fn is_inside(file: &str) -> bool {
+    let path = Path::new(file);
+    !file.is_empty() && path.components().all(|c| matches!(c, Component::Normal(_) | Component::CurDir))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::issue::Severity;
+
+    const GERSTNER: &str = r#"
+title = "Gerstner Waves"
+language = "glsl"
+runtime = "shader"
+files = ["water.vert", "water.frag"]
+output = "surface"
+
+[[params]]
+name = "steepness"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.5
+"#;
+
+    fn dir_with(files: &[&str]) -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        for f in files {
+            std::fs::write(dir.path().join(f), "").unwrap();
+        }
+        dir
+    }
+
+    fn errors(issues: &[Issue]) -> Vec<String> {
+        issues
+            .iter()
+            .filter(|i| i.severity == Severity::Error)
+            .map(|i| format!("{}: {}", i.field, i.message))
+            .collect()
+    }
+
+    #[test]
+    fn parses_the_plan_example() {
+        let m = AlgorithmManifest::parse(GERSTNER).unwrap();
+        assert_eq!(m.runtime, Runtime::Shader);
+        assert_eq!(m.output.motion(), Motion::Live);
+        assert_eq!(m.params.len(), 1);
+        assert_eq!(m.params[0].name(), "steepness");
+        let dir = dir_with(&["water.vert", "water.frag"]);
+        assert!(errors(&m.validate(dir.path())).is_empty());
+    }
+
+    #[test]
+    fn unknown_fields_are_rejected_with_a_location() {
+        let err = AlgorithmManifest::parse(&GERSTNER.replace("output", "outptu")).unwrap_err();
+        assert!(err.message.contains("outptu"), "{}", err.message);
+        assert!(err.message.contains("line"), "{}", err.message);
+    }
+
+    #[test]
+    fn wrong_runtime_output_pair_is_an_error() {
+        let m = AlgorithmManifest::parse(&GERSTNER.replace(r#"output = "surface""#, r#"output = "image""#)).unwrap();
+        let dir = dir_with(&["water.vert", "water.frag"]);
+        let errs = errors(&m.validate(dir.path()));
+        assert_eq!(errs, vec!["output: a shader algorithm can output surface"]);
+    }
+
+    #[test]
+    fn missing_and_escaping_files_are_errors() {
+        let text = GERSTNER.replace(r#"["water.vert", "water.frag"]"#, r#"["water.frag", "../secret.frag"]"#);
+        let m = AlgorithmManifest::parse(&text).unwrap();
+        let dir = dir_with(&[]);
+        let errs = errors(&m.validate(dir.path()));
+        assert!(errs.contains(&r#"files: "water.frag" does not exist"#.to_owned()), "{errs:?}");
+        assert!(errs.iter().any(|e| e.contains("../secret.frag") && e.contains("inside the folder")), "{errs:?}");
+    }
+
+    #[test]
+    fn native_needs_a_run_command() {
+        let m = AlgorithmManifest::parse(
+            r#"
+title = "Water"
+language = "rust"
+runtime = "native"
+output = "surface"
+files = ["main.rs"]
+"#,
+        )
+        .unwrap();
+        let dir = dir_with(&["main.rs"]);
+        assert_eq!(errors(&m.validate(dir.path())), vec!["run: a native algorithm needs a run command"]);
+    }
+
+    #[test]
+    fn shader_needs_a_fragment_stage_and_one_language() {
+        let only_vertex = GERSTNER.replace(r#"["water.vert", "water.frag"]"#, r#"["water.vert"]"#);
+        let m = AlgorithmManifest::parse(&only_vertex).unwrap();
+        let errs = errors(&m.validate(dir_with(&["water.vert"]).path()));
+        assert!(errs[0].contains("needs a fragment shader"), "{errs:?}");
+
+        let mixed = GERSTNER.replace(r#"["water.vert", "water.frag"]"#, r#"["water.frag", "extra.wgsl"]"#);
+        let m = AlgorithmManifest::parse(&mixed).unwrap();
+        let errs = errors(&m.validate(dir_with(&["water.frag", "extra.wgsl"]).path()));
+        assert!(errs.iter().any(|e| e.contains("mix of GLSL and WGSL")), "{errs:?}");
+    }
+
+    #[test]
+    fn param_problems_are_all_reported() {
+        let text = r##"
+title = "P"
+language = "wgsl"
+runtime = "shader"
+output = "surface"
+files = ["a.wgsl"]
+
+[[params]]
+name = "2fast"
+type = "float"
+min = 1.0
+max = 0.0
+default = 0.5
+
+[[params]]
+name = "count"
+type = "int"
+min = 0
+max = 10
+default = 11
+
+[[params]]
+name = "count"
+type = "color"
+default = "blue"
+"##;
+        let m = AlgorithmManifest::parse(text).unwrap();
+        let errs = errors(&m.validate(dir_with(&["a.wgsl"]).path()));
+        assert_eq!(errs.len(), 5, "{errs:?}");
+        assert!(errs.iter().any(|e| e.contains("\"2fast\" must be letters")));
+        assert!(errs.iter().any(|e| e.contains("min (1) must be below max (0)")));
+        assert!(errs.iter().any(|e| e.contains("default 11 is outside 0..10")));
+        assert!(errs.iter().any(|e| e.contains("duplicate name \"count\"")));
+        assert!(errs.iter().any(|e| e.contains("\"blue\" must look like")));
+    }
+
+    #[test]
+    fn param_type_typos_are_parse_errors() {
+        let text = GERSTNER.replace(r#"type = "float""#, r#"type = "flaot""#);
+        assert!(AlgorithmManifest::parse(&text).is_err());
+    }
+
+    #[test]
+    fn experiment_cover_must_name_an_algorithm() {
+        let m = ExperimentManifest::parse("title = \"Water\"\ncover = \"nope\"").unwrap();
+        let issues = m.validate(&["gerstner-waves"]);
+        assert_eq!(issues.len(), 1);
+        assert_eq!(issues[0].severity, Severity::Warning);
+        assert!(m.validate(&["nope"]).is_empty());
+    }
+
+    #[test]
+    fn hex_colors_and_identifiers() {
+        assert_eq!(parse_hex_color("#ff0080"), Some([1.0, 0.0, 128.0 / 255.0]));
+        assert_eq!(parse_hex_color("ff0080"), None);
+        assert_eq!(parse_hex_color("#ff00"), None);
+        assert!(is_identifier("steepness_2"));
+        assert!(is_identifier("_x"));
+        assert!(!is_identifier("2x"));
+        assert!(!is_identifier("a-b"));
+        assert!(!is_identifier(""));
+    }
+
+    #[test]
+    fn shader_stages_by_extension() {
+        assert_eq!(shader_stage("water.vert"), Some(ShaderStage::GlslVertex));
+        assert_eq!(shader_stage("dir/water.frag"), Some(ShaderStage::GlslFragment));
+        assert_eq!(shader_stage("waves.wgsl"), Some(ShaderStage::Wgsl));
+        assert_eq!(shader_stage("main.rs"), None);
+    }
+}
