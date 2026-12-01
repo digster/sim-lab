@@ -39,8 +39,12 @@ pub struct ConsoleLine {
 #[ts(export)]
 pub enum RunState {
     Idle,
+    /// A native program's build command is running.
+    Building,
     Running,
     Paused,
+    /// A native program stopped on its own (see `message`).
+    Exited,
     Error,
 }
 
@@ -55,6 +59,24 @@ pub struct OutputStatus {
     pub frame_ms: f32,
     pub width: u32,
     pub height: u32,
+    /// Why the state is what it is, when that needs saying
+    /// ("exited with code 1", "build failed").
+    #[ts(optional)]
+    pub message: Option<String>,
+}
+
+impl OutputStatus {
+    /// A status with no measurements, for state changes.
+    pub fn state(state: RunState, message: Option<String>) -> Self {
+        Self {
+            state,
+            fps: 0.0,
+            frame_ms: 0.0,
+            width: 0,
+            height: 0,
+            message,
+        }
+    }
 }
 
 fn now_ms() -> u64 {

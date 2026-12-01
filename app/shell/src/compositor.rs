@@ -1,21 +1,29 @@
 //! The compositor thread: owns the GPU device and fills the native layer.
 //!
 //! Other threads talk to it only through [`Command`]s on a channel, so the
-//! GPU objects never leave this thread. While no pane is visible, or nothing
-//! is loaded, or output is paused and nothing changed, it waits on the
-//! channel instead of drawing. Otherwise FIFO presentation paces it to the
-//! display.
+//! GPU objects never leave this thread. What it shows ([`Active`]):
+//! - a shader algorithm, drawn every display frame while running;
+//! - a native program's output (shared surfaces, CPU frames or a still
+//!   image), drawn only when the program delivers something new.
+//!
+//! Commands that belong to one open carry its request number (see
+//! `AppState::request`); stale ones are dropped. With nothing to draw it
+//! waits on the channel instead of spinning.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, SyncSender};
 use std::time::{Duration, Instant};
 
+use simlab::frames::FrameReader;
 use simlab::gpu::{Gpu, metal_instance};
+use simlab::rendezvous::SurfaceGrant;
 use simlab_core::params::ParamValues;
 use simlab_core::{ParamSpec, ShaderOptions};
 use simlab_render::{
-    COLOR_FORMAT, CompileError, FrameInputs, Image, OffscreenTarget, Pointer, ShaderAlgorithm, SourceText,
+    BlitPass, BlitSource, COLOR_FORMAT, CompileError, Fit, FrameInputs, Image, OffscreenTarget, Pointer,
+    ShaderAlgorithm, SourceText,
 };
 use tauri::AppHandle;
 use wgpu::CurrentSurfaceTexture;
@@ -31,9 +39,7 @@ pub struct PointerInput {
     pub kind: PointerKind,
     pub x: f32,
     pub y: f32,
-    /// DOM `PointerEvent.buttons`. Not used for the camera (see
-    /// `pointer_input`), but part of what native programs receive.
-    #[expect(dead_code, reason = "forwarded to native programs once they run (M2)")]
+    /// DOM `PointerEvent.buttons`; forwarded to native programs.
     pub buttons: u32,
     /// Wheel delta (DOM `deltaY`), for `wheel` events.
     #[serde(default)]
@@ -52,9 +58,18 @@ pub enum PointerKind {
     Wheel,
 }
 
+/// Where a native program's output comes from.
+#[derive(Debug, Clone)]
+pub enum ProgramOutput {
+    /// Shared surfaces, announced with [`Command::AddGrant`].
+    Surface,
+    /// The frame file at this path.
+    Frames(PathBuf),
+    /// Still images, sent with [`Command::ShowImage`].
+    Image,
+}
+
 pub enum Command {
-    /// `request` is the open's number (see `AppState::request`); a load
-    /// whose number is no longer current is dropped.
     LoadShader {
         request: u64,
         sources: Vec<SourceText>,
@@ -65,6 +80,36 @@ pub enum Command {
     },
     Clear {
         request: u64,
+    },
+    /// A native program's build is running.
+    Building {
+        request: u64,
+    },
+    /// Start showing a native program's output.
+    ShowProgram {
+        request: u64,
+        output: ProgramOutput,
+    },
+    /// Shared surfaces of a new generation (at start, and after resizes).
+    AddGrant {
+        request: u64,
+        grant: SurfaceGrant,
+    },
+    /// The program finished a frame in `buffer`.
+    ProgramFrame {
+        request: u64,
+        generation: u32,
+        buffer: u32,
+    },
+    ShowImage {
+        request: u64,
+        image: Image,
+    },
+    /// The program (or its build) stopped on its own.
+    ProgramExited {
+        request: u64,
+        message: String,
+        failed: bool,
     },
     SetParams(ParamValues),
     Pointer(PointerInput),
@@ -131,10 +176,35 @@ impl CompositorHandle {
     }
 }
 
+/// A generation of shared surfaces, wrapped for sampling.
+struct WrappedGrant {
+    generation: u32,
+    sources: Vec<BlitSource>,
+    // Keep the IOSurface-backed textures alive while bound.
+    _textures: Vec<wgpu::Texture>,
+}
+
 /// What the pane shows.
 enum Active {
     None,
     Shader(Box<ShaderAlgorithm>),
+    Shared {
+        grants: Vec<WrappedGrant>,
+        shown: Option<(u32, usize)>,
+    },
+    Frames {
+        path: PathBuf,
+        reader: Option<FrameReader>,
+        source: Option<BlitSource>,
+        scratch: Vec<u8>,
+    },
+    Image(Option<BlitSource>),
+}
+
+impl Active {
+    fn is_program(&self) -> bool {
+        matches!(self, Active::Shared { .. } | Active::Frames { .. } | Active::Image(_))
+    }
 }
 
 /// Time that only advances while running.
@@ -182,19 +252,25 @@ pub fn spawn(app: AppHandle, layer: LayerHandle, current_request: Arc<AtomicU64>
 struct Compositor<'a> {
     app: &'a AppHandle,
     gpu: Gpu,
+    blit: BlitPass,
     active: Active,
     paused: bool,
-    /// Something changed that a paused pane must redraw for.
+    /// Something changed that must be redrawn.
     dirty: bool,
     /// Pixels per point while the pane is visible.
     visible: Option<f32>,
     clock: Clock,
     pointer: Pointer,
     last_drag: Option<(f32, f32)>,
-    /// The last load failed to compile.
+    /// The last shader load failed to compile.
     failed: bool,
+    /// A native program's build is running.
+    building: bool,
+    /// The native program stopped on its own: (message, failed).
+    exited: Option<(String, bool)>,
     /// The newest open/close request number (shared with `AppState`).
     current_request: Arc<AtomicU64>,
+    stats: Stats,
 }
 
 fn run(
@@ -208,9 +284,11 @@ fn run(
     let surface =
         unsafe { instance.create_surface_unsafe(wgpu::SurfaceTargetUnsafe::CoreAnimationLayer(layer.as_ptr()))? };
     let gpu = Gpu::new(instance, Some(&surface), "simlab compositor")?;
+    let blit = BlitPass::new(&gpu.device, COLOR_FORMAT);
     let mut c = Compositor {
         app,
         gpu,
+        blit,
         active: Active::None,
         paused: false,
         dirty: true,
@@ -219,18 +297,22 @@ fn run(
         pointer: Pointer::default(),
         last_drag: None,
         failed: false,
+        building: false,
+        exited: None,
         current_request,
+        stats: Stats::new(),
     };
     let mut configured: Option<(u32, u32)> = None;
-    let mut stats = Stats::new();
 
     loop {
         // 1. Commands. Block when there is nothing to draw.
-        let idle = c.visible.is_none() || (c.paused && !c.dirty);
-        if idle {
+        if !c.wants_frame() {
             match rx.recv_timeout(Duration::from_millis(250)) {
                 Ok(command) => c.handle(command, layer),
-                Err(RecvTimeoutError::Timeout) => continue,
+                Err(RecvTimeoutError::Timeout) => {
+                    c.report(layer.pixel_size());
+                    continue;
+                }
                 Err(RecvTimeoutError::Disconnected) => return Ok(()),
             }
         }
@@ -241,7 +323,7 @@ fn run(
                 Err(mpsc::TryRecvError::Disconnected) => return Ok(()),
             }
         }
-        if c.visible.is_none() || (c.paused && !c.dirty) {
+        if !c.wants_frame() {
             continue;
         }
 
@@ -279,21 +361,41 @@ fn run(
         c.gpu.queue.submit([encoder.finish()]);
         c.gpu.queue.present(frame);
         c.dirty = false;
-        stats.frame(started.elapsed());
-
-        if let Some(status) = stats.report(c.state(), size) {
-            events::status(app, status);
+        c.stats.presented(started.elapsed());
+        if matches!(c.active, Active::Shader(_)) {
+            c.stats.content_frame();
         }
+        c.report(size);
     }
 }
 
 impl Compositor<'_> {
+    /// Shaders draw every display frame while running; everything else only
+    /// when something changed.
+    fn wants_frame(&self) -> bool {
+        self.visible.is_some() && (self.dirty || (matches!(self.active, Active::Shader(_)) && !self.paused))
+    }
+
     fn state(&self) -> RunState {
-        match (&self.active, self.paused) {
-            (Active::None, _) if self.failed => RunState::Error,
-            (Active::None, _) => RunState::Idle,
-            (_, true) => RunState::Paused,
+        match &self.active {
+            Active::None if self.failed => RunState::Error,
+            Active::None if self.building => RunState::Building,
+            Active::None => RunState::Idle,
+            active if active.is_program() && self.exited.as_ref().is_some_and(|(_, failed)| *failed) => RunState::Error,
+            active if active.is_program() && self.exited.is_some() => RunState::Exited,
+            _ if self.paused => RunState::Paused,
             _ => RunState::Running,
+        }
+    }
+
+    fn message(&self) -> Option<String> {
+        self.exited.as_ref().map(|(m, _)| m.clone())
+    }
+
+    fn report(&mut self, size: (u32, u32)) {
+        let (state, message) = (self.state(), self.message());
+        if let Some(status) = self.stats.report(state, size, message) {
+            events::status(self.app, status);
         }
     }
 
@@ -313,31 +415,26 @@ impl Compositor<'_> {
     /// Records the current content into `target`.
     fn encode(&mut self, encoder: &mut wgpu::CommandEncoder, target: &wgpu::TextureView, size: (u32, u32)) {
         let inputs = self.inputs(size);
-        match &mut self.active {
+        let queue = &self.gpu.queue;
+        let source: Option<(&BlitSource, Fit)> = match &mut self.active {
             Active::Shader(alg) => {
-                alg.update(&self.gpu.queue, &inputs);
+                alg.update(queue, &inputs);
                 alg.encode(&self.gpu.device, encoder, target, size);
+                return;
             }
-            Active::None => {
-                encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some("empty pane"),
-                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                        view: target,
-                        depth_slice: None,
-                        resolve_target: None,
-                        ops: wgpu::Operations {
-                            load: wgpu::LoadOp::Clear(wgpu::Color {
-                                r: 0.03,
-                                g: 0.035,
-                                b: 0.045,
-                                a: 1.0,
-                            }),
-                            store: wgpu::StoreOp::Store,
-                        },
-                    })],
-                    ..Default::default()
-                });
-            }
+            Active::Shared { grants, shown } => shown.and_then(|(generation, buffer)| {
+                grants
+                    .iter()
+                    .find(|g| g.generation == generation)
+                    .and_then(|g| g.sources.get(buffer))
+                    .map(|s| (s, Fit::Stretch))
+            }),
+            Active::Frames { source, .. } | Active::Image(source) => source.as_ref().map(|s| (s, Fit::Contain)),
+            Active::None => None,
+        };
+        match source {
+            Some((source, fit)) => self.blit.encode(queue, encoder, target, size, source, fit),
+            None => clear(encoder, target),
         }
     }
 
@@ -345,30 +442,36 @@ impl Compositor<'_> {
         request == self.current_request.load(Ordering::SeqCst)
     }
 
-    /// Sends the run state right away (paused or idle panes send no
-    /// periodic status).
+    /// Sends the run state right away (idle panes send no periodic status).
     fn announce(&self) {
-        events::status(
-            self.app,
-            OutputStatus {
-                state: self.state(),
-                fps: 0.0,
-                frame_ms: 0.0,
-                width: 0,
-                height: 0,
-            },
-        );
+        events::status(self.app, OutputStatus::state(self.state(), self.message()));
     }
 
     fn handle(&mut self, command: Command, layer: &LayerHandle) {
         let announce = matches!(
             command,
-            Command::SetPaused(_) | Command::Clear { .. } | Command::LoadShader { .. }
+            Command::SetPaused(_)
+                | Command::Clear { .. }
+                | Command::LoadShader { .. }
+                | Command::Building { .. }
+                | Command::ShowProgram { .. }
+                | Command::ProgramExited { .. }
         );
         self.handle_inner(command, layer);
         if announce {
             self.announce();
         }
+    }
+
+    /// Resets per-open state for a new content source.
+    fn reset(&mut self, active: Active) {
+        self.active = active;
+        self.failed = false;
+        self.building = false;
+        self.exited = None;
+        self.paused = false;
+        self.clock = Clock::new();
+        self.dirty = true;
     }
 
     fn handle_inner(&mut self, command: Command, layer: &LayerHandle) {
@@ -387,28 +490,59 @@ impl Compositor<'_> {
                 let result = ShaderAlgorithm::compile(&self.gpu.device, COLOR_FORMAT, &sources, &params, &options);
                 let answer = match result {
                     Ok(alg) => {
-                        self.failed = false;
                         alg.set_params(&self.gpu.queue, &values);
                         let mesh = alg.uses_mesh();
-                        self.active = Active::Shader(Box::new(alg));
-                        self.clock = Clock::new();
-                        self.paused = false;
+                        self.reset(Active::Shader(Box::new(alg)));
                         Ok(mesh)
                     }
                     Err(error) => {
-                        self.active = Active::None;
+                        self.reset(Active::None);
                         self.failed = true;
                         Err(LoadError::Compile(error))
                     }
                 };
-                self.dirty = true;
                 let _ = reply.send(answer);
             }
-            Command::Clear { request } if !self.is_current(request) => {}
-            Command::Clear { .. } => {
-                self.active = Active::None;
-                self.failed = false;
-                self.dirty = true;
+            Command::Clear { request } | Command::Building { request } | Command::ShowProgram { request, .. }
+                if !self.is_current(request) => {}
+            Command::AddGrant { request, .. }
+            | Command::ProgramFrame { request, .. }
+            | Command::ShowImage { request, .. }
+            | Command::ProgramExited { request, .. }
+                if !self.is_current(request) => {}
+            Command::Clear { .. } => self.reset(Active::None),
+            Command::Building { .. } => {
+                self.reset(Active::None);
+                self.building = true;
+            }
+            Command::ShowProgram { output, .. } => self.reset(match output {
+                ProgramOutput::Surface => Active::Shared {
+                    grants: Vec::new(),
+                    shown: None,
+                },
+                ProgramOutput::Frames(path) => Active::Frames {
+                    path,
+                    reader: None,
+                    source: None,
+                    scratch: Vec::new(),
+                },
+                ProgramOutput::Image => Active::Image(None),
+            }),
+            Command::AddGrant { grant, .. } => self.add_grant(&grant),
+            Command::ProgramFrame { generation, buffer, .. } => self.program_frame(generation, buffer as usize),
+            Command::ShowImage { image, .. } => {
+                if let Active::Image(source) = &mut self.active {
+                    *source = Some(self.blit.upload(&self.gpu.device, &self.gpu.queue, &image));
+                    self.stats.content_frame();
+                    self.dirty = true;
+                }
+            }
+            Command::ProgramExited { message, failed, .. } => {
+                self.building = false;
+                self.exited = Some((message, failed));
+                if failed && !self.active.is_program() {
+                    self.failed = true;
+                }
             }
             Command::SetParams(values) => {
                 if let Active::Shader(alg) = &self.active {
@@ -424,6 +558,7 @@ impl Compositor<'_> {
             }
             Command::Restart => {
                 self.clock = Clock::new();
+                self.exited = None;
                 self.dirty = true;
             }
             Command::Visible(scale) => {
@@ -433,6 +568,76 @@ impl Compositor<'_> {
             Command::Capture(reply) => {
                 let _ = reply.send(self.capture(layer.pixel_size()));
             }
+        }
+    }
+
+    fn add_grant(&mut self, grant: &SurfaceGrant) {
+        let Active::Shared { grants, .. } = &mut self.active else {
+            return;
+        };
+        let mut textures = Vec::new();
+        let mut sources = Vec::new();
+        for (i, surface) in grant.surfaces.iter().enumerate() {
+            match surface.create_texture(
+                &self.gpu.device,
+                wgpu::TextureUsages::TEXTURE_BINDING,
+                &format!("shared surface {i} (app side)"),
+            ) {
+                Ok(texture) => {
+                    let view = texture.create_view(&Default::default());
+                    sources.push(self.blit.bind(&self.gpu.device, &view, grant.size()));
+                    textures.push(texture);
+                }
+                Err(error) => {
+                    events::console(self.app, Level::Error, "app", format!("shared surface: {error}"));
+                    return;
+                }
+            }
+        }
+        grants.push(WrappedGrant {
+            generation: grant.generation,
+            sources,
+            _textures: textures,
+        });
+    }
+
+    fn program_frame(&mut self, generation: u32, buffer: usize) {
+        match &mut self.active {
+            Active::Shared { grants, shown } => {
+                if grants.iter().any(|g| g.generation == generation) {
+                    *shown = Some((generation, buffer));
+                    // Older generations are no longer needed once a newer one shows.
+                    grants.retain(|g| g.generation >= generation);
+                    self.stats.content_frame();
+                    self.dirty = true;
+                }
+            }
+            Active::Frames {
+                path,
+                reader,
+                source,
+                scratch,
+            } => {
+                if reader.is_none() {
+                    *reader = FrameReader::open(path).ok();
+                }
+                let Some(r) = reader else { return };
+                match r.read(buffer as u32, scratch) {
+                    Ok(header) => {
+                        let size = (header.width, header.height);
+                        if source.as_ref().is_none_or(|s| s.size() != size) {
+                            *source = Some(self.blit.writable(&self.gpu.device, size));
+                        }
+                        if let Some(s) = source {
+                            s.write(&self.gpu.queue, scratch);
+                        }
+                        self.stats.content_frame();
+                        self.dirty = true;
+                    }
+                    Err(error) => tracing::debug!(%error, "frame not readable yet"),
+                }
+            }
+            _ => {}
         }
     }
 
@@ -460,8 +665,8 @@ impl Compositor<'_> {
                 }
                 _ => self.last_drag = None,
             }
+            self.dirty = true;
         }
-        self.dirty = true;
     }
 
     /// The current content rendered off-screen at `size`, read back.
@@ -486,6 +691,28 @@ impl Compositor<'_> {
     }
 }
 
+/// Clears `target` to the empty-pane colour.
+fn clear(encoder: &mut wgpu::CommandEncoder, target: &wgpu::TextureView) {
+    encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("empty pane"),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view: target,
+            depth_slice: None,
+            resolve_target: None,
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Clear(wgpu::Color {
+                    r: 0.03,
+                    g: 0.035,
+                    b: 0.045,
+                    a: 1.0,
+                }),
+                store: wgpu::StoreOp::Store,
+            },
+        })],
+        ..Default::default()
+    });
+}
+
 fn surface_config((width, height): (u32, u32)) -> wgpu::SurfaceConfiguration {
     wgpu::SurfaceConfiguration {
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
@@ -501,10 +728,12 @@ fn surface_config((width, height): (u32, u32)) -> wgpu::SurfaceConfiguration {
     }
 }
 
-/// Frame-rate bookkeeping, reported twice a second.
+/// Frame-rate bookkeeping, reported twice a second. `fps` counts content
+/// frames: every drawn frame for shaders, frames delivered by a program.
 struct Stats {
     since: Instant,
-    frames: u32,
+    content: u32,
+    presented: u32,
     busy: Duration,
 }
 
@@ -512,31 +741,37 @@ impl Stats {
     fn new() -> Self {
         Self {
             since: Instant::now(),
-            frames: 0,
+            content: 0,
+            presented: 0,
             busy: Duration::ZERO,
         }
     }
 
-    fn frame(&mut self, busy: Duration) {
-        self.frames += 1;
+    fn presented(&mut self, busy: Duration) {
+        self.presented += 1;
         self.busy += busy;
     }
 
-    fn report(&mut self, state: RunState, size: (u32, u32)) -> Option<OutputStatus> {
+    fn content_frame(&mut self) {
+        self.content += 1;
+    }
+
+    fn report(&mut self, state: RunState, size: (u32, u32), message: Option<String>) -> Option<OutputStatus> {
         let elapsed = self.since.elapsed();
         if elapsed < Duration::from_millis(500) {
             return None;
         }
         let status = OutputStatus {
             state,
-            fps: self.frames as f32 / elapsed.as_secs_f32(),
-            frame_ms: if self.frames == 0 {
+            fps: self.content as f32 / elapsed.as_secs_f32(),
+            frame_ms: if self.presented == 0 {
                 0.0
             } else {
-                self.busy.as_secs_f32() * 1000.0 / self.frames as f32
+                self.busy.as_secs_f32() * 1000.0 / self.presented as f32
             },
             width: size.0,
             height: size.1,
+            message,
         };
         *self = Self::new();
         Some(status)

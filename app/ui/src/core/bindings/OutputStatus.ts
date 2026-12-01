@@ -8,4 +8,9 @@ export type OutputStatus = { state: RunState, fps: number,
 /**
  * Average GPU-submission time per frame on the compositor thread, ms.
  */
-frameMs: number, width: number, height: number, };
+frameMs: number, width: number, height: number, 
+/**
+ * Why the state is what it is, when that needs saying
+ * ("exited with code 1", "build failed").
+ */
+message?: string, };

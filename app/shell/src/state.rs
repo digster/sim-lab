@@ -1,15 +1,18 @@
 //! State shared by the commands, the compositor and the protocol handler.
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 use serde::{Deserialize, Serialize};
 use simlab_core::Library;
 use ts_rs::TS;
 
+use simlab::rendezvous::SurfaceGrant;
+
 use crate::compositor::CompositorHandle;
 use crate::events::OutputStatus;
+use crate::program::ProgramHost;
 
 /// The output pane's rectangle as the interface laid it out.
 ///
@@ -23,6 +26,16 @@ pub struct PaneRect {
     pub width: f64,
     pub height: f64,
     pub scale: f64,
+}
+
+impl PaneRect {
+    /// The pane's size in device pixels.
+    pub fn pixel_size(&self) -> (u32, u32) {
+        (
+            (self.width * self.scale).round().max(0.0) as u32,
+            (self.height * self.scale).round().max(0.0) as u32,
+        )
+    }
 }
 
 /// Which algorithm the output pane is running.
@@ -45,6 +58,13 @@ pub struct AppState {
     pub request: Arc<AtomicU64>,
     /// The output status last sent to the interface.
     pub last_status: Mutex<Option<OutputStatus>>,
+    /// The running native program, if one is open.
+    pub program: Mutex<Option<ProgramHost>>,
+    /// The shared surfaces the rendezvous hands to the program.
+    pub grant: Arc<Mutex<Option<SurfaceGrant>>>,
+    /// The rendezvous's bootstrap name, once it is registered.
+    pub rendezvous_service: OnceLock<String>,
+    generation: AtomicU32,
 }
 
 impl AppState {
@@ -58,12 +78,28 @@ impl AppState {
             compositor: OnceLock::new(),
             request: Arc::new(AtomicU64::new(0)),
             last_status: Mutex::new(None),
+            program: Mutex::new(None),
+            grant: Arc::new(Mutex::new(None)),
+            rendezvous_service: OnceLock::new(),
+            generation: AtomicU32::new(0),
         }
     }
 
     /// Takes the next request number, making all earlier ones stale.
     pub fn next_request(&self) -> u64 {
         self.request.fetch_add(1, Ordering::SeqCst) + 1
+    }
+
+    /// Numbers shared-surface generations, app-wide.
+    pub fn next_generation(&self) -> u32 {
+        crate::program::next_generation(&self.generation)
+    }
+
+    /// Stops the running program, if any, without blocking the caller.
+    pub fn stop_program(&self) {
+        if let Some(host) = self.program.lock().unwrap().take() {
+            std::thread::spawn(move || drop(host));
+        }
     }
 
     /// Re-reads the experiments folder.

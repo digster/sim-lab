@@ -6,8 +6,7 @@ import type { PointerKind } from "./PointerKind";
  */
 export type PointerInput = { kind: PointerKind, x: number, y: number, 
 /**
- * DOM `PointerEvent.buttons`. Not used for the camera (see
- * `pointer_input`), but part of what native programs receive.
+ * DOM `PointerEvent.buttons`; forwarded to native programs.
  */
 buttons: number, 
 /**

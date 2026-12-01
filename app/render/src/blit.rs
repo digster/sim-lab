@@ -52,6 +52,30 @@ pub struct BlitSource {
     _texture: Option<wgpu::Texture>,
 }
 
+impl BlitSource {
+    /// The source's size in pixels.
+    pub fn size(&self) -> (u32, u32) {
+        self.size
+    }
+
+    /// Replaces the pixels of a source made by [`BlitPass::writable`] or
+    /// [`BlitPass::upload`]. `rgba` must be `width * height * 4` bytes.
+    pub fn write(&self, queue: &wgpu::Queue, rgba: &[u8]) {
+        let Some(texture) = &self._texture else { return };
+        let (width, height) = self.size;
+        queue.write_texture(
+            texture.as_image_copy(),
+            rgba,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(width * 4),
+                rows_per_image: Some(height),
+            },
+            texture.size(),
+        );
+    }
+}
+
 impl BlitPass {
     pub fn new(device: &wgpu::Device, color_format: wgpu::TextureFormat) -> Self {
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -138,11 +162,19 @@ impl BlitPass {
 
     /// Uploads a CPU image and binds it.
     pub fn upload(&self, device: &wgpu::Device, queue: &wgpu::Queue, image: &Image) -> BlitSource {
+        let source = self.writable(device, (image.width, image.height));
+        source.write(queue, &image.rgba);
+        source
+    }
+
+    /// An RGBA8 texture of `size` to stream CPU frames into with
+    /// [`BlitSource::write`].
+    pub fn writable(&self, device: &wgpu::Device, (width, height): (u32, u32)) -> BlitSource {
         let texture = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("simlab image"),
+            label: Some("simlab frames"),
             size: wgpu::Extent3d {
-                width: image.width.max(1),
-                height: image.height.max(1),
+                width: width.max(1),
+                height: height.max(1),
                 depth_or_array_layers: 1,
             },
             mip_level_count: 1,
@@ -152,18 +184,8 @@ impl BlitPass {
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         });
-        queue.write_texture(
-            texture.as_image_copy(),
-            &image.rgba,
-            wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(image.width * 4),
-                rows_per_image: Some(image.height),
-            },
-            texture.size(),
-        );
         let view = texture.create_view(&Default::default());
-        self.bind_inner(device, &view, (image.width, image.height), Some(texture))
+        self.bind_inner(device, &view, (width, height), Some(texture))
     }
 
     fn bind_inner(

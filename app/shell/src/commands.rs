@@ -12,6 +12,7 @@ use ts_rs::TS;
 use crate::compositor::{Command, LoadError, PointerInput};
 use crate::events::{self, Level};
 use crate::native_layer;
+use crate::program::{ProgramHost, StartError};
 use crate::state::{AppState, OpenAlgorithm, PaneRect};
 use crate::thumbnail;
 
@@ -122,8 +123,10 @@ pub async fn open_algorithm(app: AppHandle, experiment: String, algorithm: Strin
 fn open_blocking(app: &AppHandle, experiment: String, algorithm: String) -> Result<OpenResult> {
     let state = app.state::<AppState>();
     let request = state.next_request();
+    // Whatever ran before stops now (in the background).
+    state.stop_program();
     // Read what is needed, then let go of the library lock.
-    let (manifest, dir, runnable, title) = with_library(&state, |lib| {
+    let (manifest, dir, runnable, title, missing_tools) = with_library(&state, |lib| {
         let alg = lib
             .algorithm(&experiment, &algorithm)
             .ok_or(CommandError::NoAlgorithm(experiment.clone(), algorithm.clone()))?;
@@ -132,6 +135,7 @@ fn open_blocking(app: &AppHandle, experiment: String, algorithm: String) -> Resu
             alg.dir.clone(),
             alg.runnable(),
             alg.title().to_owned(),
+            alg.missing_tools.clone(),
         ))
     })?;
     *state.open.lock().unwrap() = Some(OpenAlgorithm {
@@ -206,7 +210,44 @@ fn open_blocking(app: &AppHandle, experiment: String, algorithm: String) -> Resu
                 }
             }
         }
-        Runtime::Native | Runtime::Web => {
+        Runtime::Native => {
+            if let Some(tool) = missing_tools.first() {
+                compositor.send(Command::Clear { request });
+                let message = format!("`{tool}` is not installed (or not on your login shell's PATH).");
+                events::console(app, Level::Error, "app", format!("{title}: {message}"));
+                return Ok(OpenResult {
+                    running: false,
+                    message: Some(message),
+                    camera: false,
+                });
+            }
+            let values = defaults(&manifest.params);
+            let pane = state.pane.lock().unwrap().map(|r| r.pixel_size());
+            match ProgramHost::start(app, request, &title, &dir, &manifest, &values, pane) {
+                Ok(host) => {
+                    // Only keep it if no newer open or close arrived meanwhile.
+                    if state.request.load(std::sync::atomic::Ordering::SeqCst) == request {
+                        *state.program.lock().unwrap() = Some(host);
+                    }
+                    Ok(OpenResult {
+                        running: true,
+                        message: None,
+                        camera: false,
+                    })
+                }
+                Err(StartError::Superseded) => Ok(OpenResult {
+                    running: false,
+                    message: None,
+                    camera: false,
+                }),
+                Err(StartError::Failed(message)) => Ok(OpenResult {
+                    running: false,
+                    message: Some(message),
+                    camera: false,
+                }),
+            }
+        }
+        Runtime::Web => {
             compositor.send(Command::Clear { request });
             let message = format!("The {:?} runtime is not available yet.", manifest.runtime).to_lowercase();
             events::console(app, Level::Warn, "app", format!("{title}: {message}"));
@@ -223,6 +264,7 @@ fn open_blocking(app: &AppHandle, experiment: String, algorithm: String) -> Resu
 pub fn close_algorithm(state: State<'_, AppState>) {
     *state.open.lock().unwrap() = None;
     let request = state.next_request();
+    state.stop_program();
     if let Some(c) = state.compositor.get() {
         c.send(Command::Clear { request });
     }
@@ -244,6 +286,9 @@ pub fn pane_rect(app: AppHandle, state: State<'_, AppState>, rect: Option<PaneRe
     if let Some(c) = state.compositor.get() {
         c.send(Command::Visible(rect.map(|r| r.scale as f32)));
     }
+    if let (Some(rect), Some(host)) = (rect, state.program.lock().unwrap().as_ref()) {
+        host.resize(rect.pixel_size());
+    }
 }
 
 /// Where the native layer sits and how it is set up, for diagnostics.
@@ -259,7 +304,9 @@ pub async fn layer_report(app: AppHandle) -> Option<native_layer::LayerReport> {
 
 #[tauri::command]
 pub fn pointer(state: State<'_, AppState>, event: PointerInput) {
-    if let Some(c) = state.compositor.get() {
+    if let Some(host) = state.program.lock().unwrap().as_ref() {
+        host.pointer(&event, *state.pane.lock().unwrap());
+    } else if let Some(c) = state.compositor.get() {
         c.send(Command::Pointer(event));
     }
 }
@@ -277,7 +324,9 @@ pub fn set_params(state: State<'_, AppState>, values: ParamValues) -> Result<Par
             .unwrap_or_default())
     })?;
     let resolved = resolve(&specs, &values);
-    if let Some(c) = state.compositor.get() {
+    if let Some(host) = state.program.lock().unwrap().as_ref() {
+        host.params(&resolved);
+    } else if let Some(c) = state.compositor.get() {
         c.send(Command::SetParams(resolved.clone()));
     }
     Ok(resolved)
@@ -285,16 +334,32 @@ pub fn set_params(state: State<'_, AppState>, values: ParamValues) -> Result<Par
 
 #[tauri::command]
 pub fn set_paused(state: State<'_, AppState>, paused: bool) {
+    if let Some(host) = state.program.lock().unwrap().as_ref() {
+        host.pause(paused);
+    }
     if let Some(c) = state.compositor.get() {
         c.send(Command::SetPaused(paused));
     }
 }
 
+/// Restarts the output: a shader's clock, or a native program's process.
 #[tauri::command]
-pub fn restart(state: State<'_, AppState>) {
-    if let Some(c) = state.compositor.get() {
-        c.send(Command::Restart);
-    }
+pub async fn restart(app: AppHandle) -> Result<()> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let program = state.program.lock().unwrap();
+        match program.as_ref() {
+            Some(host) => host.restart().map_err(CommandError::Failed),
+            None => {
+                if let Some(c) = state.compositor.get() {
+                    c.send(Command::Restart);
+                }
+                Ok(())
+            }
+        }
+    })
+    .await
+    .map_err(|e| CommandError::Failed(e.to_string()))?
 }
 
 /// Saves the current output frame as the open algorithm's thumbnail.
