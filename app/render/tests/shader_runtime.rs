@@ -5,8 +5,8 @@ use simlab::gpu::Gpu;
 use simlab_core::params::{ParamValue, ParamValues};
 use simlab_core::{ParamSpec, ShaderOptions};
 use simlab_render::{
-    BlitPass, COLOR_FORMAT, CompileError, Fit, FrameInputs, Image, OffscreenTarget, Pointer, ShaderAlgorithm,
-    SourceText,
+    BlitPass, COLOR_FORMAT, CompileError, Fit, FrameInputs, Image, Keys, OffscreenTarget, Pointer, ShaderAlgorithm,
+    SourceText, key_code,
 };
 
 fn gpu() -> Gpu {
@@ -26,6 +26,10 @@ fn compile(gpu: &Gpu, files: &[SourceText], params: &[ParamSpec]) -> Result<Shad
 
 /// Renders one frame at `size` and reads it back.
 fn render(gpu: &Gpu, alg: &mut ShaderAlgorithm, size: (u32, u32), values: &ParamValues) -> Image {
+    render_with_keys(gpu, alg, size, values, Keys::default())
+}
+
+fn render_with_keys(gpu: &Gpu, alg: &mut ShaderAlgorithm, size: (u32, u32), values: &ParamValues, keys: Keys) -> Image {
     let target = OffscreenTarget::new(&gpu.device, size, COLOR_FORMAT);
     alg.set_params(&gpu.queue, values);
     alg.update(
@@ -38,6 +42,7 @@ fn render(gpu: &Gpu, alg: &mut ShaderAlgorithm, size: (u32, u32), values: &Param
             delta: 1.0 / 60.0,
             frame: 60,
             pointer: Pointer::default(),
+            keys,
         },
     );
     let mut encoder = gpu.device.create_command_encoder(&Default::default());
@@ -215,4 +220,24 @@ fn blit_stretches_and_letterboxes() {
     let contained = draw(Fit::Contain);
     assert!(close(contained.pixel(4, 0).unwrap(), [0, 0, 0]));
     assert!(close(contained.pixel(0, 4).unwrap(), [255, 0, 0]));
+}
+
+#[test]
+fn shaders_read_held_keys() {
+    let gpu = gpu();
+    let glsl = "void main() {\n    if (keyDown(KEY_SPACE)) fragColor = vec4(1.0, 0.0, 0.0, 1.0);\n    else if (keyDown(65)) fragColor = vec4(0.0, 0.0, 1.0, 1.0);\n    else fragColor = vec4(0.0, 1.0, 0.0, 1.0);\n}\n";
+    let wgsl = "@fragment\nfn fs_main() -> @location(0) vec4<f32> {\n    if (key_down(KEY_SPACE)) { return vec4<f32>(1.0, 0.0, 0.0, 1.0); }\n    if (key_down(65u)) { return vec4<f32>(0.0, 0.0, 1.0, 1.0); }\n    return vec4<f32>(0.0, 1.0, 0.0, 1.0);\n}\n";
+    for (name, text) in [("keys.frag", glsl), ("keys.wgsl", wgsl)] {
+        let mut alg = compile(&gpu, &[src(name, text)], &[]).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let mut shown = |keys: Keys| {
+            let image = render_with_keys(&gpu, &mut alg, (8, 8), &ParamValues::new(), keys);
+            image.pixel(4, 4).unwrap()
+        };
+        let mut keys = Keys::default();
+        assert!(close(shown(keys), [0, 255, 0]), "{name}: no keys");
+        keys.set(key_code("KeyA").unwrap(), true);
+        assert!(close(shown(keys), [0, 0, 255]), "{name}: A held");
+        keys.set(key_code("Space").unwrap(), true);
+        assert!(close(shown(keys), [255, 0, 0]), "{name}: space and A held");
+    }
 }

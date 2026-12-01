@@ -75,6 +75,7 @@ pub fn render_shader(
             delta: 1.0 / 60.0,
             frame: (time * 60.0) as u64,
             pointer: Pointer::default(),
+            keys: Default::default(),
         },
     );
     let target = OffscreenTarget::new(device, size, COLOR_FORMAT);

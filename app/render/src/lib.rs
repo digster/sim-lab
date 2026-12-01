@@ -23,7 +23,7 @@ pub mod shader;
 pub mod snapshot;
 
 pub use blit::{BlitPass, BlitSource, Fit};
-pub use frame::{FrameInputs, OrbitCamera, Pointer};
+pub use frame::{FrameInputs, Keys, OrbitCamera, Pointer, key_code};
 pub use grabber::{FrameGrabber, GrabbedFrame};
 pub use image::Image;
 pub use offscreen::OffscreenTarget;

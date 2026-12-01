@@ -21,6 +21,69 @@ pub struct FrameUniforms {
     pub inverse_view_projection: [f32; 16],
     /// Camera position in world space.
     pub camera: [f32; 4],
+    /// Keys held while the output pane has focus: bit `code` set for each
+    /// held key code (see [`key_code`]).
+    pub keys: [u32; 4],
+}
+
+/// Held keys as a 128-bit set of classic key codes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Keys(pub [u32; 4]);
+
+impl Keys {
+    pub fn set(&mut self, code: u32, down: bool) {
+        if code < 128 {
+            let (word, bit) = ((code / 32) as usize, 1u32 << (code % 32));
+            if down {
+                self.0[word] |= bit;
+            } else {
+                self.0[word] &= !bit;
+            }
+        }
+    }
+
+    pub fn is_down(&self, code: u32) -> bool {
+        code < 128 && self.0[(code / 32) as usize] & (1 << (code % 32)) != 0
+    }
+}
+
+/// The classic key code (as `KeyboardEvent.keyCode`, and ShaderToy's
+/// keyboard texture) for a physical key, from `KeyboardEvent.code`. Only
+/// keys whose code is below 128 have one: letters (A = 65), digits
+/// (0 = 48), numpad digits (96), arrows (left 37, up 38, right 39, down
+/// 40), space (32), enter (13), backspace (8), shift (16), control (17),
+/// alt/option (18).
+pub fn key_code(code: &str) -> Option<u32> {
+    let single = |rest: &str, base: u32, first: char| {
+        let mut chars = rest.chars();
+        match (chars.next(), chars.next()) {
+            (Some(c), None) => (c as u32).checked_sub(first as u32).map(|i| base + i),
+            _ => None,
+        }
+    };
+    if let Some(letter) = code.strip_prefix("Key") {
+        single(letter, 65, 'A').filter(|c| *c <= 90)
+    } else if let Some(digit) = code.strip_prefix("Digit") {
+        single(digit, 48, '0').filter(|c| *c <= 57)
+    } else if let Some(digit) = code.strip_prefix("Numpad") {
+        single(digit, 96, '0').filter(|c| *c <= 105)
+    } else {
+        match code {
+            "Space" => Some(32),
+            "Enter" | "NumpadEnter" => Some(13),
+            "Backspace" => Some(8),
+            "Tab" => Some(9),
+            "Escape" => Some(27),
+            "ArrowLeft" => Some(37),
+            "ArrowUp" => Some(38),
+            "ArrowRight" => Some(39),
+            "ArrowDown" => Some(40),
+            "ShiftLeft" | "ShiftRight" => Some(16),
+            "ControlLeft" | "ControlRight" => Some(17),
+            "AltLeft" | "AltRight" => Some(18),
+            _ => None,
+        }
+    }
 }
 
 /// Pointer state in pane pixels, top-left origin.
@@ -42,6 +105,7 @@ pub struct FrameInputs {
     pub delta: f32,
     pub frame: u64,
     pub pointer: Pointer,
+    pub keys: Keys,
 }
 
 impl FrameUniforms {
@@ -62,6 +126,7 @@ impl FrameUniforms {
             view_projection: view_projection.to_cols_array(),
             inverse_view_projection: view_projection.inverse().to_cols_array(),
             camera: [eye.x, eye.y, eye.z, 1.0],
+            keys: inputs.keys.0,
         }
     }
 }
@@ -123,9 +188,29 @@ mod tests {
     use super::*;
 
     #[test]
-    fn layout_is_320_bytes() {
-        // 3 vec4 + 4 mat4 + 1 vec4, as declared by both preludes.
-        assert_eq!(std::mem::size_of::<FrameUniforms>(), 320);
+    fn layout_is_336_bytes() {
+        // 3 vec4 + 4 mat4 + 1 vec4 + 1 uvec4, as declared by both preludes.
+        assert_eq!(std::mem::size_of::<FrameUniforms>(), 336);
+    }
+
+    #[test]
+    fn key_codes_follow_the_classic_numbers() {
+        assert_eq!(key_code("KeyA"), Some(65));
+        assert_eq!(key_code("KeyZ"), Some(90));
+        assert_eq!(key_code("Digit7"), Some(55));
+        assert_eq!(key_code("Numpad2"), Some(98));
+        assert_eq!(key_code("ArrowUp"), Some(38));
+        assert_eq!(key_code("Space"), Some(32));
+        assert_eq!(key_code("ShiftRight"), Some(16));
+        assert_eq!(key_code("KeyAB"), None);
+        assert_eq!(key_code("Semicolon"), None);
+        let mut keys = Keys::default();
+        keys.set(65, true);
+        keys.set(38, true);
+        keys.set(200, true);
+        assert!(keys.is_down(65) && keys.is_down(38) && !keys.is_down(66));
+        keys.set(65, false);
+        assert!(!keys.is_down(65));
     }
 
     #[test]
