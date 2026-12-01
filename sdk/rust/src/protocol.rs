@@ -28,10 +28,38 @@ pub enum ToProgram {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         delta: Option<f32>,
     },
+    /// A key went down or up while the output pane had focus. `key` is the
+    /// character or key name (`"a"`, `"A"`, `"ArrowLeft"`, DOM
+    /// `KeyboardEvent.key`); `code` the physical key regardless of layout
+    /// (`"KeyA"`, `"ArrowLeft"`, DOM `KeyboardEvent.code`). `repeat` is set
+    /// for auto-repeated downs. Keys still held when the pane loses focus
+    /// get an `up`.
+    Key {
+        kind: KeyKind,
+        key: String,
+        code: String,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        repeat: bool,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        shift: bool,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        ctrl: bool,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        alt: bool,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        meta: bool,
+    },
     /// The output was paused or resumed. Programs may stop advancing time.
     Pause { paused: bool },
     /// Stop rendering and exit.
     Quit,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum KeyKind {
+    Down,
+    Up,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -122,6 +150,33 @@ mod tests {
         ] {
             assert_eq!(serde_json::from_str::<ToProgram>(msg.to_line().trim()).unwrap(), msg);
         }
+    }
+
+    #[test]
+    fn key_messages_are_compact() {
+        let msg = ToProgram::Key {
+            kind: KeyKind::Down,
+            key: "a".into(),
+            code: "KeyA".into(),
+            repeat: false,
+            shift: false,
+            ctrl: false,
+            alt: false,
+            meta: false,
+        };
+        assert_eq!(
+            msg.to_line().trim(),
+            r#"{"type":"key","kind":"down","key":"a","code":"KeyA"}"#
+        );
+        let held = r#"{"type":"key","kind":"up","key":"A","code":"KeyA","shift":true}"#;
+        assert!(matches!(
+            serde_json::from_str::<ToProgram>(held).unwrap(),
+            ToProgram::Key {
+                kind: KeyKind::Up,
+                shift: true,
+                ..
+            }
+        ));
     }
 
     #[test]

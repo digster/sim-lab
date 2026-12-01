@@ -77,3 +77,20 @@ def test_frames_need_the_env_var(monkeypatch):
     lab = simlab.connect(stdin=iter([]), environ={})
     with pytest.raises(RuntimeError):
         lab.frames(4, 4)
+
+
+def test_keys_are_tracked_while_held():
+    lines = [
+        json.dumps({"type": "key", "kind": "down", "key": "w", "code": "KeyW"}) + "\n",
+        json.dumps({"type": "key", "kind": "down", "key": "ArrowLeft", "code": "ArrowLeft", "shift": True}) + "\n",
+        json.dumps({"type": "key", "kind": "up", "key": "w", "code": "KeyW"}) + "\n",
+    ]
+    lab = simlab.connect(stdin=iter(lines), environ={})
+    deadline = time.time() + 2
+    events = []
+    while lab.running and time.time() < deadline:
+        events += [e for e in lab.poll() if isinstance(e, simlab.KeyEvent)]
+        time.sleep(0.01)
+    assert [(e.kind, e.code) for e in events] == [("down", "KeyW"), ("down", "ArrowLeft"), ("up", "KeyW")]
+    assert events[1].shift and not events[0].shift
+    assert lab.key_down("ArrowLeft") and not lab.key_down("KeyW")

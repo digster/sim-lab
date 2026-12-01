@@ -31,7 +31,7 @@ import threading
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Iterator
 
-__all__ = ["Program", "FrameFile", "PointerEvent", "connect", "HEADER", "MAGIC"]
+__all__ = ["Program", "FrameFile", "PointerEvent", "KeyEvent", "connect", "HEADER", "MAGIC"]
 
 MAGIC = b"SLFR"
 VERSION = 1
@@ -45,6 +45,25 @@ def _emit(message: dict[str, Any]) -> None:
     """Writes one protocol line to stdout and flushes it."""
     sys.stdout.write(json.dumps(message, separators=(",", ":")) + "\n")
     sys.stdout.flush()
+
+
+@dataclass
+class KeyEvent:
+    """A key going down or up while the output pane has focus.
+
+    ``key`` is the character or key name (``"a"``, ``"A"``, ``"ArrowLeft"``);
+    ``code`` the physical key whatever the keyboard layout (``"KeyA"``,
+    ``"ArrowLeft"``, ``"Space"``), which is what to use for controls.
+    """
+
+    kind: str  # down | up
+    key: str
+    code: str
+    repeat: bool = False
+    shift: bool = False
+    ctrl: bool = False
+    alt: bool = False
+    meta: bool = False
 
 
 @dataclass
@@ -125,6 +144,8 @@ class Program:
     size: tuple[int, int] = (1280, 800)
     paused: bool = False
     running: bool = True
+    #: Physical keys (``KeyEvent.code``) held down.
+    keys: set[str] = field(default_factory=set)
     _inbox: "queue.Queue[dict[str, Any]]" = field(default_factory=queue.Queue, repr=False)
 
     def frames(self, width: int, height: int) -> FrameFile:
@@ -136,6 +157,10 @@ class Program:
 
     def param(self, name: str, default: Any = None) -> Any:
         return self.params.get(name, default)
+
+    def key_down(self, code: str) -> bool:
+        """Whether the physical key ``code`` (``"KeyW"``, ``"ArrowLeft"``) is held."""
+        return code in self.keys
 
     def poll(self) -> list[Any]:
         """Messages since the last call, without blocking.
@@ -162,6 +187,22 @@ class Program:
             self.size = (int(message["width"]), int(message["height"]))
         elif kind == "quit":
             self.running = False
+        elif kind == "key":
+            event = KeyEvent(
+                kind=message["kind"],
+                key=message.get("key", ""),
+                code=message.get("code", ""),
+                repeat=bool(message.get("repeat", False)),
+                shift=bool(message.get("shift", False)),
+                ctrl=bool(message.get("ctrl", False)),
+                alt=bool(message.get("alt", False)),
+                meta=bool(message.get("meta", False)),
+            )
+            if event.kind == "down":
+                self.keys.add(event.code)
+            else:
+                self.keys.discard(event.code)
+            return event
         elif kind == "pointer":
             return PointerEvent(
                 kind=message["kind"],

@@ -71,6 +71,8 @@ pub struct Program {
     params: Map<String, Value>,
     size: (u32, u32),
     paused: bool,
+    /// Physical keys (`KeyboardEvent.code`) held down.
+    keys: std::collections::BTreeSet<String>,
     events: mpsc::Receiver<ToProgram>,
 }
 
@@ -104,6 +106,7 @@ impl Program {
                 .unwrap_or_default(),
             size: (number(env::WIDTH).unwrap_or(1280), number(env::HEIGHT).unwrap_or(800)),
             paused: false,
+            keys: Default::default(),
             events: rx,
         }
     }
@@ -127,6 +130,12 @@ impl Program {
         self.paused
     }
 
+    /// Whether the physical key `code` (`"KeyW"`, `"ArrowLeft"`, `"Space"`)
+    /// is held, as of the last [`Program::events`].
+    pub fn key_down(&self, code: &str) -> bool {
+        self.keys.contains(code)
+    }
+
     /// Messages since the last call, without blocking. Params, size and
     /// pause state are updated before the messages are returned.
     pub fn events(&mut self) -> Vec<ToProgram> {
@@ -136,6 +145,13 @@ impl Program {
                 ToProgram::Params { values } => self.params = values.clone(),
                 ToProgram::Surface { width, height, .. } => self.size = (*width, *height),
                 ToProgram::Pause { paused } => self.paused = *paused,
+                ToProgram::Key { kind, code, .. } => {
+                    if *kind == crate::protocol::KeyKind::Down {
+                        self.keys.insert(code.clone());
+                    } else {
+                        self.keys.remove(code);
+                    }
+                }
                 _ => {}
             }
         }
