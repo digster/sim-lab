@@ -9,7 +9,9 @@
 //! 3. a drag in the pane reaches the compositor (the camera orbits);
 //! 4. leaving the screen hides the layer;
 //! 5. live editing, on a temporary experiment made with the scaffold (and
-//!    removed afterwards): an edit on disk re-runs the shader, a broken
+//!    removed afterwards): a README edited on disk shows in the About tab
+//!    with its image (served by the docs route) and re-runs nothing; an
+//!    edit on disk re-runs the shader, a broken
 //!    edit keeps the last good version, a save through `save_source`
 //!    re-runs it; recording makes an MP4 and a snapshot a PNG (in
 //!    `<SIMLAB_SMOKE_DIR>/captures`, never `~/Pictures`);
@@ -778,6 +780,15 @@ fn centre(app: &AppHandle) -> Option<[u8; 4]> {
     image.pixel(image.width / 2, image.height / 2)
 }
 
+/// How many pixels of `image` are close to `rgb`.
+fn count_colour(image: &Image, rgb: [u8; 3]) -> usize {
+    image
+        .rgba
+        .chunks_exact(4)
+        .filter(|px| is_colour(Some([px[0], px[1], px[2], px[3]]), rgb))
+        .count()
+}
+
 fn is_colour(px: Option<[u8; 4]>, rgb: [u8; 3]) -> bool {
     px.is_some_and(|p| (0..3).all(|i| p[i].abs_diff(rgb[i]) <= 8))
 }
@@ -863,6 +874,36 @@ fn check_editing(app: &AppHandle, report: &mut Report) {
     }
 
     let request = || state.slot(0).request.load(std::sync::atomic::Ordering::SeqCst);
+
+    // The README, in the About tab the algorithm opens on: rewritten on disk
+    // with an image beside it, it shows up (the image served by the docs
+    // route) without re-running anything. Magenta appears nowhere else.
+    const MAGENTA: [u8; 3] = [255, 0, 255];
+    let before = request();
+    let image = Image::filled(96, 48, [255, 0, 255, 255]).save_png(&dir.join(&alg).join("readme-marker.png"));
+    let _ = std::fs::write(
+        dir.join(&alg).join(simlab_core::readme::README),
+        "# Live Edit\n\n![marker](readme-marker.png)\n",
+    );
+    let page = std::cell::RefCell::new(None);
+    let shown = image.is_ok()
+        && wait_until(Duration::from_secs(5), || {
+            *page.borrow_mut() = capture_page(app);
+            page.borrow().as_ref().is_some_and(|p| count_colour(p, MAGENTA) > 1000)
+        });
+    if let Some(page) = &*page.borrow() {
+        report.keep(&output_dir(), "smoke-readme.png", page);
+    }
+    report.check(
+        "a README edited on disk shows in About, with its image, without a re-run",
+        shown && request() == before,
+        format!(
+            "{image:?}; magenta pixels {:?}; re-runs {}",
+            page.borrow().as_ref().map(|p| count_colour(p, MAGENTA)),
+            request() - before
+        ),
+    );
+
     let solid = |rgb: [f32; 3]| {
         format!(
             "void main() {{ fragColor = vec4({:.1}, {:.1}, {:.1}, 1.0); }}\n",

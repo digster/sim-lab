@@ -9,6 +9,8 @@
 //!   cached, so a re-run loads what was just saved. TypeScript files are
 //!   served as JavaScript (`simlab_core::typescript`); one that does not
 //!   compile is served as a module that throws its error.
+//! - `lab://localhost/docs/<experiment>/<path>`: an image inside an
+//!   experiment's folder, for its READMEs (png, jpg, gif, webp, svg).
 //!
 //! Only files the library knows about are served, so a URL cannot reach
 //! anything else on disk.
@@ -30,6 +32,8 @@ fn mime_for(path: &std::path::Path) -> &'static str {
         .as_deref()
     {
         Some("png") => "image/png",
+        Some("gif") => "image/gif",
+        Some("svg") => "image/svg+xml",
         Some("jpg" | "jpeg") => "image/jpeg",
         Some("webp") => "image/webp",
         Some("js" | "mjs") => "text/javascript; charset=utf-8",
@@ -59,6 +63,23 @@ fn respond_source(mime: &str, body: Vec<u8>) -> Response<Cow<'static, [u8]>> {
         .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
         .body(Cow::Owned(body))
         .expect("valid response")
+}
+
+/// Splits `/docs/<exp>/<path...>` into its parts (percent-decoded).
+pub fn parse_docs_path(path: &str) -> Option<(String, String)> {
+    let rest = path.trim_start_matches('/').strip_prefix("docs/")?;
+    let (exp, file) = rest.split_once('/')?;
+    let file: Vec<String> = file.split('/').map(percent_decode).collect::<Option<_>>()?;
+    let file = file.join("/");
+    (!file.is_empty()).then_some((percent_decode(exp)?, file))
+}
+
+/// Images a README may show.
+fn is_image(file: &str) -> bool {
+    let lower = file.to_ascii_lowercase();
+    [".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"]
+        .iter()
+        .any(|e| lower.ends_with(e))
 }
 
 /// Splits `/web/<exp>/<alg>/<file...>` into its parts (percent-decoded).
@@ -101,6 +122,20 @@ fn percent_decode(s: &str) -> Option<String> {
 
 pub fn handle<R: Runtime>(ctx: UriSchemeContext<'_, R>, request: Request<Vec<u8>>) -> Response<Cow<'static, [u8]>> {
     let state = ctx.app_handle().state::<AppState>();
+    if let Some((experiment, file)) = parse_docs_path(request.uri().path()) {
+        // Images inside the experiment's own folder only.
+        let path = match &*state.library.read().unwrap() {
+            Ok(lib) => lib
+                .experiment(&experiment)
+                .filter(|_| is_image(&file) && simlab_core::manifest::is_inside(&file))
+                .map(|e| e.dir.join(&file)),
+            Err(_) => None,
+        };
+        return match path.and_then(|p| std::fs::read(&p).ok().map(|bytes| (p, bytes))) {
+            Some((p, bytes)) => respond_source(mime_for(&p), bytes),
+            None => respond(StatusCode::NOT_FOUND, "text/plain", b"no such image".to_vec()),
+        };
+    }
     if let Some((experiment, algorithm, file)) = parse_web_path(request.uri().path()) {
         // Listed files only (the manifest's own validation keeps them inside
         // the folder; `is_inside` checks again).
@@ -154,6 +189,17 @@ mod tests {
         assert_eq!(parse_thumbnail_path("/thumbnail/a/b/c"), None);
         assert_eq!(parse_thumbnail_path("/source/a/b"), None);
         assert_eq!(parse_thumbnail_path("/thumbnail/%zz/b"), None);
+    }
+
+    #[test]
+    fn parses_docs_paths() {
+        assert_eq!(
+            parse_docs_path("/docs/water/gerstner-waves/diagram%201.png"),
+            Some(("water".into(), "gerstner-waves/diagram 1.png".into()))
+        );
+        assert_eq!(parse_docs_path("/docs/water/"), None);
+        assert_eq!(parse_docs_path("/docs/water"), None);
+        assert!(is_image("a/B.PNG") && is_image("x.svg") && !is_image("main.rs"));
     }
 
     #[test]

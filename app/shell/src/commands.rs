@@ -691,6 +691,25 @@ pub fn web_console(app: AppHandle, level: Level, text: String, slot: Option<usiz
     events::console_for(&app, slot, level, "sketch", text);
 }
 
+/// Opens a web link (from a README) in the default browser. Only http(s):
+/// the page must not be able to open files or apps this way.
+#[tauri::command]
+pub fn open_external(url: String) -> Result<()> {
+    let lower = url.trim().to_ascii_lowercase();
+    if !(lower.starts_with("https://") || lower.starts_with("http://")) {
+        return Err(CommandError::Failed(format!("not a web link: {url}")));
+    }
+    std::process::Command::new("/usr/bin/open")
+        .arg(url.trim())
+        .status()
+        .map_err(|e| CommandError::Failed(e.to_string()))
+        .and_then(|s| {
+            s.success()
+                .then_some(())
+                .ok_or_else(|| CommandError::Failed(format!("open exited with {s}")))
+        })
+}
+
 /// Shows a snapshot or recording in Finder.
 #[tauri::command]
 pub fn reveal_capture(path: String) -> Result<()> {
