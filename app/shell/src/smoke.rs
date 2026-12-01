@@ -1047,8 +1047,62 @@ fn check_editing(app: &AppHandle, report: &mut Report) {
         Err(error) => report.check("video output", false, error.to_string()),
     }
 
+    // TypeScript sketches: types stripped as served; errors at .ts lines.
+    match create_algorithm(&dir, "Typed", Template::TsCanvas, &sdk_root()) {
+        Ok(typed) => {
+            std::thread::sleep(Duration::from_millis(800));
+            click_text(app, "Smoke Check");
+            std::thread::sleep(Duration::from_millis(600));
+            click(app, "Open Typed");
+            let runs = wait_until(Duration::from_secs(10), || {
+                state
+                    .slot(0)
+                    .last_status
+                    .lock()
+                    .unwrap()
+                    .as_ref()
+                    .is_some_and(|s| s.state == RunState::Running && s.fps > 30.0)
+            });
+            let save = |content: &str| {
+                invoke(
+                    app,
+                    "save_source",
+                    &serde_json::json!({ "experiment": "smoke-check", "algorithm": typed, "file": "main.ts", "content": content }),
+                )
+            };
+            // Line 5 throws; the generated JavaScript has it elsewhere.
+            save(
+                "type Point = { x: number };\nconst origin: Point = { x: 0 };\n\nexport function draw(lab: Lab): void {\n  (lab as any).boom(origin.x);\n}\n",
+            );
+            let runtime = wait_until(Duration::from_secs(5), || failed_with(app, "main.ts:5:"));
+            let runtime_status = format!("{:?}", state.slot(0).last_status.lock().unwrap());
+            save("export function draw(lab: Lab): void {\n  let x: number = ;\n}\n");
+            let syntax = wait_until(Duration::from_secs(5), || failed_with(app, "main.ts:2:"));
+            report.check(
+                "TypeScript sketches run; errors point at their .ts lines",
+                runs && runtime && syntax,
+                format!(
+                    "ran {runs}; runtime error {runtime} ({runtime_status}); syntax error {syntax} ({:?})",
+                    state.slot(0).last_status.lock().unwrap()
+                ),
+            );
+        }
+        Err(error) => report.check("TypeScript sketches", false, error.to_string()),
+    }
+
     click_text(app, "Experiments");
     std::thread::sleep(Duration::from_millis(300));
+}
+
+/// Whether the main pane reports an error whose message contains `needle`.
+fn failed_with(app: &AppHandle, needle: &str) -> bool {
+    app.state::<AppState>()
+        .slot(0)
+        .last_status
+        .lock()
+        .unwrap()
+        .as_ref()
+        .is_some_and(|s| s.state == RunState::Error && s.message.as_deref().is_some_and(|m| m.contains(needle)))
 }
 
 /// The main pane's last reported state.

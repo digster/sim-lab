@@ -6,7 +6,9 @@
 //!   algorithm's manifest lists, for its sketch worker to import (modules
 //!   import each other by relative URL, which lands here too). Sent with
 //!   CORS allowed, since the worker's origin is the interface's, and never
-//!   cached, so a re-run loads what was just saved.
+//!   cached, so a re-run loads what was just saved. TypeScript files are
+//!   served as JavaScript (`simlab_core::typescript`); one that does not
+//!   compile is served as a module that throws its error.
 //!
 //! Only files the library knows about are served, so a URL cannot reach
 //! anything else on disk.
@@ -111,6 +113,12 @@ pub fn handle<R: Runtime>(ctx: UriSchemeContext<'_, R>, request: Request<Vec<u8>
             Err(_) => None,
         };
         return match path.and_then(|p| std::fs::read(&p).ok().map(|bytes| (p, bytes))) {
+            Some((_, bytes)) if simlab_core::typescript::is_typescript(&file) => {
+                let source = String::from_utf8_lossy(&bytes);
+                let js = simlab_core::typescript::strip_types(&file, &source)
+                    .unwrap_or_else(|error| simlab_core::typescript::failing_module(&error));
+                respond_source("text/javascript; charset=utf-8", js.into_bytes())
+            }
             Some((p, bytes)) => respond_source(mime_for(&p), bytes),
             None => respond(
                 StatusCode::NOT_FOUND,
