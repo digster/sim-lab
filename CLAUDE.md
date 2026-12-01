@@ -9,3 +9,9 @@
 - Commit at sensible checkpoints without asking; push only when asked.
 - One commit per logical unit (a crate, a feature, its docs, the session notes), not one commit for everything.
 - Commit messages: no `Claude-Session:` footer and no `Co-Authored-By: Claude` line. Author email is the noreply address in the repository's git config.
+
+## Experiments and algorithms
+
+- Every experiment folder has a `README.md` explaining it: the problem it explores, how its algorithms differ, what to look for when comparing them, and further reading.
+- Every algorithm folder has a `README.md` explaining that algorithm: the idea, how it works (the key steps or equations, pointing into its source files), what each parameter does, what to look for in the output, its limits, and references.
+- Write them for someone meeting the algorithm for the first time, and update them in the same change as the code. The scaffold (New experiment / New algorithm, `simlab-new`) creates a stub to fill in.

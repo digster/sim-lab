@@ -1,7 +1,9 @@
 //! Creating experiments and algorithms from templates.
 //!
 //! Every template is a small, working algorithm: it opens and runs as soon
-//! as it is created, so editing starts from something that moves.
+//! as it is created, so editing starts from something that moves. Each new
+//! experiment and algorithm also gets a `README.md` stub: every one is
+//! expected to explain itself (see the project's CLAUDE.md).
 
 use std::path::{Component, Path, PathBuf};
 
@@ -144,8 +146,17 @@ pub fn create_experiment(
             tags.join(", ")
         ),
     )?;
+    std::fs::write(
+        dir.join(README),
+        templates::EXPERIMENT_README
+            .replace("{title}", title.trim())
+            .replace("{description}", description.trim()),
+    )?;
     Ok(id)
 }
+
+/// The explainer every experiment and algorithm folder has.
+pub const README: &str = "README.md";
 
 /// A path from `from` to `to`: relative when they share a folder below the
 /// root (an algorithm inside the repository, so the checkout can move),
@@ -255,7 +266,10 @@ pub fn create_algorithm(
             ("main.js".into(), templates::JS_MAIN.into()),
         ],
     };
-    for (name, text) in files {
+    let readme = templates::ALGORITHM_README
+        .replace("{title}", title.trim())
+        .replace("{template}", &template.info().label);
+    for (name, text) in files.into_iter().chain([(README.to_owned(), readme)]) {
         let path = dir.join(name);
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
@@ -268,6 +282,50 @@ pub fn create_algorithm(
 /// Template sources. Kept small, commented and runnable. Public so the
 /// render crate's tests can compile the shader ones.
 pub mod templates {
+    pub const EXPERIMENT_README: &str = r#"# {title}
+
+{description}
+
+## The problem
+
+What this experiment explores, and why it is hard or interesting.
+
+## The algorithms
+
+| Algorithm | Idea | Strengths | Weaknesses |
+|-----------|------|-----------|------------|
+
+## What to look for
+
+What differs between the algorithms when you open them, or compare two side
+by side.
+
+## Further reading
+"#;
+
+    pub const ALGORITHM_README: &str = r#"# {title}
+
+Started from the "{template}" template. Replace this with an explanation
+for someone meeting the algorithm for the first time.
+
+## The idea
+
+## How it works
+
+The key steps or equations, and where they are in the source files.
+
+## Parameters
+
+| Parameter | Effect |
+|-----------|--------|
+
+## What to look for
+
+## Limits
+
+## References
+"#;
+
     pub const GLSL_FRAGMENT: &str = r#"// A full-screen GLSL shader. Sim Lab provides fragCoord, iResolution, iTime,
 // iMouse and each parameter by name (see docs/shader-runtime.md).
 
@@ -564,6 +622,8 @@ mod tests {
             create_experiment(root.path(), "  ", "", &[]),
             Err(ScaffoldError::EmptyTitle)
         ));
+        let readme = std::fs::read_to_string(root.path().join(&id).join(README)).unwrap();
+        assert!(readme.starts_with("# Particle \"Systems\"\n\nFlocks."), "{readme}");
     }
 
     #[test]
@@ -582,6 +642,8 @@ mod tests {
                 .collect();
             assert!(alg.runnable(), "{template:?}: {errors:?}");
             assert_eq!(alg.manifest.as_ref().unwrap().language, template.info().language);
+            let readme = std::fs::read_to_string(alg.dir.join(README)).unwrap();
+            assert!(readme.starts_with(&format!("# {title}\n")), "{template:?}: {readme}");
         }
     }
 }
