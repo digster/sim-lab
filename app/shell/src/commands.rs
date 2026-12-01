@@ -2,7 +2,7 @@
 //! waits on the compositor runs on a blocking worker, never the main thread.
 
 use serde::Serialize;
-use simlab_core::library::{AlgorithmDetail, ExperimentDetail, ExperimentSummary, ThumbnailRef};
+use simlab_core::library::{AlgorithmDetail, AlgorithmSummary, ExperimentDetail, ExperimentSummary, ThumbnailRef};
 use simlab_core::params::{ParamValues, resolve};
 use simlab_core::scaffold::{self, Template, TemplateInfo};
 use simlab_core::{Runtime, ShaderOptions};
@@ -45,6 +45,8 @@ type Result<T> = std::result::Result<T, CommandError>;
 pub struct LibraryOverview {
     pub root: String,
     pub experiments: Vec<ExperimentSummary>,
+    /// Every algorithm, for searching across experiments.
+    pub algorithms: Vec<AlgorithmSummary>,
     /// Why the library could not be read, if it could not.
     #[ts(optional)]
     pub error: Option<String>,
@@ -78,11 +80,13 @@ pub fn list_experiments(state: State<'_, AppState>) -> LibraryOverview {
         Ok(library) => LibraryOverview {
             root,
             experiments: library.summaries(),
+            algorithms: library.algorithm_summaries(),
             error: None,
         },
         Err(error) => LibraryOverview {
             root,
             experiments: Vec::new(),
+            algorithms: Vec::new(),
             error: Some(error.clone()),
         },
     }

@@ -96,6 +96,15 @@ impl Library {
     pub fn summaries(&self) -> Vec<ExperimentSummary> {
         self.experiments.iter().map(Experiment::summary).collect()
     }
+
+    /// Every algorithm in the library, experiment by experiment (for
+    /// searching across experiments).
+    pub fn algorithm_summaries(&self) -> Vec<AlgorithmSummary> {
+        self.experiments
+            .iter()
+            .flat_map(|e| e.algorithms.iter().map(|a| a.summary(&e.id)))
+            .collect()
+    }
 }
 
 impl Experiment {
