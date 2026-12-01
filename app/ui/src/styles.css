@@ -1,0 +1,57 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/space-grotesk";
+@import "@fontsource-variable/jetbrains-mono";
+
+/* Tokens from the planning sketch. */
+@theme {
+  --color-ground: #0e1014;
+  --color-surface: #12141a;
+  --color-card: #161920;
+  --color-line: #2a2f3a;
+  --color-ink: #e7e9ee;
+  --color-muted: #a3abba;
+  --color-faint: #8b93a3;
+  --color-accent: #7cc4ff;
+  --color-accent-strong: #a9d8ff;
+  --color-warm: #ffb86b;
+  --color-selected: #1d2733;
+  --color-chip-on: #16293a;
+  --color-danger: #ff8f86;
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-display: "Space Grotesk Variable", "Inter Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", monospace;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--color-ground);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+/* In the desktop app nothing may paint behind the output pane: every region
+   paints its own background instead (see OutputPane). */
+html.native,
+html.native body {
+  background: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Scrollbars that match the dark ground. */
+* {
+  scrollbar-color: #2a2f3a transparent;
+  scrollbar-width: thin;
+}

@@ -1,0 +1,63 @@
+// Screen 2: one experiment's algorithms, each a thumbnail and a title.
+
+import { AlgorithmCard, EmptyState, IssueList } from "../components/cards";
+import { AppHeader } from "../components/chrome";
+import { useCore } from "../core";
+import { useAsync } from "../lib/useAsync";
+import { useNavigation } from "../state/navigation";
+
+export function ExperimentScreen({ experimentId }: { experimentId: string }) {
+  const core = useCore();
+  const nav = useNavigation();
+  const experiment = useAsync(() => core.getExperiment(experimentId), [core, experimentId]);
+  const summary = experiment.data?.summary;
+
+  return (
+    <div className="flex h-full flex-col bg-ground">
+      <AppHeader
+        crumbs={[
+          { label: "Experiments", onClick: () => nav.go({ screen: "gallery" }) },
+          { label: summary?.title ?? experimentId },
+        ]}
+      />
+      <main className="min-h-0 flex-1 overflow-auto">
+        <div className="mx-auto w-full max-w-[1248px] px-6 pt-8 pb-14">
+          {experiment.error ? (
+            <EmptyState title="This experiment could not be opened">
+              <p>{experiment.error}</p>
+            </EmptyState>
+          ) : (
+            summary && (
+              <>
+                <div className="mb-7 flex flex-col gap-2">
+                  <h1 className="font-display text-3xl font-semibold">{summary.title}</h1>
+                  {summary.description && (
+                    <p className="max-w-2xl text-sm text-muted">{summary.description}</p>
+                  )}
+                  <IssueList issues={summary.issues} />
+                </div>
+                {experiment.data?.algorithms.length ? (
+                  <div className="grid gap-6 [grid-template-columns:repeat(auto-fill,minmax(260px,1fr))]">
+                    {experiment.data.algorithms.map((a) => (
+                      <AlgorithmCard
+                        key={a.id}
+                        algorithm={a}
+                        onOpen={() => nav.go({ screen: "algorithm", experimentId, algorithmId: a.id })}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <EmptyState title="No algorithms yet">
+                    <p>
+                      Add a subfolder with an <code className="font-mono text-ink">algorithm.toml</code>.
+                    </p>
+                  </EmptyState>
+                )}
+              </>
+            )
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}
