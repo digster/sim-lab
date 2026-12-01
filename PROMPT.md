@@ -40,3 +40,4 @@
 - What do you mean by TypeScript sketches?
 - * Work on everything that you mentioned.
   * Also make sure to add an instruction in the project's claude file that every main experiment and its algorithms should have an associated readme/explainer/documentation file for it. Also, add it for any current examples if not added already.
+- Let's get Tauri cli done first.
