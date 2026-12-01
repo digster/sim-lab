@@ -1,0 +1,46 @@
+title = "Game-Style Water"
+description = "A Rust renderer in its own process, drawn into a surface shared with the app: an island, a sky, and Gerstner-wave water that refracts the scene, absorbs light with depth and foams at the shore. Drag to orbit, scroll to zoom."
+language = "rust"
+runtime = "native"
+output = "surface"
+build = "cargo build --release"
+run = "./target/release/game-style-water"
+files = ["src/main.rs", "src/scene.wgsl", "Cargo.toml"]
+tags = ["graphics", "water"]
+order = 3
+
+[[params]]
+name = "waveHeight"
+label = "Wave height"
+type = "float"
+min = 0.0
+max = 2.0
+default = 0.8
+step = 0.01
+
+[[params]]
+name = "choppiness"
+label = "Choppiness"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.55
+step = 0.01
+
+[[params]]
+name = "clarity"
+label = "Water clarity"
+type = "float"
+min = 0.05
+max = 1.0
+default = 0.45
+step = 0.01
+
+[[params]]
+name = "sunHeight"
+label = "Sun height"
+type = "float"
+min = 3.0
+max = 80.0
+default = 24.0
+step = 1.0
