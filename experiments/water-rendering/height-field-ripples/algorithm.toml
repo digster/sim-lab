@@ -1,0 +1,46 @@
+title = "Height-Field Ripples"
+description = "The two-buffer wave equation behind many games' ripples, run on the CPU in JavaScript: each cell moves toward its neighbours' average, carrying momentum from the step before. Shaded by refracting a pool floor through the surface slope. Click or drag to disturb the water."
+language = "javascript"
+runtime = "web"
+output = "canvas"
+files = ["main.js", "waves.js"]
+tags = ["simulation", "water"]
+order = 5
+
+[[params]]
+name = "damping"
+label = "Damping"
+type = "float"
+min = 0.95
+max = 0.999
+default = 0.986
+step = 0.001
+
+[[params]]
+name = "steps"
+label = "Steps per frame"
+type = "int"
+min = 1
+max = 4
+default = 2
+
+[[params]]
+name = "dropSize"
+label = "Drop size"
+type = "float"
+min = 1.0
+max = 12.0
+default = 4.0
+step = 0.5
+
+[[params]]
+name = "rain"
+label = "Rain"
+type = "bool"
+default = true
+
+[[params]]
+name = "water"
+label = "Water colour"
+type = "color"
+default = "#0b5d7a"
