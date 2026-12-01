@@ -35,6 +35,9 @@ use crate::state::AppState;
 
 const EXPERIMENT: &str = "Water Rendering";
 const ALGORITHM: &str = "Gerstner Waves";
+/// Native programs checked after the shader, with how long their first
+/// build may take.
+const NATIVE: &[(&str, Duration)] = &[("Game-Style Water", Duration::from_secs(300))];
 
 pub fn enabled() -> bool {
     std::env::var_os("SIMLAB_SMOKE").is_some()
@@ -369,5 +372,86 @@ fn run(app: &AppHandle, dir: &Path) -> Report {
         hidden,
         "pane rect cleared, view hidden",
     );
+
+    // 5. Native programs: built, running in their own process, animating,
+    //    and steered by pointer input forwarded over stdin.
+    for (name, build_time) in NATIVE {
+        check_native(app, dir, &mut report, name, *build_time);
+    }
     report
+}
+
+/// Opens a native algorithm and checks its output arrives and responds.
+fn check_native(app: &AppHandle, dir: &Path, report: &mut Report, name: &str, build_time: Duration) {
+    let state = app.state::<AppState>();
+    let slug: String = name.to_lowercase().replace(' ', "-");
+    click_text(app, "Experiments");
+    std::thread::sleep(Duration::from_millis(400));
+    click(app, &format!("Open {EXPERIMENT}"));
+    std::thread::sleep(Duration::from_millis(600));
+    click(app, &format!("Open {name}"));
+
+    let running = wait_until(build_time, || {
+        state
+            .last_status
+            .lock()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|s| s.state == RunState::Running && s.fps > 10.0)
+    });
+    let status = state.last_status.lock().unwrap().clone();
+    report.check(&format!("{name} builds and runs"), running, format!("{status:?}"));
+    if !running {
+        return;
+    }
+
+    // Animating: two captures a moment apart differ, and show a picture.
+    let first = capture_output(app);
+    std::thread::sleep(Duration::from_millis(300));
+    let second = capture_output(app);
+    let lively = match (&first, &second) {
+        (Some(a), Some(b)) => {
+            report.keep(dir, &format!("smoke-{slug}.png"), b);
+            let lum: Vec<u32> = b
+                .rgba
+                .chunks(4)
+                .map(|p| u32::from(p[0]) + u32::from(p[1]) + u32::from(p[2]))
+                .collect();
+            let spread = lum.iter().max().unwrap_or(&0) - lum.iter().min().unwrap_or(&0);
+            (
+                a != b && spread > 60,
+                format!("frames differ: {}, brightness spread {spread}", a != b),
+            )
+        }
+        _ => (false, "no capture".into()),
+    };
+    report.check(&format!("{name} shows an animated picture"), lively.0, lively.1);
+
+    // Steering: pause (forwarded to the program), drag, and the frame changes.
+    if let (Some(compositor), Some(layer)) = (state.compositor.get(), layer_report(app)) {
+        if let Some(host) = state.program.lock().unwrap().as_ref() {
+            host.pause(true);
+        }
+        compositor.send(Command::SetPaused(true));
+        std::thread::sleep(Duration::from_millis(300));
+        let before = capture_output(app);
+        let (cx, cy) = (layer.frame_in_page[2] / 2.0, layer.frame_in_page[3] / 2.0);
+        mouse(app, NSEventType::LeftMouseDown, cx, cy);
+        for step in 1..=6 {
+            mouse(app, NSEventType::LeftMouseDragged, cx + f64::from(step) * 25.0, cy);
+            std::thread::sleep(Duration::from_millis(40));
+        }
+        mouse(app, NSEventType::LeftMouseUp, cx + 150.0, cy);
+        std::thread::sleep(Duration::from_millis(400));
+        let after = capture_output(app);
+        if let Some(host) = state.program.lock().unwrap().as_ref() {
+            host.pause(false);
+        }
+        compositor.send(Command::SetPaused(false));
+        report.check(
+            &format!("{name} follows a drag forwarded to its process"),
+            matches!((&before, &after), (Some(a), Some(b)) if a != b),
+            "paused captures before and after a 150 pt drag",
+        );
+    }
 }
