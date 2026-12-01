@@ -26,6 +26,8 @@ interface MockAlgorithm {
   summary: Omit<AlgorithmSummary, "experimentId">;
   files: SourceFile[];
   params: ParamSpec[];
+  /** A native build that fails with these lines. */
+  buildErrors?: string[];
 }
 
 interface MockExperiment {
@@ -401,6 +403,16 @@ function fixtures(): MockExperiment[] {
         description: "Rendered offline and played on a loop.",
       },
     ),
+    {
+      ...alg("swarm-fix", "Swarm (needs fixing)", "rust", "native", "surface", [
+        file("src/main.rs", "rust", "fn main() {\n    let v = speed * 2.0;\n}\n"),
+      ]),
+      buildErrors: [
+        "   Compiling swarm v0.1.0",
+        "error[E0425]: cannot find value `speed` in this scope",
+        " --> src/main.rs:2:13",
+      ],
+    },
   ];
   const summary = (
     id: string,
@@ -555,6 +567,14 @@ export function createMockCore(): CoreApi {
         status("building", 0, slot);
         say("info", "build", "$ uv sync --quiet");
         await new Promise((resolve) => setTimeout(resolve, 200));
+        if (open.buildErrors) {
+          for (const line of open.buildErrors)
+            say(line.startsWith("error") ? "error" : "info", "build", line);
+          const message = "build failed: exited with code 101";
+          say("error", "build", message);
+          status("error", 0, slot);
+          return { running: false, message, camera: false };
+        }
         say("info", "build", "finished in 0.2 s");
         say("info", "program", "$ uv run --quiet python main.py");
         say("info", "program", `${open.summary.title.toLowerCase()}: running`);

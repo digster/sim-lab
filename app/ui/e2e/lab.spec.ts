@@ -439,3 +439,18 @@ test.describe("video output", () => {
     await expect(page.getByTestId("console-lines")).toContainText("playing clip.mp4");
   });
 });
+
+test.describe("build errors", () => {
+  test("a failed build says why, in the pane and the console", async ({ page }) => {
+    await openAlgorithm(page, "Particle Systems", "Swarm (needs fixing)");
+    const overlay = page.getByText("This algorithm is not running").locator("..");
+    await expect(overlay).toContainText("build failed: exited with code 101");
+    const consoleLines = page.getByTestId("console-lines");
+    // (Development builds open twice, so the line can appear twice.)
+    const error = consoleLines.getByText("error[E0425]: cannot find value `speed` in this scope").first();
+    await expect(error).toBeVisible();
+    // Shown as an error, not as ordinary build output.
+    await expect(error).toHaveClass(/text-danger/);
+    await expect(page.getByText("Error", { exact: false }).first()).toBeVisible();
+  });
+});
