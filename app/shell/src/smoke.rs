@@ -37,7 +37,10 @@ const EXPERIMENT: &str = "Water Rendering";
 const ALGORITHM: &str = "Gerstner Waves";
 /// Native programs checked after the shader, with how long their first
 /// build may take.
-const NATIVE: &[(&str, Duration)] = &[("Game-Style Water", Duration::from_secs(300))];
+const NATIVE: &[(&str, Duration)] = &[
+    ("Game-Style Water", Duration::from_secs(300)),
+    ("FFT Ocean", Duration::from_secs(300)),
+];
 
 pub fn enabled() -> bool {
     std::env::var_os("SIMLAB_SMOKE").is_some()

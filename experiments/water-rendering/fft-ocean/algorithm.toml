@@ -1,0 +1,37 @@
+title = "FFT Ocean"
+description = "Tessendorf's statistical ocean on the CPU with NumPy: a Phillips wind spectrum evolved in frequency space and brought back with inverse FFTs every frame. Foam appears where choppy waves fold (the Jacobian turns small). Seen from above; drag to turn the wind."
+language = "python"
+runtime = "native"
+output = "frames"
+build = "uv sync --quiet"
+run = "uv run --quiet python main.py"
+files = ["main.py", "pyproject.toml"]
+tags = ["simulation", "water"]
+order = 4
+
+[[params]]
+name = "windSpeed"
+label = "Wind speed (m/s)"
+type = "float"
+min = 3.0
+max = 25.0
+default = 11.0
+step = 0.5
+
+[[params]]
+name = "choppiness"
+label = "Choppiness"
+type = "float"
+min = 0.0
+max = 2.0
+default = 0.9
+step = 0.05
+
+[[params]]
+name = "sunHeight"
+label = "Sun height"
+type = "float"
+min = 5.0
+max = 85.0
+default = 35.0
+step = 1.0

@@ -1,0 +1,12 @@
+[project]
+name = "fft-ocean"
+version = "0.1.0"
+description = "Tessendorf FFT ocean on the CPU, for Sim Lab."
+requires-python = ">=3.10"
+dependencies = ["numpy>=2", "simlab"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+simlab = { path = "../../../sdk/python", editable = true }
