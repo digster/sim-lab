@@ -8,9 +8,9 @@ Tauri's default title bar style (`Visible`) turns on `NSFullSizeContentViewWindo
 
 Symptom when forgotten: a native layer placed from DOM coordinates sits exactly one title-bar height too high, while every check that compares "native frame" with "DOM rect" still passes, because both share the same wrong origin. Only a test that crosses the boundary catches it: click a known point on the native layer and read where the page says the click landed. See `prototype/app/src/native_layer.rs` (`viewport_origin`) and the pointer checks in `prototype/app/src/selftest.rs`.
 
-## A render loop on a hidden window blocks forever
+## A hidden window gets no drawables
 
-wgpu's Metal backend sets `CAMetalLayer.allowsNextDrawableTimeout = false`. When the window is not visible (screen locked, display asleep, another Space), `Surface::get_current_texture` waits indefinitely, and WebKit also stops delivering input. Pause rendering when `NSWindow.occlusionState` loses `Visible`, and make GUI self-checks refuse to run in that state instead of reporting failures.
+When the window is not visible (screen locked, display asleep, another Space, fully covered), Core Animation hands out no drawables and WebKit stops delivering input. wgpu 30 checks `NSWindow.occlusionState` before asking for one and returns `Occluded`, so the render loop does not hang, but it produces nothing: sleep briefly and keep handling commands. GUI self-checks must refuse to run in that state rather than report failures. (P0's notes said the loop blocks forever; reading wgpu-hal showed the occlusion check.)
 
 ## Check visuals without Screen Recording permission
 
@@ -27,3 +27,27 @@ While the user is working in another app, `NSApplication.activate()` is declined
 ## Mach rendezvous names
 
 `bootstrap_check_in` with a fresh, per-process name works for unprivileged, non-launchd processes (it is what Chromium's `MachPortRendezvousServer` does). Include the PID in the name so two app instances do not collide.
+
+## Scroll methods return Promises in current browsers
+
+`element.scrollIntoView()` (and other scroll methods) now return a Promise in Chrome. An expression-bodied React effect such as `useEffect(() => el.scrollIntoView(), [x])` then returns that Promise as its "cleanup", and React throws `destroy is not a function` when the component unmounts, blanking the screen. Give effects block bodies.
+
+## WebKit takes PointerEvent.buttons from the hardware
+
+In WKWebView, `buttons` on pointer events comes from the real mouse state (`NSEvent.pressedMouseButtons`), not from the event. Programmatic drags (tests, accessibility tools) arrive with `buttons = 0`. Track the pressed state from `down`/`up`/`leave` events instead (see `pointer_input` in the compositor).
+
+## Vite allows one dev server per project
+
+Vite 8 refuses to start a second dev server for the same project ("Found another Vite dev process"). Playwright's `webServer` therefore reuses the running `pnpm dev` (`reuseExistingServer`) on the same port instead of starting its own.
+
+## Playwright matches accessible names by substring
+
+`getByRole("region", { name: "Output" })` also matches "Output section". Use `exact: true` when names share a prefix.
+
+## glam 0.34 moved its camera functions
+
+`Mat4::look_at_rh` and `Mat4::perspective_rh` are gone. Use `glam::camera::rh::view::look_at_mat4` and a projection from `glam::camera::rh::proj::<api>`. wgpu's clip space (Y up, depth 0..1) is glam's `directx` convention, not `vulkan` (Y down).
+
+## TypeScript integers from Rust
+
+ts-rs maps `i64`/`u64` to `bigint`, but JSON carries plain numbers. Annotate such fields `#[ts(type = "number")]`.

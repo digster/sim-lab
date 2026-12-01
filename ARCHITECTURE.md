@@ -1,40 +1,84 @@
 # Architecture
 
-The planned architecture of the lab is in [`docs/PLAN.md`](docs/PLAN.md) section 7. Only the P0 prototype exists so far, so this file describes the parts of it that the real app is expected to keep. Update it when milestone M0 adds the real `app/` crates.
+The plan and its reasoning are in [docs/PLAN.md](docs/PLAN.md). This file describes what is built: milestones M0 and M1.
 
-## P0 prototype (`prototype/`)
+## Big picture
 
-A Cargo workspace with three crates:
+```
+ app/ui (React, in the WKWebView)                      experiments/ (folders + manifests)
+   │ invoke: list/get/open/pane_rect/pointer/…           ▲ scanned by
+   │ events: console, status                            │
+   ▼                                                    │
+ app/shell  simlab-app (Tauri) ── commands ── AppState ── app/core  simlab-core
+   │  main thread: NSView + CAMetalLayer under the web view (native_layer)
+   │  compositor thread: wgpu device, draws into the layer ◄── app/render  simlab-render
+   │  lab:// protocol: thumbnails                                (shader runtime, blit, capture)
+   ▼
+ sdk/rust  simlab-sdk: shared IOSurface + Mach rendezvous + protocol (used from M2 for native programs)
+```
 
-| Crate | Kind | Role |
-|-------|------|------|
-| `shared` (`p0-shared`) | library | IOSurface wrapper and wgpu import (`surface.rs`), Mach-port rendezvous (`rendezvous.rs`), JSON-lines control protocol (`protocol.rs`), Metal-only wgpu setup (`gpu.rs`) |
-| `app` (`p0-app`) | Tauri 2 binary | Window and web UI (`ui/`), native layer under the web view (`native_layer.rs`), compositor thread (`compositor.rs`), renderer process host (`program.rs`), self-check (`selftest.rs`) and its image captures (`capture.rs`) |
-| `renderer` (`p0-renderer`) | binary | Stand-in for a native GPU program: renders into the shared surface |
+### Crates and their boundaries
 
-### Layering inside the window
+| Crate | Depends on | Why it is separate |
+|-------|-----------|--------------------|
+| `app/core` (`simlab-core`) | serde, toml, ts-rs | Manifests, the library scan, parameter values. No Tauri or GPU, so it is tested with plain `cargo test` and temp folders. |
+| `app/render` (`simlab-render`) | core, sdk, wgpu | Everything GPU that needs no window: the shader runtime, blits, readback, off-screen snapshots. Tests render real shaders off-screen. |
+| `app/shell` (`simlab-app`) | core, render, sdk, Tauri, objc2 | The desktop app: window, native layer, compositor thread, commands, events, `lab://`. |
+| `sdk/rust` (`simlab-sdk`, imported as `simlab`) | wgpu, objc2, mach2 | What native programs link to; the app uses the same code for the server side. |
+| `app/ui` | React, Vite, CodeMirror | The interface. Talks to the core only through `src/core/api.ts`. |
 
-wry makes the WKWebView a subview of a parent view that fills the window. `native_layer.rs` adds a layer-hosting `NSView` (backed by a `CAMetalLayer`) to the same parent, ordered below the web view. The page keeps `html`, `body` and `#pane` transparent; everything around the pane is painted by the pane's own box-shadow, clipped by its grid cell. Because Tauri's window config sets a background colour, wry turns off the web view's `drawsBackground`, so no private API feature is needed.
+## The native output pane
 
-### Coordinate spaces
+The page leaves the output pane transparent (`html.native` and the pane's box-shadow trick in `OutputPane.tsx`). A layer-hosting `NSView` with a `CAMetalLayer` is inserted into wry's parent view, ordered below the `WKWebView` (`native_layer.rs`). The interface reports the pane's rectangle (`pane_rect`) on every layout change and `null` when it unmounts, which hides the view.
 
-page (CSS px, from the viewport's top-left) → web view (add `obscuredContentInsets`) → parent / window (`convertRect`). All conversions go through `NativeLayer::page_rect_to_webview`. See `LEARNINGS.md` for why.
+Coordinates: the page reports CSS pixels from the viewport's top-left. Tauri's default title bar makes the web view full size, and WebKit starts the page below the title bar (`obscuredContentInsets`), so `NativeLayer::page_rect_to_webview` adds that inset before converting to AppKit coordinates. See LEARNINGS.md.
 
-### Threads and processes
+## Threads
 
-- **Main thread**: AppKit and WebKit. The native view lives in a main-thread-local slot; other threads reach it with `run_on_main_thread`.
-- **Compositor thread**: owns the wgpu device and the surface made from the `CAMetalLayer` (`SurfaceTargetUnsafe::CoreAnimationLayer`). FIFO present mode paces it to the display. It reads the layer's size directly, so AppKit autoresizing during a live resize is picked up before the page reports a new rect. Each frame is encoded by one function (`Passes::encode`), so a capture request (`AppState::capture_requests`) re-renders the same frame into an offscreen texture and reads it back.
-- **Rendezvous thread**: answers Mach requests with the current IOSurface's port. When the child adopts a surface generation, that generation becomes the one the compositor shows.
-- **Surface-resizer thread**: reallocates the IOSurface 120 ms after the pane stops changing size, then tells the child on stdin.
-- **Renderer process**: its own wgpu device. It wraps the IOSurface as a render target and waits for its GPU work each frame.
+- **Main thread**: AppKit and WebKit. The native view lives in a main-thread-local slot (`with_layer`); others reach it with `run_on_main_thread`.
+- **Compositor thread** (`compositor.rs`): owns the wgpu device and the surface made from the layer. Other threads send it `Command`s over a channel; GPU objects never leave the thread. It blocks on the channel when no pane is visible or a paused pane has nothing new to draw; otherwise FIFO presentation paces it to the display. Occluded windows get no drawables (wgpu checks `occlusionState`), so it sleeps briefly and keeps handling commands.
+- **Command workers**: `open_algorithm` and `capture_thumbnail` are async commands that block on the compositor in `spawn_blocking`, never on the main thread.
 
-### Data flow
+### Ordering of opens
 
-1. The page reports the pane rect (`pane_rect` command) on every layout change. The main thread moves the native view; the program host requests a matching surface size.
-2. Pointer events over the pane go through the `pointer` command to both the compositor (drawable pixels) and the renderer (surface pixels, JSON line on stdin).
-3. The renderer acknowledges pointer events on stdout. Non-JSON stdout and all stderr are logged as `renderer` lines.
+Opens compile on worker threads, so a slow compile could finish after a newer open. Every open and close takes a number from `AppState::request`; the compositor drops `LoadShader` and `Clear` commands whose number is no longer current.
 
-### Developer workflow
+## The shader runtime (`app/render/src/shader.rs`)
 
-- `cargo build --workspace` before `cargo run -p p0-app`: the app starts `p0-renderer` from the same target folder, and `cargo run` alone does not build it.
-- `P0_SELFTEST=1 P0_SELFTEST_EXIT=1 cargo run -p p0-app` checks the four P0 criteria against the live window (see `prototype/README.md`).
+Compilation goes through naga directly (wgpu's `glsl` and `naga-ir` features) so errors carry a location, mapped back past the prelude into the user's file. Pipeline creation runs in a wgpu error scope, so interface mismatches become errors, not panics (devices also log uncaptured errors instead of panicking). The prelude (`prelude.rs`) declares a 320-byte frame block (`frame.rs`) and a params block laid out by `params.rs` with the std140/WGSL rules both languages share. Modes, names and conventions: [docs/shader-runtime.md](docs/shader-runtime.md).
+
+## Data flow
+
+1. The gallery calls `list_experiments`; the core scans `experiments/` (`Library::scan`). Broken manifests become `Issue`s on their card, never a failed scan.
+2. Opening an algorithm: the interface calls `open_algorithm`; the shell reads the sources, sends `LoadShader` with the parameter defaults, and emits a console line with the compile result.
+3. The interface sends `pane_rect`, `pointer` (drawable pixels), `set_params` (coerced to the specs by the core), `set_paused`, `restart`, `capture_thumbnail`.
+4. The compositor emits `status` (state, fps, frame time) twice a second; the shell emits `console` lines.
+5. Thumbnails are files in the algorithm folder, served by `lab://localhost/thumbnail/<exp>/<alg>?v=<mtime>`; only files the library knows are served.
+
+## Types across the boundary
+
+Rust types the interface sees derive `ts_rs::TS`. `cargo test` writes them to `app/ui/src/core/bindings/` (configured in `.cargo/config.toml`); commit the regenerated files with the Rust change.
+
+## Developer workflows
+
+- `scripts/dev.sh`: Vite dev server plus `cargo run -p simlab-app` (debug builds load `devUrl`).
+- `scripts/run.sh`: release build with the interface bundled (`--features custom-protocol`).
+- `scripts/check.sh [--smoke]`: all checks; `--smoke` also runs the desktop app's smoke check.
+- `pnpm --dir app/ui dev`: the interface in a browser against the mock core (`src/core/mock.ts`), which records calls on `window.__simlabMock` for Playwright.
+- Vite allows one dev server per project; Playwright reuses a running one.
+- Reference images and thumbnails: see README.md, Tests.
+
+## Testing layers
+
+| Layer | Where | What it proves |
+|-------|-------|----------------|
+| Core unit tests | `app/core` | Manifest parsing/validation, library scan, parameter coercion |
+| GPU tests | `app/render/tests` | Shaders compile and render as expected; errors map to user lines; seeds match references |
+| Shell unit tests | `app/shell` | Thumbnails, `lab://` parsing, request numbering |
+| Interface unit tests | `app/ui/src/**/*.test.ts(x)` | Navigation, formatting, controls |
+| End-to-end | `app/ui/e2e` | Screens and flows in Chrome against the mock core |
+| Smoke check | `SIMLAB_SMOKE=1` | The real app: display-rate output, pane alignment by geometry and pixels, input, hiding |
+
+## The P0 prototype (`prototype/`)
+
+A separate Cargo workspace kept as a record of the experiment that proved the design (native layer under the web view; a separate process rendering into a shared IOSurface). The app's crates grew out of it; it is not built with the workspace.

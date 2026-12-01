@@ -4,23 +4,98 @@ A Mac desktop lab for trying out algorithms, materials, graphics effects and sim
 
 ## Status
 
-Planning, plus a throwaway prototype (P0) of the native output pane. No application code exists yet.
+Milestones M0 (foundation) and M1 (browse and view) of [the plan](docs/PLAN.md) are built: the three screens, a read-only code pane, the `shader` runtime on a native Metal surface, parameters, thumbnails, and the Water Rendering seed experiment. Native programs (M2), lab ergonomics (M3) and the web runtime (M4) are next.
 
 - Plan: [docs/PLAN.md](docs/PLAN.md)
-- Architecture notes: [ARCHITECTURE.md](ARCHITECTURE.md)
-- P0 prototype: [prototype/README.md](prototype/README.md). Build with `cargo build --workspace` inside `prototype/`, run with `cargo run -p p0-app`.
+- Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
+- Writing shader algorithms: [docs/shader-runtime.md](docs/shader-runtime.md)
+- Pitfalls found so far: [LEARNINGS.md](LEARNINGS.md)
+- The P0 prototype that proved the native output pane: [prototype/README.md](prototype/README.md)
 
 ## Requirements (macOS)
 
-- Xcode (for the Metal toolchain) and its command line tools
-- Rust 1.92 or newer (via rustup)
-- Node and pnpm, from milestone M0 on (the prototype's interface is plain HTML)
+- Xcode (for Metal) and its command line tools
+- Rust 1.92 or newer, via rustup
+- Node 24 and pnpm 10
+- Google Chrome, for the end-to-end interface tests
 
-## Intended structure
+## Run it
 
-1. **Experiments gallery:** every experiment as a thumbnail and a title.
-2. **Experiment page:** the algorithms inside one experiment, each a thumbnail and a title.
-3. **Algorithm view:** the code in one pane and its output, still or moving, in another.
+Development, with the interface hot-reloading from the Vite dev server:
+
+```bash
+scripts/dev.sh
+```
+
+A release build with the interface bundled into the app:
+
+```bash
+scripts/run.sh
+```
+
+The library is the repository's `experiments/` folder unless `SIMLAB_EXPERIMENTS` points elsewhere (see [.env.example](.env.example)). The interface also runs in a plain browser against a mocked core, which is handy for interface work:
+
+```bash
+pnpm --dir app/ui dev
+```
+
+## Add an experiment
+
+An experiment is a folder with an `experiment.toml`; each subfolder with an `algorithm.toml` is one of its algorithms. Click **Reload** in the gallery to pick up changes.
+
+```
+experiments/water-rendering/
+├─ experiment.toml        # title, description, tags, cover
+├─ sum-of-sines/
+│  ├─ algorithm.toml      # language, runtime, output, files, params, [shader]
+│  ├─ waves.wgsl
+│  └─ thumbnail.png       # optional; the camera button in the output pane makes one
+└─ gerstner-waves/
+   ├─ algorithm.toml
+   ├─ water.vert
+   ├─ water.frag
+   └─ sky.frag
+```
+
+Manifests are validated strictly: unknown keys, missing files, bad parameter ranges and wrong runtime/output pairs show up on the algorithm's card and in the pane instead of failing silently. [docs/shader-runtime.md](docs/shader-runtime.md) lists what shader code gets from the app.
+
+## Tests
+
+Everything at once (Rust format, lint and tests; interface lint, types, unit and end-to-end tests):
+
+```bash
+scripts/check.sh
+```
+
+Add `--smoke` to also run the desktop app's smoke check, which opens the real window for about 10 seconds and verifies the native output pane by geometry and by pixels:
+
+```bash
+scripts/check.sh --smoke
+```
+
+Seed shaders are compared with reference images. After an intended visual change:
+
+```bash
+SIMLAB_UPDATE_REFERENCE=1 cargo test -p simlab-render --test seed_shaders
+```
+
+Thumbnails for shader algorithms can be rendered without opening the app:
+
+```bash
+cargo run -p simlab-render --example thumbnails -- --force
+```
+
+## Repository layout
+
+| Path | What |
+|------|------|
+| `app/core` | `simlab-core`: manifests, the experiment library, parameter values. No Tauri, no GPU. |
+| `app/render` | `simlab-render`: the shader runtime, blits and captures; runs off-screen in tests. |
+| `app/shell` | `simlab-app`: the Tauri desktop app, native output layer, compositor, commands. |
+| `app/ui` | The interface: React, TypeScript, Vite, Tailwind, CodeMirror. |
+| `sdk/rust` | `simlab-sdk` (`simlab`): helper for native programs (shared GPU surface, protocol). |
+| `experiments` | The library. |
+| `prototype` | P0, the throwaway prototype of the native output pane. |
 
 ## License
 

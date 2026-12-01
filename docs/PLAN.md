@@ -1,6 +1,6 @@
 # Sim Lab: plan
 
-**Status:** proposal. Nothing is built yet. A short prototype of the native output pane comes first, and the decisions in section 12 are still open.
+**Status:** P0, M0 and M1 are built (see section 9). The section 12 decisions were taken by default, following the recommendations; the owner can still change them.
 
 **Commentable copy of this plan:** https://claude.ai/artifact/2vKTA7F4eANMAzoaYrrZ1q (private to the repo owner). Feedback arrives there; keep this file in step with it.
 
@@ -156,14 +156,16 @@ Why these boundaries:
 - **Native programs as separate processes.** A crash or hang stays in that program, and any language can take part.
 - **No network server.** The interface talks to the core inside the app, so nothing listens on a port.
 
-Proposed repository layout:
+Repository layout (as built; the handoff's proposal to keep the core free of Tauri was adopted):
 
 ```
 sim-lab/
 ├─ app/
-│  ├─ core/       # Rust: registry, runner, GPU surface (the desktop shell's native side)
+│  ├─ core/       # Rust library: manifests, library scan, params (no Tauri, no GPU)
+│  ├─ render/     # Rust library: shader runtime, blits, captures (GPU, no window)
+│  ├─ shell/      # Tauri desktop app: native output layer, compositor, commands
 │  └─ ui/         # TypeScript interface shown in the web view
-├─ sdk/           # helpers for Rust, C/C++, Python
+├─ sdk/           # helpers for Rust (built), C/C++ and Python (M2)
 ├─ experiments/   # the library
 ├─ prototype/     # P0 throwaway test of the native output pane
 └─ docs/
@@ -189,11 +191,11 @@ Library versions get checked against current documentation when scaffolding star
 
 ## 9. Milestones
 
-**P0. Prototype.** A throwaway test: a window whose web-built pane shows a native GPU surface, one shader drawn on it, and one separate program sharing a surface with it. It answers whether the design holds before anything is built on it.
+**P0. Prototype.** Done (2026-12-01): all four pass criteria verified. A throwaway test: a window whose web-built pane shows a native GPU surface, one shader drawn on it, and one separate program sharing a surface with it. It answers whether the design holds before anything is built on it.
 
-**M0. Foundation.** Repository scaffold, desktop shell, tooling, manifest schema, folder scanner with tests, README and ARCHITECTURE.
+**M0. Foundation.** Done (2026-12-01). Repository scaffold, desktop shell, tooling, manifest schema, folder scanner with tests, README and ARCHITECTURE.
 
-**M1. Browse and view.** The three screens. Read-only code pane with file tabs. The `shader` runtime on the native surface. Thumbnails from a file or the capture button. Seed experiment: Water Rendering with Sum of Sines and Gerstner Waves. The lab is usable at the end of this milestone.
+**M1. Browse and view.** Done (2026-12-01); parameters panel and thumbnail capture pulled forward from M3. The three screens. Read-only code pane with file tabs. The `shader` runtime on the native surface. Thumbnails from a file or the capture button. Seed experiment: Water Rendering with Sum of Sines and Gerstner Waves. The lab is usable at the end of this milestone.
 
 **M2. Native programs.** Build, run and stop. The shared GPU surface for Rust, C and C++ renderers. Shared-memory frames and still images for Python and other programs. Console. Camera input. Seed algorithms: a game-style water renderer in Rust, FFT Ocean in Python.
 
@@ -217,8 +219,10 @@ Library versions get checked against current documentation when scaffolding star
 | Experiment code is arbitrary code | Native programs run as separate processes with timeouts and a process-tree kill; nothing listens on a network port |
 | Browser test tools may not be able to drive the packaged Mac app | Interface tested in a browser against a mocked core, core tested natively, and a short manual checklist for the packaged app |
 
-## 12. Open decisions
+## 12. Decisions
 
-1. **Editing.** Recommended: read-only code pane in M1, editing in M3. Alternative: editable from M1, which moves hot-reload work earlier.
-2. **Extras in the sketch.** Keep or drop the algorithm rail, parameters panel, console, tags, and the thumbnail button.
-3. **Platforms.** Recommended: Mac only until the lab is useful. Alternative: Windows or Linux from the start, which adds a second surface-sharing layer to M2.
+Taken by default on 2026-12-01, following the recommendations, when the owner asked to keep building; any can be revisited.
+
+1. **Editing.** Read-only code pane in M1, editing in M3.
+2. **Extras in the sketch.** All kept: algorithm rail, parameters panel, console, tags, thumbnail button. The sketch's "New experiment" and "New algorithm" buttons wait for M3's scaffold command.
+3. **Platforms.** Mac only until the lab is useful.
