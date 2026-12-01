@@ -150,6 +150,24 @@ test.describe("algorithm view", () => {
     await expect(page.getByRole("button", { name: "Pause" })).toBeDisabled();
   });
 
+  test("a native program shows its build, then runs", async ({ page }) => {
+    await openAlgorithm(page, "Water Rendering", "FFT Ocean");
+    const console = page.getByTestId("console-lines");
+    await expect(console).toContainText("$ uv sync --quiet");
+    await expect(console).toContainText("$ uv run --quiet python main.py");
+    await expect(page.getByText(/Live · 30 fps/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Restart" })).toBeEnabled();
+  });
+
+  test("a missing tool is named on the card and when opened", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Open Water Rendering" }).click();
+    await expect(page.getByRole("button", { name: "Open Caustics" })).toContainText("Needs cmake");
+    await page.getByRole("button", { name: "Open Caustics" }).click();
+    await expect(page.getByText("This algorithm is not running")).toBeVisible();
+    await expect(page.getByTestId("console-lines")).toContainText("`cmake` is not installed");
+  });
+
   test("focus mode hides the rail and code pane", async ({ page }) => {
     await openAlgorithm(page, "Water Rendering", "Sum of Sines");
     await page.getByRole("button", { name: "Focus on output" }).click();

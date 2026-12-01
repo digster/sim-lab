@@ -186,6 +186,9 @@ function fixtures(): MockExperiment[] {
     alg("fft-ocean", "FFT Ocean", "python", "native", "frames", [file("main.py", "python", FFT_MAIN)], [], {
       description: "A Phillips spectrum evolved with inverse FFTs.",
     }),
+    alg("caustics", "Caustics", "cpp", "native", "image", [file("main.cpp", "cpp", "int main() {}\n")], [], {
+      missingTools: ["cmake"],
+    }),
     alg("broken", "Broken Manifest", "", undefined, undefined, [], [], {
       runnable: false,
       issues: [
@@ -241,7 +244,14 @@ export function createMockCore(): CoreApi {
     for (const h of consoleHandlers) h(line);
   };
   const status = (state: OutputStatus["state"], fps = 0) => {
-    const s: OutputStatus = { state, fps, frameMs: fps ? 0.4 : 0, width: 1280, height: 800 };
+    const s: OutputStatus = {
+      state,
+      fps,
+      frameMs: fps ? 0.4 : 0,
+      width: 1280,
+      height: 800,
+      message: undefined,
+    };
     for (const h of statusHandlers) h(s);
   };
   const findExperiment = (id: string) => {
@@ -284,6 +294,24 @@ export function createMockCore(): CoreApi {
         log("error", "app", `${open.summary.title}: ${message}`);
         status("idle");
         return { running: false, message, camera: false };
+      }
+      if (open.summary.missingTools.length > 0) {
+        const message = `\`${open.summary.missingTools[0]}\` is not installed (or not on your login shell's PATH).`;
+        log("error", "app", `${open.summary.title}: ${message}`);
+        status("idle");
+        return { running: false, message, camera: false };
+      }
+      if (open.summary.runtime === "native") {
+        // Like the core: build output streams first, then the program runs.
+        status("building");
+        log("info", "build", "$ uv sync --quiet");
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        log("info", "build", "finished in 0.2 s");
+        log("info", "program", "$ uv run --quiet python main.py");
+        log("info", "program", `${open.summary.title.toLowerCase()}: running`);
+        status("running", 30);
+        statusTimer = setInterval(() => status("running", 30), 500);
+        return { running: true, camera: false };
       }
       if (open.summary.runtime !== "shader") {
         const message = `the ${open.summary.runtime} runtime is not available yet.`;

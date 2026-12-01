@@ -126,7 +126,13 @@ export function AlgorithmCard({ algorithm, onOpen }: { algorithm: AlgorithmSumma
         <span className="text-[15px] leading-snug font-semibold">{algorithm.title}</span>
         <span className="flex items-center gap-2 text-xs text-muted">
           <LanguageChip language={algorithm.language} />
-          {algorithm.runnable ? runtimeLabel(algorithm.runtime) : "Needs fixing"}
+          {!algorithm.runnable ? (
+            "Needs fixing"
+          ) : algorithm.missingTools.length > 0 ? (
+            <span className="text-danger">Needs {algorithm.missingTools.join(", ")}</span>
+          ) : (
+            runtimeLabel(algorithm.runtime)
+          )}
         </span>
         {errors.length > 0 && <IssueList issues={errors.slice(0, 2)} />}
       </div>

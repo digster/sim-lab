@@ -84,10 +84,30 @@ function StatusChip({ status, open }: { status: OutputStatus | null; open: OpenR
           Live · {Math.round(status.fps)} fps
         </span>
       );
+    case "building":
+      return (
+        <span className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+          <span
+            aria-hidden="true"
+            className="size-3 animate-spin rounded-full border-2 border-muted border-t-accent"
+          />
+          Building…
+        </span>
+      );
     case "paused":
       return <span className="text-xs font-semibold text-ink">Paused</span>;
+    case "exited":
+      return (
+        <span className="truncate text-xs font-semibold text-muted" title={status.message}>
+          Exited{status.message ? ` · ${status.message}` : ""}
+        </span>
+      );
     case "error":
-      return <span className="text-xs font-semibold text-danger">Error</span>;
+      return (
+        <span className="truncate text-xs font-semibold text-danger" title={status.message}>
+          Error{status.message ? ` · ${status.message}` : ""}
+        </span>
+      );
     default:
       return <span className="text-xs text-muted">Idle</span>;
   }
