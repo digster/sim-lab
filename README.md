@@ -4,7 +4,7 @@ A Mac desktop lab for trying out algorithms, materials, graphics effects and sim
 
 ## Status
 
-Milestones M0 to M2 of [the plan](docs/PLAN.md) are built: the three screens, a read-only code pane, the `shader` runtime on a native Metal surface, native programs in any language (GPU programs sharing the app's surface, CPU programs sending frames, still images), parameters, thumbnails, and four Water Rendering seeds (WGSL, GLSL, Rust, Python). Lab ergonomics (M3) and the web runtime (M4) are next.
+Milestones M0 to M3 of [the plan](docs/PLAN.md) are built: the three screens, the `shader` runtime on a native Metal surface, native programs in any language (GPU programs sharing the app's surface, CPU programs sending frames, still images), parameters, thumbnails, four Water Rendering seeds (WGSL, GLSL, Rust, Python), and the lab ergonomics: editing with re-run on save, a live view of the experiments folder, search across algorithms, snapshots and video recording, and templates for new experiments and algorithms. The web runtime and side-by-side comparison (M4) are next.
 
 - Plan: [docs/PLAN.md](docs/PLAN.md)
 - Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
@@ -20,6 +20,7 @@ Milestones M0 to M2 of [the plan](docs/PLAN.md) are built: the three screens, a 
 - Node 24 and pnpm 10
 - Google Chrome, for the end-to-end interface tests
 - For the native seeds: uv (Python) and the Rust toolchain; algorithms whose tools are missing say so on their card
+- For video recording: ffmpeg (`brew install ffmpeg`); everything else works without it
 
 ## Run it
 
@@ -43,7 +44,17 @@ pnpm --dir app/ui dev
 
 ## Add an experiment
 
-An experiment is a folder with an `experiment.toml`; each subfolder with an `algorithm.toml` is one of its algorithms. Click **Reload** in the gallery to pick up changes.
+**New experiment** in the gallery and **New algorithm** on an experiment's page create the folders from templates (GLSL or WGSL full-screen shader, GLSL mesh, Rust GPU program, Python frames program); each runs as soon as it is created. The same from a terminal:
+
+```bash
+cargo run -q -p simlab-core --bin simlab-new -- experiment "Reaction Diffusion" --tag simulation
+```
+
+```bash
+cargo run -q -p simlab-core --bin simlab-new -- algorithm reaction-diffusion "Gray-Scott" --template python-frames
+```
+
+By hand: an experiment is a folder with an `experiment.toml`; each subfolder with an `algorithm.toml` is one of its algorithms. The app watches the folder, so new and changed files show up without pressing **Reload**.
 
 ```
 experiments/water-rendering/
@@ -61,6 +72,12 @@ experiments/water-rendering/
 
 Manifests are validated strictly: unknown keys, missing files, bad parameter ranges and wrong runtime/output pairs show up on the algorithm's card and in the pane instead of failing silently. [docs/shader-runtime.md](docs/shader-runtime.md) lists what shader code gets from the app.
 
+## Edit, re-run, capture
+
+- **Edit** any file the manifest lists in the code pane and press ⌘S: the algorithm re-runs with the current parameter values. Edits saved from another editor re-run it too. A shader keeps its clock and camera across re-runs, and when an edit does not compile, the last version that did keeps running under an error banner. Unsaved edits are kept per algorithm until the app quits; **Revert** drops them.
+- **Snapshot** saves the output as a PNG and **Record** saves an MP4 (60 fps, at most 1920 px on the longer side; needs ffmpeg). Both go to `~/Pictures/Sim Lab/`, or to `SIMLAB_CAPTURES`.
+- **Search** in the gallery covers experiments and algorithms (titles, descriptions, languages, tags).
+
 ## Tests
 
 Everything at once (Rust format, lint and tests; Python SDK tests; interface lint, types, unit and end-to-end tests):
@@ -69,7 +86,7 @@ Everything at once (Rust format, lint and tests; Python SDK tests; interface lin
 scripts/check.sh
 ```
 
-Add `--smoke` to also run the desktop app's smoke check, which opens the real window for about 10 seconds and verifies the native output pane by geometry and by pixels:
+Add `--smoke` to also run the desktop app's smoke check, which opens the real window for about a minute: it verifies the native output pane by geometry and by pixels, then live editing, recording and snapshots on a temporary experiment it removes afterwards, then the native seeds:
 
 ```bash
 scripts/check.sh --smoke
@@ -91,7 +108,7 @@ cargo run -p simlab-render --example thumbnails -- --force
 
 | Path | What |
 |------|------|
-| `app/core` | `simlab-core`: manifests, the experiment library, parameter values. No Tauri, no GPU. |
+| `app/core` | `simlab-core`: manifests, the experiment library, parameter values, the runner, templates (`simlab-new`), the folder watcher, the video encoder. No Tauri, no GPU. |
 | `app/render` | `simlab-render`: the shader runtime, blits and captures; runs off-screen in tests. |
 | `app/shell` | `simlab-app`: the Tauri desktop app, native output layer, compositor, commands. |
 | `app/ui` | The interface: React, TypeScript, Vite, Tailwind, CodeMirror. |

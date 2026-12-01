@@ -74,3 +74,9 @@ Write display-ready (sRGB-encoded) colours, as on ShaderToy: the surface stores 
 ## Errors
 
 Compile errors appear in the console and over the pane as `file:line:column: message`, with the line counted in your file. An error inside the prelude usually means one of your names clashes with a built-in one.
+
+## Editing
+
+Saving a listed file (⌘S in the code pane, or from any editor) re-runs the shader. Time and the orbit camera carry on where they were, and parameter values stay. If the edit does not compile, the previous version keeps running and the error shows in a banner over it until a save compiles again.
+
+New shader algorithms can start from a template (**New algorithm**, or `simlab-new`): a GLSL or WGSL full-screen shader, or a GLSL mesh.

@@ -67,3 +67,35 @@ With one view direction for every pixel (a top-down render), a sun in the mirror
 ## TypeScript integers from Rust
 
 ts-rs maps `i64`/`u64` to `bigint`, but JSON carries plain numbers. Annotate such fields `#[ts(type = "number")]`.
+
+## FSEvents reports resolved paths
+
+On macOS `/tmp` and `/var` are symlinks into `/private`, and FSEvents (through `notify`) reports the resolved form. Stripping the watched root from an event path fails unless the root is canonicalized first; `LibraryWatcher` tries the resolved root, then the original. The same applies anywhere two paths are compared (the scaffold resolves both before making the SDK path relative). A folder's own creation is reported under its name too, so ignored folders (`target`, `.venv`, …) are matched in any position, the last included.
+
+## A watcher must not react to what a build writes
+
+Re-running an algorithm whenever anything in its folder changes loops: the build writes `target/`, `uv sync` may rewrite `uv.lock`, and each write would trigger another build. Only files the manifest lists and `algorithm.toml` re-run an algorithm (`Library::affected`); everything else just refreshes the library.
+
+## CodeMirror update listeners see your own dispatches
+
+An `EditorView.updateListener` fires for every document change, including text the app sets (a reload from disk, a revert). Treating those as typing stores the disk text as a "draft", and the next outside change then looks like an unsaved edit. Tag programmatic changes with `Transaction.remote.of(true)` and skip them in the listener (`CodePane.tsx`).
+
+## State announcements carry no frame rate
+
+The compositor announces a state change at once (`OutputStatus::state`, fps 0) and measures the frame rate only in its half-second reports. A check that a re-run "keeps running at speed" must wait for the next report rather than read the status right after the load.
+
+## Size-dependent caches see two sizes while recording
+
+Recording draws each moment a second time at the video's size (even dimensions, capped at 1920 px), between display frames at the pane's size. A cache holding one size-dependent resource (the shader runtime's depth buffer) would reallocate twice a frame; it keeps two.
+
+## ffmpeg converts RGB with the SD matrix unless told
+
+Raw RGB piped into ffmpeg and encoded as yuv420p uses the BT.601 matrix by default, and players then guess. Convert with `scale=out_color_matrix=bt709:out_range=tv` and tag `-colorspace/-color_primaries/-color_trc bt709` so the video shows the pane's colours. H.264 also needs even dimensions.
+
+## Keyboard shortcuts on a screen with an editor
+
+The algorithm screen's Escape (leave focus mode, then go back) must ignore keys typed in the editor or form fields, or Escape in CodeMirror navigates away from unsaved work. Check `event.target.closest("input, textarea, select, .cm-editor")`.
+
+## Biome cannot see a control passed as children
+
+`lint/a11y/noLabelWithoutControl` flags a `<label>` that wraps `{children}`, even when the child is an input. Give the control an id and the label `htmlFor` (the dialogs' `Field` passes ids to a render function), which also lets the hint be tied with `aria-describedby`.

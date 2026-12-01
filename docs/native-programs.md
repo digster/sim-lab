@@ -69,3 +69,7 @@ Write PNG files into `SIMLAB_OUT`; the newest one is shown. The program may exit
 ## Lifecycle
 
 Opening the algorithm runs `build` (output in the console), then `run`. Restart stops and re-runs. Leaving the screen, opening another algorithm or quitting the app closes stdin, then sends SIGTERM to the program's process group, then SIGKILL after a second. A program that exits on its own shows its exit status in the console.
+
+Saving one of the files the manifest lists (in the code pane or any editor) stops the program, rebuilds and restarts it with the current parameter values. Changes to other files in the folder (lock files, build output in `target/`, `.venv/`, `build/`) never restart it.
+
+The **New algorithm** dialog (or `simlab-new`) has two native templates that run as created: a Rust GPU program (`rust-native`, drawing into the shared surface with the SDK) and a Python frames program (`python-frames`, NumPy frames through uv).

@@ -199,7 +199,7 @@ Library versions get checked against current documentation when scaffolding star
 
 **M2. Native programs.** Done (2026-12-01); helpers for Rust, Python and C/C++, double-buffered shared surfaces. Video output is not built yet. Build, run and stop. The shared GPU surface for Rust, C and C++ renderers. Shared-memory frames and still images for Python and other programs. Console. Camera input. Seed algorithms: a game-style water renderer in Rust, FFT Ocean in Python.
 
-**M3. Lab ergonomics.** Parameters panel generated from the manifest. Edit code and re-run. Frame-time readout. Snapshot and recording. Search and tags. A scaffold command for new experiments and algorithms.
+**M3. Lab ergonomics.** Done (2026-12-01); edits re-run on save from any editor (a folder watcher), and a shader edit that fails keeps the last good version running. Parameters panel generated from the manifest. Edit code and re-run. Frame-time readout. Snapshot and recording. Search and tags. A scaffold command for new experiments and algorithms.
 
 **M4. Reach.** The `web` runtime for quick JavaScript sketches. Side-by-side comparison of two algorithms.
 
