@@ -9,6 +9,7 @@
 //!   finding their toolchains.
 //! - [`source`]: reading and saving source files for the code pane.
 //! - [`scaffold`]: new experiments and algorithms from templates.
+//! - [`recording`]: encoding the output pane to video with ffmpeg.
 //! - [`watch`]: noticing changes in the experiments folder.
 //!
 //! Types the interface uses derive `ts_rs::TS`; `cargo test` writes their
@@ -18,6 +19,7 @@ pub mod issue;
 pub mod library;
 pub mod manifest;
 pub mod params;
+pub mod recording;
 pub mod runner;
 pub mod scaffold;
 pub mod source;

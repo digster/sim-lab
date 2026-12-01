@@ -5,6 +5,7 @@
 //! - [`blit`]: draw a texture (shared surface, frames, image) into the pane.
 //! - [`image`], [`offscreen`]: read results back for thumbnails, snapshots
 //!   and tests; [`snapshot`] renders a library algorithm off-screen.
+//! - [`grabber`]: read frames back without stalling, for recording.
 //!
 //! Everything draws into targets of [`COLOR_FORMAT`], the format of the
 //! app's `CAMetalLayer` and of shared surfaces. Shaders write
@@ -12,6 +13,7 @@
 
 pub mod blit;
 pub mod frame;
+pub mod grabber;
 pub mod image;
 pub mod mesh;
 pub mod offscreen;
@@ -22,6 +24,7 @@ pub mod snapshot;
 
 pub use blit::{BlitPass, BlitSource, Fit};
 pub use frame::{FrameInputs, OrbitCamera, Pointer};
+pub use grabber::{FrameGrabber, GrabbedFrame};
 pub use image::Image;
 pub use offscreen::OffscreenTarget;
 pub use shader::{CompileError, ShaderAlgorithm, SourceText};
