@@ -127,6 +127,8 @@ fn main() {
             commands::start_recording,
             commands::stop_recording,
             commands::reveal_capture,
+            commands::web_status,
+            commands::web_console,
         ])
         .setup(|app| {
             let window = app.get_webview_window("main").ok_or("main window missing")?;

@@ -3,7 +3,7 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 
 use simlab_core::watch::AlgorithmRef;
@@ -16,7 +16,7 @@ pub const STATUS_EVENT: &str = "status";
 pub const LIBRARY_EVENT: &str = "library-changed";
 pub const RECORDING_EVENT: &str = "recording";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 #[ts(export)]
 pub enum Level {
@@ -39,7 +39,7 @@ pub struct ConsoleLine {
     pub time: u64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 #[ts(export)]
 pub enum RunState {
@@ -53,8 +53,9 @@ pub enum RunState {
     Error,
 }
 
-/// The output's state, sent a few times a second while it runs.
-#[derive(Debug, Clone, Serialize, TS)]
+/// The output's state, sent a few times a second while it runs. Web
+/// sketches send theirs from the interface (`web_status`).
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct OutputStatus {

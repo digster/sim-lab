@@ -12,4 +12,8 @@ message?: string,
  * True when dragging orbits a camera (mesh shaders, or a `[shader]`
  * camera).
  */
-camera: boolean, };
+camera: boolean, 
+/**
+ * For a `web` algorithm: the module its sketch starts from.
+ */
+entry?: string, };

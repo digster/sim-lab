@@ -2,7 +2,8 @@
 import type { RunState } from "./RunState";
 
 /**
- * The output's state, sent a few times a second while it runs.
+ * The output's state, sent a few times a second while it runs. Web
+ * sketches send theirs from the interface (`web_status`).
  */
 export type OutputStatus = { state: RunState, fps: number, 
 /**

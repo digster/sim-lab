@@ -6,7 +6,7 @@ use simlab_core::library::{AlgorithmDetail, AlgorithmSummary, ExperimentDetail, 
 use simlab_core::params::{ParamValues, resolve};
 use simlab_core::scaffold::{self, Template, TemplateInfo};
 use simlab_core::{Runtime, ShaderOptions};
-use simlab_render::SourceText;
+use simlab_render::{Image, SourceText};
 use tauri::{AppHandle, Manager, State};
 use ts_rs::TS;
 
@@ -64,6 +64,9 @@ pub struct OpenResult {
     /// True when dragging orbits a camera (mesh shaders, or a `[shader]`
     /// camera).
     pub camera: bool,
+    /// For a `web` algorithm: the module its sketch starts from.
+    #[ts(optional)]
+    pub entry: Option<String>,
 }
 
 fn with_library<T>(state: &AppState, f: impl FnOnce(&simlab_core::Library) -> Result<T>) -> Result<T> {
@@ -185,6 +188,7 @@ fn open_blocking(
             running: false,
             message: Some(message),
             camera: false,
+            entry: None,
         });
     };
 
@@ -222,6 +226,7 @@ fn open_blocking(
                         running: true,
                         message: None,
                         camera,
+                        entry: None,
                     })
                 }
                 // A newer open or close took over; nothing to report.
@@ -229,6 +234,7 @@ fn open_blocking(
                     running: false,
                     message: None,
                     camera: false,
+                    entry: None,
                 }),
                 Err(LoadError::Compile(error)) => {
                     events::console(app, Level::Error, "shader", error.to_string());
@@ -236,6 +242,7 @@ fn open_blocking(
                         running: false,
                         message: Some(format!("Shader did not compile: {error}")),
                         camera: false,
+                        entry: None,
                     })
                 }
                 Err(LoadError::Kept(error)) => {
@@ -249,6 +256,7 @@ fn open_blocking(
                         running: true,
                         message: Some(format!("Shader did not compile: {error}")),
                         camera: manifest.shader.is_some(),
+                        entry: None,
                     })
                 }
             }
@@ -262,6 +270,7 @@ fn open_blocking(
                     running: false,
                     message: Some(message),
                     camera: false,
+                    entry: None,
                 });
             }
             let values = resolve(&manifest.params, &values);
@@ -276,28 +285,39 @@ fn open_blocking(
                         running: true,
                         message: None,
                         camera: false,
+                        entry: None,
                     })
                 }
                 Err(StartError::Superseded) => Ok(OpenResult {
                     running: false,
                     message: None,
                     camera: false,
+                    entry: None,
                 }),
                 Err(StartError::Failed(message)) => Ok(OpenResult {
                     running: false,
                     message: Some(message),
                     camera: false,
+                    entry: None,
                 }),
             }
         }
+        // The interface runs the sketch (in a worker, on a canvas over the
+        // pane); the compositor steps aside.
         Runtime::Web => {
-            compositor.send(Command::Clear { request });
-            let message = format!("The {:?} runtime is not available yet.", manifest.runtime).to_lowercase();
-            events::console(app, Level::Warn, "app", format!("{title}: {message}"));
+            let entry = simlab_core::manifest::web_entry(&manifest.files).map(str::to_owned);
+            compositor.send(Command::ShowExternal { request });
+            events::console(
+                app,
+                Level::Info,
+                "app",
+                format!("{title}: starting {}", entry.as_deref().unwrap_or("?")),
+            );
             Ok(OpenResult {
-                running: false,
-                message: Some(message),
+                running: true,
+                message: None,
                 camera: false,
+                entry,
             })
         }
     }
@@ -405,15 +425,38 @@ pub async fn restart(app: AppHandle) -> Result<()> {
     .map_err(|e| CommandError::Failed(e.to_string()))?
 }
 
-/// Saves the current output frame as the open algorithm's thumbnail.
+/// A PNG sent as the raw request body (a web sketch's frame, which the
+/// compositor cannot capture); `None` for an ordinary JSON call.
+fn png_body(request: &tauri::ipc::Request<'_>) -> Option<Vec<u8>> {
+    match request.body() {
+        tauri::ipc::InvokeBody::Raw(bytes) if !bytes.is_empty() => Some(bytes.clone()),
+        _ => None,
+    }
+}
+
+/// The frame to save: the PNG the interface sent, else the compositor's.
+fn frame_from(state: &AppState, png: Option<Vec<u8>>) -> Result<Image> {
+    match png {
+        Some(bytes) => Image::from_png(&bytes).map_err(|e| CommandError::Failed(format!("not a PNG: {e}"))),
+        None => state
+            .compositor
+            .get()
+            .and_then(|c| c.capture())
+            .ok_or_else(|| CommandError::Failed("no frame to capture; is the output running?".into())),
+    }
+}
+
+/// Saves the current output frame as the open algorithm's thumbnail (or the
+/// PNG in the request body, for web sketches).
 #[tauri::command]
-pub async fn capture_thumbnail(app: AppHandle) -> Result<ThumbnailRef> {
-    tauri::async_runtime::spawn_blocking(move || capture_blocking(&app))
+pub async fn capture_thumbnail(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<ThumbnailRef> {
+    let png = png_body(&request);
+    tauri::async_runtime::spawn_blocking(move || capture_blocking(&app, png))
         .await
         .map_err(|e| CommandError::Failed(e.to_string()))?
 }
 
-fn capture_blocking(app: &AppHandle) -> Result<ThumbnailRef> {
+fn capture_blocking(app: &AppHandle, png: Option<Vec<u8>>) -> Result<ThumbnailRef> {
     let state = app.state::<AppState>();
     let open = state
         .open
@@ -430,11 +473,7 @@ fn capture_blocking(app: &AppHandle) -> Result<ThumbnailRef> {
             ))?;
         Ok((alg.dir.clone(), alg.manifest.clone()))
     })?;
-    let frame = state
-        .compositor
-        .get()
-        .and_then(|c| c.capture())
-        .ok_or_else(|| CommandError::Failed("no frame to capture; is the output running?".into()))?;
+    let frame = frame_from(&state, png)?;
     let path = thumbnail::target_path(&dir, manifest.as_ref());
     thumbnail::save(&frame, &path).map_err(|e| CommandError::Failed(e.to_string()))?;
     events::console(
@@ -533,16 +572,14 @@ fn open_title(state: &AppState) -> String {
     .unwrap_or_else(|| "Sim Lab".into())
 }
 
-/// Saves the output as a PNG in the captures folder; returns its path.
+/// Saves the output (or the PNG in the request body, for web sketches) as
+/// a PNG in the captures folder; returns its path.
 #[tauri::command]
-pub async fn save_snapshot(app: AppHandle) -> Result<String> {
+pub async fn save_snapshot(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<String> {
+    let png = png_body(&request);
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
-        let frame = state
-            .compositor
-            .get()
-            .and_then(|c| c.capture())
-            .ok_or_else(|| CommandError::Failed("no frame to capture; is the output running?".into()))?;
+        let frame = frame_from(&state, png)?;
         let path = captures::new_path(&open_title(&state), "png").map_err(|e| CommandError::Failed(e.to_string()))?;
         frame.save_png(&path).map_err(|e| CommandError::Failed(e.to_string()))?;
         events::console(
@@ -594,6 +631,19 @@ pub async fn stop_recording(app: AppHandle) -> Result<String> {
     })
     .await
     .map_err(|e| CommandError::Failed(e.to_string()))?
+}
+
+/// A web sketch's status, measured in its worker; sent on like the
+/// compositor's own.
+#[tauri::command]
+pub fn web_status(app: AppHandle, status: events::OutputStatus) {
+    events::status(&app, status);
+}
+
+/// A line a web sketch logged (or its error).
+#[tauri::command]
+pub fn web_console(app: AppHandle, level: Level, text: String) {
+    events::console(&app, level, "sketch", text);
 }
 
 /// Shows a snapshot or recording in Finder.

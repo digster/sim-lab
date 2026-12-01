@@ -13,7 +13,9 @@
 //!    edit keeps the last good version, a save through `save_source`
 //!    re-runs it; recording makes an MP4 and a snapshot a PNG (in
 //!    `<SIMLAB_SMOKE_DIR>/captures`, never `~/Pictures`);
-//! 6. the native seeds build, run and follow forwarded drags.
+//! 6. the web seed runs in its worker inside the real WKWebView (its
+//!    status arrives through the core) and a snapshot captures its canvas;
+//! 7. the native seeds build, run and follow forwarded drags.
 //!
 //! No Screen Recording permission is needed: every image comes from the app
 //! itself. Results and images go to `SIMLAB_SMOKE_DIR` (default
@@ -420,7 +422,10 @@ fn run(app: &AppHandle, dir: &Path) -> Report {
     // 5. Live editing, recording and snapshots.
     check_editing(app, &mut report);
 
-    // 6. Native programs: built, running in their own process, animating,
+    // 6. A web sketch, run by the interface.
+    check_web(app, &mut report);
+
+    // 7. Native programs: built, running in their own process, animating,
     //    and steered by pointer input forwarded over stdin.
     for (name, build_time) in NATIVE {
         check_native(app, dir, &mut report, name, *build_time);
@@ -503,6 +508,20 @@ fn check_native(app: &AppHandle, dir: &Path, report: &mut Report, name: &str, bu
     }
 }
 
+/// `width,height,frames` of a finished video, or `None` (not readable yet).
+fn probe_video(path: &Path) -> Option<String> {
+    let ffprobe = simlab_core::runner::find_program("ffprobe")?;
+    let out = std::process::Command::new(ffprobe)
+        .args(["-v", "error", "-select_streams", "v:0", "-count_frames"])
+        .args(["-show_entries", "stream=nb_read_frames,width,height", "-of", "csv=p=0"])
+        .arg(path)
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+    let frames = text.rsplit(',').next()?.parse::<u32>().ok()?;
+    (out.status.success() && frames > 0).then_some(text)
+}
+
 /// The frame `seconds` into a video, decoded with ffmpeg.
 fn decode_frame(video: &Path, seconds: f32) -> Option<Image> {
     let ffmpeg = simlab_core::runner::find_program("ffmpeg")?;
@@ -529,6 +548,49 @@ fn brightness_spread(image: &Image) -> u32 {
     lum.iter().max().unwrap_or(&0) - lum.iter().min().unwrap_or(&0)
 }
 
+/// Opens the web seed and checks it runs at speed and can be captured.
+fn check_web(app: &AppHandle, report: &mut Report) {
+    let state = app.state::<AppState>();
+    click_text(app, "Experiments");
+    std::thread::sleep(Duration::from_millis(400));
+    click(app, &format!("Open {EXPERIMENT}"));
+    std::thread::sleep(Duration::from_millis(600));
+    click(app, "Open Height-Field Ripples");
+    // The sketch's worker measures its frame rate; the interface sends it
+    // to the core, which keeps it as the last status.
+    let running = wait_until(Duration::from_secs(10), || {
+        state
+            .last_status
+            .lock()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|s| s.state == RunState::Running && s.fps > 30.0)
+    });
+    report.check(
+        "Height-Field Ripples (web) runs in its worker",
+        running,
+        format!("{:?}", state.last_status.lock().unwrap()),
+    );
+    if !running {
+        return;
+    }
+    // Let some rain fall first, so the picture has ripples in it.
+    std::thread::sleep(Duration::from_millis(1500));
+    let png = new_capture("png", Duration::from_secs(5), || click(app, "Save snapshot"));
+    let image = png.as_deref().and_then(|p| Image::load_png(p).ok());
+    if let Some(image) = &image {
+        report.keep(&output_dir(), "smoke-height-field-ripples.png", image);
+    }
+    report.check(
+        "a web sketch's snapshot captures its canvas",
+        image.as_ref().is_some_and(|i| brightness_spread(i) > 60),
+        format!(
+            "{png:?}, {:?}",
+            image.as_ref().map(|i| (i.width, i.height, brightness_spread(i)))
+        ),
+    );
+}
+
 /// Removes the temporary experiment however the check ends.
 struct TempExperiment(PathBuf);
 
@@ -550,14 +612,29 @@ fn is_colour(px: Option<[u8; 4]>, rgb: [u8; 3]) -> bool {
     px.is_some_and(|p| (0..3).all(|i| p[i].abs_diff(rgb[i]) <= 8))
 }
 
-/// Newest file with `extension` in the captures folder.
-fn newest_capture(extension: &str) -> Option<PathBuf> {
+/// Files with `extension` in the captures folder.
+fn captures(extension: &str) -> Vec<PathBuf> {
     std::fs::read_dir(crate::captures::dir())
-        .ok()?
-        .filter_map(Result::ok)
-        .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|e| e == extension))
-        .max_by_key(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok())
+        .map(|dir| {
+            dir.filter_map(Result::ok)
+                .map(|e| e.path())
+                .filter(|p| p.extension().is_some_and(|e| e == extension))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Runs `action`, then waits for a capture with `extension` that was not
+/// there before it.
+fn new_capture(extension: &str, timeout: Duration, action: impl FnOnce()) -> Option<PathBuf> {
+    let before = captures(extension);
+    action();
+    let mut found = None;
+    wait_until(timeout, || {
+        found = captures(extension).into_iter().find(|p| !before.contains(p));
+        found.is_some()
+    });
+    found
 }
 
 /// Scaffolds a GLSL algorithm, edits it on disk and through `save_source`,
@@ -681,23 +758,23 @@ fn check_editing(app: &AppHandle, report: &mut Report) {
     if simlab_core::runner::find_program("ffmpeg").is_none() {
         report.check("recording", true, "ffmpeg is not installed; skipped");
     } else {
-        click(app, "Record video");
-        std::thread::sleep(Duration::from_millis(2000));
-        let fps_while_recording = state.last_status.lock().unwrap().as_ref().map_or(0.0, |s| s.fps);
-        click(app, "Stop recording");
-        let video = wait_until(Duration::from_secs(15), || newest_capture("mp4").is_some())
-            .then(|| newest_capture("mp4"))
-            .flatten();
-        let probe = video.as_ref().and_then(|path| {
-            let ffprobe = simlab_core::runner::find_program("ffprobe")?;
-            let out = std::process::Command::new(ffprobe)
-                .args(["-v", "error", "-select_streams", "v:0", "-count_frames"])
-                .args(["-show_entries", "stream=nb_read_frames,width,height", "-of", "csv=p=0"])
-                .arg(path)
-                .output()
-                .ok()?;
-            Some(String::from_utf8_lossy(&out.stdout).trim().to_owned())
+        // ffmpeg creates the file when recording starts and finishes it
+        // after the stop, so watch for it across both, then probe until it
+        // reads as a complete video.
+        let mut fps_while_recording = 0.0;
+        let video = new_capture("mp4", Duration::from_secs(5), || {
+            click(app, "Record video");
+            std::thread::sleep(Duration::from_millis(2000));
+            fps_while_recording = state.last_status.lock().unwrap().as_ref().map_or(0.0, |s| s.fps);
+            click(app, "Stop recording");
         });
+        let mut probe = None;
+        if let Some(path) = &video {
+            wait_until(Duration::from_secs(15), || {
+                probe = probe_video(path);
+                probe.is_some()
+            });
+        }
         // About two seconds at 60 fps (the click round trips add a little).
         let frames = probe
             .as_deref()
@@ -722,10 +799,7 @@ fn check_editing(app: &AppHandle, report: &mut Report) {
     }
 
     // A snapshot through the interface's button.
-    click(app, "Save snapshot");
-    let png = wait_until(Duration::from_secs(5), || newest_capture("png").is_some())
-        .then(|| newest_capture("png"))
-        .flatten();
+    let png = new_capture("png", Duration::from_secs(5), || click(app, "Save snapshot"));
     let image = png.as_deref().and_then(|p| Image::load_png(p).ok());
     let snapshot_ok = image
         .as_ref()

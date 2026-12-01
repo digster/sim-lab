@@ -89,6 +89,11 @@ pub enum Command {
     Clear {
         request: u64,
     },
+    /// The pane shows something the web view draws (a `web` sketch): draw
+    /// nothing and report no status, the interface does.
+    ShowExternal {
+        request: u64,
+    },
     /// A native program's build is running.
     Building {
         request: u64,
@@ -321,6 +326,8 @@ struct Compositor<'a> {
     current_request: Arc<AtomicU64>,
     stats: Stats,
     recording: Option<Recording>,
+    /// The web view draws the pane (see [`Command::ShowExternal`]).
+    external: bool,
 }
 
 fn run(
@@ -352,6 +359,7 @@ fn run(
         current_request,
         stats: Stats::new(),
         recording: None,
+        external: false,
     };
     let mut configured: Option<(u32, u32)> = None;
 
@@ -446,6 +454,9 @@ impl Compositor<'_> {
     }
 
     fn report(&mut self, size: (u32, u32)) {
+        if self.external {
+            return;
+        }
         let (state, message) = (self.state(), self.message());
         if let Some(status) = self.stats.report(state, size, message) {
             events::status(self.app, status);
@@ -497,7 +508,9 @@ impl Compositor<'_> {
 
     /// Sends the run state right away (idle panes send no periodic status).
     fn announce(&self) {
-        events::status(self.app, OutputStatus::state(self.state(), self.message()));
+        if !self.external {
+            events::status(self.app, OutputStatus::state(self.state(), self.message()));
+        }
     }
 
     fn handle(&mut self, command: Command, layer: &LayerHandle) {
@@ -519,6 +532,7 @@ impl Compositor<'_> {
     /// Resets per-open state for a new content source.
     fn reset(&mut self, active: Active) {
         self.active = active;
+        self.external = false;
         self.failed = false;
         self.building = false;
         self.exited = None;
@@ -567,7 +581,10 @@ impl Compositor<'_> {
                 };
                 let _ = reply.send(answer);
             }
-            Command::Clear { request } | Command::Building { request } | Command::ShowProgram { request, .. }
+            Command::Clear { request }
+            | Command::ShowExternal { request }
+            | Command::Building { request }
+            | Command::ShowProgram { request, .. }
                 if !self.is_current(request) => {}
             Command::AddGrant { request, .. }
             | Command::ProgramFrame { request, .. }
@@ -575,6 +592,10 @@ impl Compositor<'_> {
             | Command::ProgramExited { request, .. }
                 if !self.is_current(request) => {}
             Command::Clear { .. } => self.reset(Active::None),
+            Command::ShowExternal { .. } => {
+                self.reset(Active::None);
+                self.external = true;
+            }
             Command::Building { .. } => {
                 self.reset(Active::None);
                 self.building = true;
