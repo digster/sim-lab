@@ -2,7 +2,7 @@
 # experiments/ holds independent programs (each with its own Cargo.toml).
 [workspace]
 resolver = "3"
-members = ["app/core"]
+members = ["app/core", "sdk/rust"]
 exclude = ["prototype", "experiments"]
 
 [workspace.package]
@@ -22,3 +22,18 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 # (e.g. deny_unknown_fields) to produce correct types.
 ts-rs = { version = "12.0.1", features = ["no-serde-warnings"] }
 tempfile = "3.27.0"
+wgpu = "30.0.2"
+pollster = "1.0.3"
+bytemuck = { version = "1.25.2", features = ["derive"] }
+glam = { version = "0.34.3", features = ["bytemuck"] }
+png = "0.18.1"
+objc2 = "0.6.5"
+objc2-foundation = "0.3.2"
+objc2-core-foundation = "0.3.2"
+objc2-metal = { version = "0.3.2", features = ["objc2-io-surface"] }
+objc2-io-surface = "0.3.2"
+objc2-quartz-core = "0.3.2"
+objc2-app-kit = "0.3.2"
+objc2-web-kit = "0.3.2"
+block2 = "0.6.2"
+mach2 = "0.7.0"
