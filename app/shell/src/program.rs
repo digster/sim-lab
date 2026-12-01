@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant, SystemTime};
 
 use simlab::frames::FrameReader;
-use simlab::protocol::{FromProgram, PointerKind as WirePointerKind, ToProgram};
+use simlab::protocol::{FromProgram, KeyKind as WireKeyKind, PointerKind as WirePointerKind, ToProgram};
 use simlab::rendezvous::SurfaceGrant;
 use simlab_core::params::ParamValues;
 use simlab_core::runner::{CommandSpec, Exit, Process, Stream, run_to_completion};
@@ -28,7 +28,7 @@ use simlab_render::Image;
 use simlab_render::blit::{Fit, placement_scale};
 use tauri::{AppHandle, Manager};
 
-use crate::compositor::{Command, CompositorHandle, PointerInput, PointerKind, ProgramOutput};
+use crate::compositor::{Command, CompositorHandle, KeyInput, KeyKind, PointerInput, PointerKind, ProgramOutput};
 use crate::events::{self, Level};
 use crate::state::{AppState, PaneRect};
 
@@ -81,6 +81,22 @@ fn send(app: &AppHandle, slot: usize, command: Command) {
 
 fn is_current(app: &AppHandle, slot: usize, request: u64) -> bool {
     app.state::<AppState>().slot(slot).is_current(request)
+}
+
+/// One build at a time per algorithm folder. Two opens of the same
+/// algorithm close together (a re-run on save during a build, React's
+/// development double-mount) would otherwise run `cargo build` or `uv sync`
+/// in one folder at once, and uv fails when another uv rewrites `.venv`.
+fn build_lock(dir: &Path) -> Arc<Mutex<()>> {
+    static LOCKS: std::sync::OnceLock<Mutex<std::collections::HashMap<PathBuf, Arc<Mutex<()>>>>> =
+        std::sync::OnceLock::new();
+    LOCKS
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap()
+        .entry(dir.to_owned())
+        .or_default()
+        .clone()
 }
 
 /// Build output: cargo and friends print progress on stderr, so the level
@@ -151,7 +167,13 @@ impl ProgramHost {
         let state = app.state::<AppState>();
         let out = state.slot(slot);
 
-        // 1. Build.
+        // 1. Build, after any build of the same folder already running; a
+        //    newer open by then makes this one moot.
+        let lock = build_lock(dir);
+        let _building = lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if !is_current(app, slot, request) {
+            return Err(StartError::Superseded);
+        }
         if let Some(build) = manifest.build.as_deref().filter(|b| !b.trim().is_empty()) {
             send(app, slot, Command::Building { request });
             events::console_for(app, slot, Level::Info, "build", format!("$ {build}"));
@@ -424,6 +446,23 @@ impl ProgramHost {
         });
     }
 
+    /// Forwards a key going down or up.
+    pub fn key(&self, input: &KeyInput) {
+        self.send(&ToProgram::Key {
+            kind: match input.kind {
+                KeyKind::Down => WireKeyKind::Down,
+                KeyKind::Up => WireKeyKind::Up,
+            },
+            key: input.key.clone(),
+            code: input.code.clone(),
+            repeat: input.repeat,
+            shift: input.shift,
+            ctrl: input.ctrl,
+            alt: input.alt,
+            meta: input.meta,
+        });
+    }
+
     /// Stops and starts the program again (no rebuild).
     pub fn restart(&self) -> Result<(), String> {
         self.stop_process();
@@ -569,6 +608,29 @@ mod tests {
         );
         let (x, _) = map_pointer((25.0, 25.0), (100.0, 50.0), (64, 64), Fit::Contain);
         assert!(x.abs() < 0.01, "left edge of the drawn square: {x}");
+    }
+
+    #[test]
+    fn builds_of_one_folder_take_turns() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(Arc::ptr_eq(&build_lock(dir.path()), &build_lock(dir.path())));
+        assert!(!Arc::ptr_eq(
+            &build_lock(dir.path()),
+            &build_lock(&dir.path().join("other"))
+        ));
+        // While one holds the folder's lock, another waits.
+        let held = build_lock(dir.path());
+        let guard = held.lock().unwrap();
+        let path = dir.path().to_owned();
+        let waiter = std::thread::spawn(move || {
+            let started = Instant::now();
+            let lock = build_lock(&path);
+            let _turn = lock.lock().unwrap();
+            started.elapsed()
+        });
+        std::thread::sleep(Duration::from_millis(150));
+        drop(guard);
+        assert!(waiter.join().unwrap() >= Duration::from_millis(100));
     }
 
     #[test]

@@ -32,8 +32,8 @@ use simlab_core::params::ParamValues;
 use simlab_core::recording::{DEFAULT_FPS, RecordError, RecordingSummary, VideoEncoder};
 use simlab_core::{ParamSpec, ShaderOptions};
 use simlab_render::{
-    BlitPass, BlitSource, COLOR_FORMAT, CompileError, Fit, FrameGrabber, FrameInputs, Image, OffscreenTarget, Pointer,
-    ShaderAlgorithm, SourceText,
+    BlitPass, BlitSource, COLOR_FORMAT, CompileError, Fit, FrameGrabber, FrameInputs, Image, Keys, OffscreenTarget,
+    Pointer, ShaderAlgorithm, SourceText, key_code,
 };
 use tauri::AppHandle;
 use wgpu::CurrentSurfaceTexture;
@@ -66,6 +66,37 @@ pub enum PointerKind {
     Up,
     Leave,
     Wheel,
+}
+
+/// A key going down or up while an output pane has focus (DOM
+/// `KeyboardEvent` fields).
+#[derive(Debug, Clone, serde::Deserialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KeyInput {
+    pub kind: KeyKind,
+    /// The character or key name: `"a"`, `"A"`, `"ArrowLeft"`.
+    pub key: String,
+    /// The physical key whatever the layout: `"KeyA"`, `"ArrowLeft"`.
+    pub code: String,
+    #[serde(default)]
+    pub repeat: bool,
+    #[serde(default)]
+    pub shift: bool,
+    #[serde(default)]
+    pub ctrl: bool,
+    #[serde(default)]
+    pub alt: bool,
+    #[serde(default)]
+    pub meta: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, ts_rs::TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum KeyKind {
+    Down,
+    Up,
 }
 
 /// Where a native program's output comes from.
@@ -131,6 +162,7 @@ pub enum Command {
     },
     SetParams(ParamValues),
     Pointer(PointerInput),
+    Key(KeyInput),
     SetPaused(bool),
     Restart,
     /// The pane is on screen (`Some(pixels per point)`) or gone (`None`).
@@ -334,6 +366,8 @@ struct Compositor<'a> {
     visible: Option<f32>,
     clock: Clock,
     pointer: Pointer,
+    /// Keys held while the pane has focus (for shaders' `keyDown`).
+    keys: Keys,
     last_drag: Option<(f32, f32)>,
     /// The last shader load failed to compile.
     failed: bool,
@@ -389,6 +423,7 @@ fn run(
             visible: None,
             clock: Clock::new(),
             pointer: Pointer::default(),
+            keys: Keys::default(),
             last_drag: None,
             failed: false,
             building: false,
@@ -532,6 +567,7 @@ impl Compositor<'_> {
             delta,
             frame: self.clock.frame,
             pointer: self.pointer,
+            keys: self.keys,
         }
     }
 
@@ -695,6 +731,12 @@ impl Compositor<'_> {
                 self.dirty = true;
             }
             Command::Pointer(input) => self.pointer_input(input),
+            Command::Key(input) => {
+                if let Some(code) = key_code(&input.code) {
+                    self.keys.set(code, input.kind == KeyKind::Down);
+                    self.dirty = true;
+                }
+            }
             Command::SetPaused(paused) => {
                 self.paused = paused;
                 self.clock.last = Instant::now();

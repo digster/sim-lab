@@ -123,6 +123,7 @@ fn main() {
             commands::close_algorithm,
             commands::pane_rect,
             commands::pointer,
+            commands::key,
             commands::set_params,
             commands::set_paused,
             commands::restart,

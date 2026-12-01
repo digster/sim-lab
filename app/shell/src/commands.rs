@@ -10,7 +10,7 @@ use simlab_render::{Image, SourceText};
 use tauri::{AppHandle, Manager, State};
 use ts_rs::TS;
 
-use crate::compositor::{Command, LoadError, PointerInput};
+use crate::compositor::{Command, KeyInput, LoadError, PointerInput};
 use crate::events::{self, Level};
 use crate::native_layer;
 use crate::program::{ProgramHost, StartError};
@@ -397,6 +397,18 @@ pub fn pointer(state: State<'_, AppState>, event: PointerInput, slot: Option<usi
         host.pointer(&event, *out.pane.lock().unwrap());
     } else if let Some(c) = state.compositor.get() {
         c.send(slot, Command::Pointer(event));
+    }
+}
+
+/// A key going down or up while an output pane has focus: to its native
+/// program, or to the compositor (shaders read held keys).
+#[tauri::command]
+pub fn key(state: State<'_, AppState>, event: KeyInput, slot: Option<usize>) {
+    let Ok(slot) = slot_index(slot) else { return };
+    if let Some(host) = state.slot(slot).program.lock().unwrap().as_ref() {
+        host.key(&event);
+    } else if let Some(c) = state.compositor.get() {
+        c.send(slot, Command::Key(event));
     }
 }
 
