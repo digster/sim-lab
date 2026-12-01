@@ -7,10 +7,10 @@ title = "Height-Field Ripples"
 language = "javascript"
 runtime = "web"
 output = "canvas"
-files = ["main.js", "waves.js"]   # the first .js or .mjs file is the entry module
+files = ["main.js", "waves.js"]   # the first .js, .mjs, .ts or .mts file is the entry module
 ```
 
-**New algorithm → JavaScript canvas sketch** (or `simlab-new algorithm <experiment> <title> --template js-canvas`) makes one that runs as created.
+**New algorithm → JavaScript canvas sketch** or **TypeScript canvas sketch** (or `simlab-new algorithm <experiment> <title> --template js-canvas` / `ts-canvas`) makes one that runs as created.
 
 ## The module
 
@@ -49,4 +49,13 @@ The module runs in a dedicated worker, not in the page: a slow or looping sketch
 - **Snapshots and thumbnails** capture the canvas. **Recording** is for GPU output and is not available for web sketches.
 - **Frame time** in the status bar is the time `draw` took.
 
-JavaScript only for now; TypeScript would need a compile step the runtime does not have.
+## TypeScript
+
+Sketch files ending in `.ts` or `.mts` are TypeScript. When the worker loads one, the app strips its types (with oxc) and serves JavaScript: annotations, interfaces, type aliases and `import type` go, `enum`s become objects. Imports between `.ts` files work as written (`import { HeightField } from "./waves.ts"`). Types are **not checked** when the sketch runs; for that, reference the sketch types in `sdk/web/simlab.d.ts` (the template does) and let your editor or `tsc` check them:
+
+```ts
+/// <reference path="../../../sdk/web/simlab.d.ts" />
+export function draw(lab: Lab): void { ... }
+```
+
+Errors point at the TypeScript: a syntax error is reported as `main.ts:line:column` when the file is served, and a runtime error's position is mapped back through the inline source map the app attaches to the generated JavaScript.
