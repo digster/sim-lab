@@ -1,0 +1,100 @@
+//! State shared by the commands, the compositor and the protocol handler.
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
+
+use serde::{Deserialize, Serialize};
+use simlab_core::Library;
+use ts_rs::TS;
+
+use crate::compositor::CompositorHandle;
+
+/// The output pane's rectangle as the interface laid it out.
+///
+/// CSS pixels from the top-left of the page viewport (one CSS pixel is one
+/// AppKit point at zoom 1); `scale` is `window.devicePixelRatio`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct PaneRect {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+    pub scale: f64,
+}
+
+/// Which algorithm the output pane is running.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpenAlgorithm {
+    pub experiment: String,
+    pub algorithm: String,
+}
+
+pub struct AppState {
+    pub experiments_root: PathBuf,
+    /// The scanned library; `Err` holds why it could not be read.
+    pub library: RwLock<Result<Library, String>>,
+    pub pane: Mutex<Option<PaneRect>>,
+    pub open: Mutex<Option<OpenAlgorithm>>,
+    pub compositor: OnceLock<CompositorHandle>,
+    /// Numbers every open/close request. Opens run on worker threads, so a
+    /// slow compile could finish after a newer request; the compositor only
+    /// acts on the request whose number is current.
+    pub request: Arc<AtomicU64>,
+}
+
+impl AppState {
+    pub fn new(experiments_root: PathBuf) -> Self {
+        let library = Library::scan(&experiments_root).map_err(|e| e.to_string());
+        Self {
+            experiments_root,
+            library: RwLock::new(library),
+            pane: Mutex::new(None),
+            open: Mutex::new(None),
+            compositor: OnceLock::new(),
+            request: Arc::new(AtomicU64::new(0)),
+        }
+    }
+
+    /// Takes the next request number, making all earlier ones stale.
+    pub fn next_request(&self) -> u64 {
+        self.request.fetch_add(1, Ordering::SeqCst) + 1
+    }
+
+    /// Re-reads the experiments folder.
+    pub fn rescan(&self) {
+        *self.library.write().unwrap() = Library::scan(&self.experiments_root).map_err(|e| e.to_string());
+    }
+}
+
+/// Where the library lives: `SIMLAB_EXPERIMENTS`, else the repository's
+/// `experiments/` folder (the binary is run from the repository during
+/// development).
+pub fn experiments_root() -> PathBuf {
+    if let Some(path) = std::env::var_os("SIMLAB_EXPERIMENTS") {
+        return PathBuf::from(path);
+    }
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../experiments")
+        .canonicalize()
+        .unwrap_or_else(|_| PathBuf::from("experiments"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn requests_are_numbered_in_order() {
+        let state = AppState::new(PathBuf::from("/nope"));
+        assert_eq!(state.next_request(), 1);
+        assert_eq!(state.next_request(), 2);
+        assert_eq!(state.request.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn missing_library_is_reported_not_fatal() {
+        let state = AppState::new(PathBuf::from("/nope/not/here"));
+        assert!(state.library.read().unwrap().as_ref().is_err());
+    }
+}

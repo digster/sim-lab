@@ -2,7 +2,7 @@
 # experiments/ holds independent programs (each with its own Cargo.toml).
 [workspace]
 resolver = "3"
-members = ["app/core", "app/render", "sdk/rust"]
+members = ["app/core", "app/render", "app/shell", "sdk/rust"]
 exclude = ["prototype", "experiments"]
 
 [workspace.package]

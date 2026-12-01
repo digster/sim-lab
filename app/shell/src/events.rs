@@ -1,0 +1,83 @@
+//! Events the core pushes to the interface: console lines and output status.
+
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use serde::Serialize;
+use tauri::{AppHandle, Emitter};
+use ts_rs::TS;
+
+pub const CONSOLE_EVENT: &str = "console";
+pub const STATUS_EVENT: &str = "status";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum Level {
+    Info,
+    Warn,
+    Error,
+}
+
+/// One line in the console under the output.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ConsoleLine {
+    pub level: Level,
+    /// `app`, `shader`, `build` or `program`.
+    pub source: String,
+    pub text: String,
+    /// Milliseconds since the Unix epoch.
+    #[ts(type = "number")]
+    pub time: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum RunState {
+    Idle,
+    Running,
+    Paused,
+    Error,
+}
+
+/// The output's state, sent a few times a second while it runs.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct OutputStatus {
+    pub state: RunState,
+    pub fps: f32,
+    /// Average GPU-submission time per frame on the compositor thread, ms.
+    pub frame_ms: f32,
+    pub width: u32,
+    pub height: u32,
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+/// Logs a line and sends it to the interface's console.
+pub fn console(app: &AppHandle, level: Level, source: &str, text: impl Into<String>) {
+    let text = text.into();
+    match level {
+        Level::Info => tracing::info!(source, "{text}"),
+        Level::Warn => tracing::warn!(source, "{text}"),
+        Level::Error => tracing::error!(source, "{text}"),
+    }
+    let line = ConsoleLine {
+        level,
+        source: source.to_owned(),
+        text,
+        time: now_ms(),
+    };
+    if let Err(error) = app.emit(CONSOLE_EVENT, line) {
+        tracing::warn!(%error, "could not emit console line");
+    }
+}
+
+pub fn status(app: &AppHandle, status: OutputStatus) {
+    let _ = app.emit(STATUS_EVENT, status);
+}
