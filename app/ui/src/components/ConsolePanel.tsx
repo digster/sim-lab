@@ -17,7 +17,16 @@ function time(ms: number): string {
 /** A console line plus a stable id for rendering. */
 export type ConsoleEntry = ConsoleLine & { id: number };
 
-export function ConsolePanel({ lines, onClear }: { lines: ConsoleEntry[]; onClear: () => void }) {
+export function ConsolePanel({
+  lines,
+  tags,
+  onClear,
+}: {
+  lines: ConsoleEntry[];
+  /** In a comparison: a name per output slot, shown on its lines. */
+  tags?: string[];
+  onClear: () => void;
+}) {
   const end = useRef<HTMLDivElement>(null);
   // Keep the newest line in view. Block body: scroll methods return a
   // Promise in newer browsers, and an effect may only return a cleanup.
@@ -46,6 +55,7 @@ export function ConsolePanel({ lines, onClear }: { lines: ConsoleEntry[]; onClea
         {lines.map((line) => (
           <div key={line.id} className={`whitespace-pre-wrap ${LEVEL_CLASS[line.level]}`}>
             <span className="text-faint">{time(line.time)} </span>
+            {tags?.[line.slot] && <span className="text-accent">{tags[line.slot]} </span>}
             <span className="text-faint">[{line.source}]</span> {line.text}
           </div>
         ))}

@@ -21,7 +21,15 @@ export type ParamValues = Record<string, ParamValue>;
 
 export type Unsubscribe = () => void;
 
+/**
+ * Output panes: 0 is the algorithm screen's, 1 a comparison's second pane.
+ * Calls that act on an output take one; the default is 0.
+ */
+export type Slot = 0 | 1;
+
 export interface OpenOptions {
+  /** Which output pane to open it in. */
+  slot?: Slot;
   /** Values to start with (coerced by the core; defaults for the rest). */
   values?: ParamValues;
   /**
@@ -44,14 +52,14 @@ export interface CoreApi {
 
   /** Starts an algorithm in the output pane. */
   openAlgorithm(experiment: string, algorithm: string, options?: OpenOptions): Promise<OpenResult>;
-  closeAlgorithm(): Promise<void>;
-  /** Where the output pane is on screen, or null when it is gone. */
-  setPaneRect(rect: PaneRect | null): void;
-  sendPointer(input: PointerInput): void;
+  closeAlgorithm(slot?: Slot): Promise<void>;
+  /** Where an output pane is on screen, or null when it is gone. */
+  setPaneRect(rect: PaneRect | null, slot?: Slot): void;
+  sendPointer(input: PointerInput, slot?: Slot): void;
   /** Sends values; resolves with them coerced to the algorithm's params. */
-  setParams(values: ParamValues): Promise<ParamValues>;
-  setPaused(paused: boolean): Promise<void>;
-  restart(): Promise<void>;
+  setParams(values: ParamValues, slot?: Slot): Promise<ParamValues>;
+  setPaused(paused: boolean, slot?: Slot): Promise<void>;
+  restart(slot?: Slot): Promise<void>;
   /**
    * Saves the current output frame as the open algorithm's thumbnail, or
    * `png` (a web sketch's frame, which only the interface can capture).
@@ -82,7 +90,7 @@ export interface CoreApi {
   /** A web sketch's status, measured in its worker (sent on as `status`). */
   webStatus(status: OutputStatus): void;
   /** A line a web sketch logged (sent on as a `console` line). */
-  webConsole(level: ConsoleLine["level"], text: string): void;
+  webConsole(level: ConsoleLine["level"], text: string, slot?: Slot): void;
 
   onConsole(handler: (line: ConsoleLine) => void): Unsubscribe;
   onStatus(handler: (status: OutputStatus) => void): Unsubscribe;

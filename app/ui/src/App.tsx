@@ -35,6 +35,7 @@ export function App({ core }: { core: CoreApi }) {
             key={route.experimentId}
             experimentId={route.experimentId}
             algorithmId={route.algorithmId}
+            compare={route.compare}
           />
         )}
       </NavigationContext.Provider>

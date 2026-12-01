@@ -36,13 +36,19 @@ export function createTauriCore(): CoreApi {
         thumbnail.algorithmId,
       )}?v=${encodeURIComponent(thumbnail.version)}`,
     openAlgorithm: (experiment, algorithm, options = {}) =>
-      invoke("open_algorithm", { experiment, algorithm, values: options.values, rerun: options.rerun }),
-    closeAlgorithm: () => invoke("close_algorithm"),
-    setPaneRect: (rect) => send("pane_rect", { rect }),
-    sendPointer: (event) => send("pointer", { event }),
-    setParams: (values: ParamValues) => invoke("set_params", { values }),
-    setPaused: (paused) => invoke("set_paused", { paused }),
-    restart: () => invoke("restart"),
+      invoke("open_algorithm", {
+        experiment,
+        algorithm,
+        values: options.values,
+        rerun: options.rerun,
+        slot: options.slot ?? 0,
+      }),
+    closeAlgorithm: (slot = 0) => invoke("close_algorithm", { slot }),
+    setPaneRect: (rect, slot = 0) => send("pane_rect", { rect, slot }),
+    sendPointer: (event, slot = 0) => send("pointer", { event, slot }),
+    setParams: (values: ParamValues, slot = 0) => invoke("set_params", { values, slot }),
+    setPaused: (paused, slot = 0) => invoke("set_paused", { paused, slot }),
+    restart: (slot = 0) => invoke("restart", { slot }),
     // A PNG goes as the raw request body.
     captureThumbnail: (png) => (png ? invoke("capture_thumbnail", png) : invoke("capture_thumbnail")),
     saveSource: (experiment, algorithm, file, content) =>
@@ -61,7 +67,7 @@ export function createTauriCore(): CoreApi {
         .map(encodeURIComponent)
         .join("/")}`,
     webStatus: (status) => send("web_status", { status }),
-    webConsole: (level, text) => send("web_console", { level, text }),
+    webConsole: (level, text, slot = 0) => send("web_console", { level, text, slot }),
     onConsole: (handler) => subscribe("console", handler),
     onStatus: (handler) => subscribe("status", handler),
     onLibraryChanged: (handler) => subscribe("library-changed", handler),

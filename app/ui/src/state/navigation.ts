@@ -7,7 +7,8 @@ import { createContext, useContext } from "react";
 export type Route =
   | { screen: "gallery" }
   | { screen: "experiment"; experimentId: string }
-  | { screen: "algorithm"; experimentId: string; algorithmId: string };
+  /** `compare`: a second algorithm of the experiment, shown side by side. */
+  | { screen: "algorithm"; experimentId: string; algorithmId: string; compare?: string };
 
 export interface NavState {
   route: Route;

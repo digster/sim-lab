@@ -9,7 +9,7 @@
 // exercise compile errors.
 
 import { slugify } from "../lib/format";
-import type { CoreApi, ParamValues } from "./api";
+import type { CoreApi, ParamValues, Slot } from "./api";
 import type { AlgorithmDetail } from "./bindings/AlgorithmDetail";
 import type { AlgorithmSummary } from "./bindings/AlgorithmSummary";
 import type { ConsoleLine } from "./bindings/ConsoleLine";
@@ -35,7 +35,10 @@ interface MockExperiment {
 
 export interface MockRecord {
   calls: { name: string; args: unknown[] }[];
+  /** The main pane's rectangle (slot 0). */
   paneRect: unknown;
+  /** Every slot's rectangle. */
+  paneRects: unknown[];
   /** Changes a file as another editor would; the watcher reports it. */
   touch?: (experiment: string, algorithm: string, file: string, content: string) => void;
 }
@@ -389,14 +392,15 @@ function fixtures(): MockExperiment[] {
 
 export function createMockCore(): CoreApi {
   const experiments = fixtures();
-  const record: MockRecord = { calls: [], paneRect: null };
+  const record: MockRecord = { calls: [], paneRect: null, paneRects: [null, null] };
   if (typeof window !== "undefined") window.__simlabMock = record;
   const consoleHandlers = new Set<(line: ConsoleLine) => void>();
   const statusHandlers = new Set<(status: OutputStatus) => void>();
   const libraryHandlers = new Set<(change: LibraryChanged) => void>();
   const recordingHandlers = new Set<(event: RecordingEvent) => void>();
-  let open: MockAlgorithm | undefined;
-  let statusTimer: ReturnType<typeof setInterval> | undefined;
+  // Per output slot (0: the main pane, 1: a comparison's second pane).
+  const outputs: { open?: MockAlgorithm; timer?: ReturnType<typeof setInterval> }[] = [{}, {}];
+  const output = (slot: Slot = 0) => outputs[slot] ?? (outputs[0] as (typeof outputs)[0]);
   let recordingSince: number | undefined;
   const modules = new Map<string, string>();
   /** What tests need to know about a PNG sent with a capture. */
@@ -406,11 +410,11 @@ export function createMockCore(): CoreApi {
       : undefined;
 
   const call = (name: string, ...args: unknown[]) => record.calls.push({ name, args });
-  const log = (level: ConsoleLine["level"], source: string, text: string) => {
-    const line: ConsoleLine = { level, source, text, time: Date.now(), slot: 0 };
+  const log = (level: ConsoleLine["level"], source: string, text: string, slot: Slot = 0) => {
+    const line: ConsoleLine = { level, source, text, time: Date.now(), slot };
     for (const h of consoleHandlers) h(line);
   };
-  const status = (state: OutputStatus["state"], fps = 0) => {
+  const status = (state: OutputStatus["state"], fps = 0, slot: Slot = 0) => {
     const s: OutputStatus = {
       state,
       fps,
@@ -418,7 +422,7 @@ export function createMockCore(): CoreApi {
       width: 1280,
       height: 800,
       message: undefined,
-      slot: 0,
+      slot,
     };
     for (const h of statusHandlers) h(s);
   };
@@ -439,9 +443,9 @@ export function createMockCore(): CoreApi {
       e.algorithms.map((a) => ({ ...a.summary, experimentId: e.summary.id })),
     ),
   });
-  const running = (fps: number) => {
-    status("running", fps);
-    statusTimer = setInterval(() => status("running", fps), 500);
+  const running = (fps: number, slot: Slot = 0) => {
+    status("running", fps, slot);
+    output(slot).timer = setInterval(() => status("running", fps, slot), 500);
   };
   /** Writes a file and reports it after the watcher's quiet period. */
   const writeFile = (experiment: string, algorithm: string, name: string, content: string) => {
@@ -459,7 +463,7 @@ export function createMockCore(): CoreApi {
   };
   record.touch = writeFile;
   const capturePath = (extension: string) =>
-    `/Users/you/Pictures/Sim Lab/${open?.summary.title ?? "Sim Lab"} 2026-12-01 at 10.00.00.${extension}`;
+    `/Users/you/Pictures/Sim Lab/${output(0).open?.summary.title ?? "Sim Lab"} 2026-12-01 at 10.00.00.${extension}`;
 
   return {
     native: false,
@@ -484,42 +488,47 @@ export function createMockCore(): CoreApi {
     thumbnailUrl: (_experiment, thumbnail) => THUMBS[thumbnail.algorithmId] ?? "",
     openAlgorithm: async (experiment, algorithm, options = {}) => {
       call("openAlgorithm", experiment, algorithm, options);
-      const previous = open;
-      open = findAlgorithm(experiment, algorithm);
-      clearInterval(statusTimer);
+      const slot = options.slot ?? 0;
+      const out = output(slot);
+      const previous = out.open;
+      const open = findAlgorithm(experiment, algorithm);
+      out.open = open;
+      clearInterval(out.timer);
+      const say = (level: ConsoleLine["level"], source: string, text: string) =>
+        log(level, source, text, slot);
       if (!open.summary.runnable) {
         const message = "This algorithm's manifest has errors; fix them to run it.";
-        log("error", "app", `${open.summary.title}: ${message}`);
-        status("idle");
+        say("error", "app", `${open.summary.title}: ${message}`);
+        status("idle", 0, slot);
         return { running: false, message, camera: false };
       }
       if (open.summary.missingTools.length > 0) {
         const message = `\`${open.summary.missingTools[0]}\` is not installed (or not on your login shell's PATH).`;
-        log("error", "app", `${open.summary.title}: ${message}`);
-        status("idle");
+        say("error", "app", `${open.summary.title}: ${message}`);
+        status("idle", 0, slot);
         return { running: false, message, camera: false };
       }
       if (open.summary.runtime === "native") {
         // Like the core: build output streams first, then the program runs.
-        status("building");
-        log("info", "build", "$ uv sync --quiet");
+        status("building", 0, slot);
+        say("info", "build", "$ uv sync --quiet");
         await new Promise((resolve) => setTimeout(resolve, 200));
-        log("info", "build", "finished in 0.2 s");
-        log("info", "program", "$ uv run --quiet python main.py");
-        log("info", "program", `${open.summary.title.toLowerCase()}: running`);
-        running(30);
+        say("info", "build", "finished in 0.2 s");
+        say("info", "program", "$ uv run --quiet python main.py");
+        say("info", "program", `${open.summary.title.toLowerCase()}: running`);
+        running(30, slot);
         return { running: true, camera: false };
       }
       if (open.summary.runtime === "web") {
         // Like the core: the interface runs the sketch from its entry module.
         const entry = open.files.find((f) => /\.m?js$/.test(f.name))?.name;
-        log("info", "app", `${open.summary.title}: starting ${entry}`);
+        say("info", "app", `${open.summary.title}: starting ${entry}`);
         return { running: true, camera: false, entry };
       }
       if (open.summary.runtime !== "shader") {
         const message = `the ${open.summary.runtime} runtime is not available yet.`;
-        log("warn", "app", `${open.summary.title}: ${message}`);
-        status("idle");
+        say("warn", "app", `${open.summary.title}: ${message}`);
+        status("idle", 0, slot);
         return { running: false, message, camera: false };
       }
       const shaders = open.files.filter((f) => f.language === "glsl" || f.language === "wgsl");
@@ -530,49 +539,51 @@ export function createMockCore(): CoreApi {
         const error = `${broken.name}:1:1: #error directive`;
         // Like the core: a re-run that fails keeps the last good version.
         if (options.rerun && previous === open) {
-          log("error", "shader", `${error} (still showing the last version that compiled)`);
-          running(60);
+          say("error", "shader", `${error} (still showing the last version that compiled)`);
+          running(60, slot);
           return { running: true, message: `Shader did not compile: ${error}`, camera };
         }
-        log("error", "shader", error);
-        status("error");
+        say("error", "shader", error);
+        status("error", 0, slot);
         return { running: false, message: `Shader did not compile: ${error}`, camera: false };
       }
-      log("info", "shader", `${open.summary.title}: compiled ${names.join(", ")} in 12 ms`);
-      running(60);
+      say("info", "shader", `${open.summary.title}: compiled ${names.join(", ")} in 12 ms`);
+      running(60, slot);
       return { running: true, camera };
     },
-    closeAlgorithm: async () => {
-      call("closeAlgorithm");
-      open = undefined;
-      clearInterval(statusTimer);
+    closeAlgorithm: async (slot = 0) => {
+      call("closeAlgorithm", slot);
+      output(slot).open = undefined;
+      clearInterval(output(slot).timer);
     },
-    setPaneRect: (rect) => {
-      call("setPaneRect", rect);
-      record.paneRect = rect;
-      // Like the core: a recording ends when its pane goes away.
-      if (rect === null && recordingSince !== undefined) {
+    setPaneRect: (rect, slot = 0) => {
+      call("setPaneRect", rect, slot);
+      record.paneRects[slot] = rect;
+      if (slot === 0) record.paneRect = rect;
+      // Like the core: a recording (of the main pane) ends when it goes away.
+      if (slot === 0 && rect === null && recordingSince !== undefined) {
         const seconds = (Date.now() - recordingSince) / 1000;
         recordingSince = undefined;
         for (const h of recordingHandlers) h({ state: "saved", path: capturePath("mp4"), seconds });
       }
     },
-    sendPointer: (input) => call("sendPointer", input),
-    setParams: async (values: ParamValues) => {
-      call("setParams", values);
+    sendPointer: (input, slot = 0) => call("sendPointer", input, slot),
+    setParams: async (values: ParamValues, slot = 0) => {
+      call("setParams", values, slot);
       return values;
     },
-    setPaused: async (paused) => {
-      call("setPaused", paused);
-      clearInterval(statusTimer);
-      if (paused) status("paused");
-      else running(60);
+    setPaused: async (paused, slot = 0) => {
+      call("setPaused", paused, slot);
+      clearInterval(output(slot).timer);
+      if (paused) status("paused", 0, slot);
+      else running(60, slot);
     },
-    restart: async () => {
-      call("restart");
+    restart: async (slot = 0) => {
+      call("restart", slot);
     },
     captureThumbnail: async (png) => {
       call("captureThumbnail", pngInfo(png));
+      const open = output(0).open;
       if (!open) throw "nothing is open";
       log("info", "app", `thumbnail saved for ${open.summary.title}`);
       return { algorithmId: open.summary.id, version: String(Date.now()) };
@@ -604,14 +615,14 @@ export function createMockCore(): CoreApi {
     },
     saveSnapshot: async (png) => {
       call("saveSnapshot", pngInfo(png));
-      if (!open) throw "no frame to capture; is the output running?";
+      if (!output(0).open) throw "no frame to capture; is the output running?";
       const path = capturePath("png");
       log("info", "app", `snapshot saved to ${path}`);
       return path;
     },
     startRecording: async () => {
       call("startRecording");
-      if (!open) throw "nothing to record; is the output running?";
+      if (!output(0).open) throw "nothing to record; is the output running?";
       if (recordingSince !== undefined) throw "already recording";
       recordingSince = Date.now();
       log("info", "app", "recording at 1280x800, 60 fps");
@@ -643,7 +654,7 @@ export function createMockCore(): CoreApi {
     webStatus: (s) => {
       for (const h of statusHandlers) h(s);
     },
-    webConsole: (level, text) => log(level, "sketch", text),
+    webConsole: (level, text, slot = 0) => log(level, "sketch", text, slot),
     onConsole: (handler) => {
       consoleHandlers.add(handler);
       return () => consoleHandlers.delete(handler);

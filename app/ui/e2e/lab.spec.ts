@@ -268,3 +268,98 @@ test.describe("web sketches", () => {
     await expect(page.getByTestId("console-lines").getByText("fixed")).toHaveCount(2);
   });
 });
+
+test.describe("comparison", () => {
+  async function compare(page: Page, first: string, second: string) {
+    await openAlgorithm(page, "Water Rendering", first);
+    await page.getByRole("combobox", { name: "Compare with" }).selectOption({ label: second });
+    await expect(page.getByRole("region", { name: `Output: ${second}` })).toBeVisible();
+  }
+
+  test("two algorithms run side by side, each in its own slot", async ({ page }) => {
+    await compare(page, "Sum of Sines", "Gerstner Waves");
+    await expect(page.getByRole("region", { name: "Output: Sum of Sines" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(
+      "Sum of Sines vs Gerstner Waves",
+    );
+
+    const opens = await callsNamed(page, "openAlgorithm");
+    expect(
+      opens.some((c) => c.args[1] === "gerstner-waves" && (c.args[2] as { slot?: number }).slot === 1),
+    ).toBe(true);
+    // The panes are the same size, so linked cameras line up.
+    await expect
+      .poll(() =>
+        page.evaluate(() => window.__simlabMock?.paneRects.map((r) => JSON.stringify(r && { ...r, x: 0 }))),
+      )
+      .toEqual([expect.any(String), expect.any(String)]);
+    const [a, b] = (await page.evaluate(() => window.__simlabMock?.paneRects)) as {
+      width: number;
+      height: number;
+    }[];
+    expect(a?.width).toBe(b?.width);
+    expect(a?.height).toBe(b?.height);
+
+    // Console lines say which output they came from.
+    const consoleLines = page.getByTestId("console-lines");
+    await expect(consoleLines).toContainText("Gerstner Waves [shader] Gerstner Waves: compiled");
+  });
+
+  test("shared controls: pause, restart, linked cameras", async ({ page }) => {
+    await compare(page, "Sum of Sines", "Gerstner Waves");
+    await expect(page.getByText(/Live · 60 fps/)).toHaveCount(2);
+
+    await page.getByRole("button", { name: "Pause both" }).click();
+    await expect(page.getByText("Paused", { exact: true })).toHaveCount(2);
+    const pauses = (await callsNamed(page, "setPaused")).map((c) => c.args);
+    expect(pauses).toEqual(
+      expect.arrayContaining([
+        [true, 0],
+        [true, 1],
+      ]),
+    );
+    await page.getByRole("button", { name: "Resume both" }).click();
+    await page.getByRole("button", { name: "Restart both" }).click();
+    expect((await callsNamed(page, "restart")).map((c) => c.args[0]).sort()).toEqual([0, 1]);
+
+    // Linked (the default): a drag in one pane steers both.
+    const pane = page.getByRole("region", { name: "Output: Gerstner Waves" });
+    const box = await pane.boundingBox();
+    if (!box) throw new Error("no pane");
+    await page.mouse.click(box.x + 30, box.y + 30);
+    const slotsOf = async () =>
+      new Set(
+        (await callsNamed(page, "sendPointer"))
+          .filter((c) => (c.args[0] as { kind: string }).kind === "down")
+          .map((c) => c.args[1]),
+      );
+    expect(await slotsOf()).toEqual(new Set([0, 1]));
+
+    // Unlinked: only the pane under the pointer.
+    await page.getByRole("button", { name: "Unlink cameras" }).click();
+    const before = (await callsNamed(page, "sendPointer")).length;
+    await page.mouse.click(box.x + 40, box.y + 40);
+    const after = (await callsNamed(page, "sendPointer")).slice(before);
+    expect(new Set(after.map((c) => c.args[1]))).toEqual(new Set([1]));
+  });
+
+  test("leaving the comparison closes the second output; Escape leaves it first", async ({ page }) => {
+    await compare(page, "Sum of Sines", "Gerstner Waves");
+    await page.getByRole("button", { name: "Exit comparison" }).click();
+    await expect(page.getByRole("region", { name: "Output", exact: true })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.__simlabMock?.paneRects[1])).toBeNull();
+    expect((await callsNamed(page, "closeAlgorithm")).some((c) => c.args[0] === 1)).toBe(true);
+
+    await page.getByRole("combobox", { name: "Compare with" }).selectOption({ label: "Gerstner Waves" });
+    await expect(page.getByRole("region", { name: "Output: Gerstner Waves" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("region", { name: "Output", exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Code" })).toBeVisible();
+  });
+
+  test("a web sketch next to a shader", async ({ page }) => {
+    await compare(page, "Sum of Sines", "Ripples");
+    await expect(page.getByTestId("console-lines")).toContainText(/Ripples \[sketch\] sketch ready/);
+    await expect(page.getByText(/Live · \d+ fps/)).toHaveCount(2);
+  });
+});

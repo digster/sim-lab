@@ -8,15 +8,21 @@
 
 import { type ReactNode, useEffect, useRef } from "react";
 import { useCore } from "../core";
-import type { PaneRect, PointerInput } from "../core/api";
+import type { PaneRect, PointerInput, Slot } from "../core/api";
 
 export function OutputPane({
+  slot = 0,
+  label = "Output",
   overlay,
   banner,
   notice,
   onPointer,
   children,
 }: {
+  /** Which output pane this is (1: a comparison's second pane). */
+  slot?: Slot;
+  /** Accessible name (two panes need different ones). */
+  label?: string;
   /** Centred over the pane: why nothing is running. */
   overlay?: ReactNode;
   /** Along the bottom: a problem while the output keeps running. */
@@ -51,7 +57,7 @@ export function OutputPane({
       const key = JSON.stringify(rect);
       if (key !== last) {
         last = key;
-        core.setPaneRect(rect);
+        core.setPaneRect(rect, slot);
       }
     };
     const observer = new ResizeObserver(report);
@@ -65,9 +71,9 @@ export function OutputPane({
       observer.disconnect();
       window.removeEventListener("resize", report);
       dpr.removeEventListener("change", report);
-      core.setPaneRect(null);
+      core.setPaneRect(null, slot);
     };
-  }, [core]);
+  }, [core, slot]);
 
   // Pointer input, in drawable pixels relative to the pane.
   useEffect(() => {
@@ -84,7 +90,7 @@ export function OutputPane({
         delta,
       };
       if (pointerTarget.current) pointerTarget.current(input);
-      else core.sendPointer(input);
+      else core.sendPointer(input, slot);
     };
     const down = (e: PointerEvent) => {
       el.setPointerCapture(e.pointerId);
@@ -109,18 +115,18 @@ export function OutputPane({
       el.removeEventListener("pointerleave", leave);
       el.removeEventListener("wheel", wheel);
     };
-  }, [core]);
+  }, [core, slot]);
 
   return (
     <div className="relative min-h-0 flex-1 overflow-hidden p-3">
       <section
         ref={pane}
-        data-testid="output-pane"
-        aria-label="Output"
+        data-testid={slot === 0 ? "output-pane" : `output-pane-${slot}`}
+        aria-label={label}
         className="relative h-full w-full cursor-crosshair touch-none"
         style={{ boxShadow: "0 0 0 1px #3b4352, 0 0 0 200vmax var(--color-ground)" }}
       >
-        {children ?? (!core.native && <BrowserPlaceholder />)}
+        {children || (!core.native && <BrowserPlaceholder />)}
         {overlay && (
           <div className="absolute inset-0 flex items-center justify-center p-6">
             <div className="max-w-lg rounded-xl border border-line bg-card p-5 text-sm leading-6 shadow-xl">

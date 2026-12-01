@@ -1,51 +1,46 @@
 // Screen 3: the algorithm rail, the code pane and the output pane, with
-// parameters and the console under the output.
+// parameters and the console under the output; or two algorithms' outputs
+// side by side (comparison), each with its own parameters.
+//
+// Each output is a `useOutput` (screens/useOutput.tsx): it opens its
+// algorithm in its slot (0, or 1 for the second of a comparison), follows
+// its status, re-runs it when its code changes on disk (keeping parameter
+// values), and runs web sketches itself.
 //
 // Editing loop: saving a file (here or in any editor) makes the core's
-// folder watcher report the algorithm as changed; this screen then reloads
-// its files and re-runs it with the current parameter values. A shader
-// re-run keeps its clock and camera, and if the new code does not compile
-// the last good version keeps running under an error banner.
+// folder watcher report the algorithm as changed, and its output re-runs.
+// A shader re-run keeps its clock and camera; if the new code does not
+// compile the last good version keeps running under an error banner.
 //
-// A `web` algorithm runs here rather than in the core: a WebSketch (a
-// worker drawing on a canvas in the pane) gets the parameters, pointer,
-// pause, restart and captures, and sends its status and logs to the core,
-// which reports them like any other output's.
+// Snapshots, recordings and thumbnails are of the main output.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CodePane } from "../components/CodePane";
 import { type ConsoleEntry, ConsolePanel } from "../components/ConsolePanel";
-import { IssueList, Thumbnail } from "../components/cards";
+import { Thumbnail } from "../components/cards";
 import { AppHeader } from "../components/chrome";
 import {
   CameraIcon,
   CheckIcon,
+  CloseIcon,
   CollapseIcon,
   ExpandIcon,
   ImageIcon,
+  LinkIcon,
   PauseIcon,
   PlayIcon,
   RecordIcon,
   RestartIcon,
   StopIcon,
 } from "../components/icons";
-import { OutputPane } from "../components/OutputPane";
 import { ParamsPanel } from "../components/ParamsPanel";
-import { WebSketch } from "../components/WebSketch";
 import { useCore } from "../core";
-import type {
-  ConsoleLine,
-  OpenOptions,
-  OpenResult,
-  OutputStatus,
-  ParamValue,
-  ParamValues,
-} from "../core/api";
+import type { ConsoleLine, OpenResult, OutputStatus, PointerInput } from "../core/api";
 import type { AlgorithmSummary } from "../core/bindings/AlgorithmSummary";
-import { defaultParams, formatDuration, keepParams, languageName } from "../lib/format";
+import { formatDuration, languageName } from "../lib/format";
 import { useAsync } from "../lib/useAsync";
 import { useNavigation } from "../state/navigation";
-import type { RunnerEvents, WebRunner } from "../web/runner";
+import { type Output, OutputView, useOutput } from "./useOutput";
 
 const MAX_CONSOLE_LINES = 500;
 
@@ -184,23 +179,104 @@ function typing(e: KeyboardEvent): boolean {
   return Boolean(target?.closest("input, textarea, select, .cm-editor"));
 }
 
-export function AlgorithmScreen({
+/** Picks a second algorithm of the experiment to compare with. */
+function CompareSelect({
+  algorithms,
+  exclude,
+  value,
+  onChange,
+}: {
+  algorithms: AlgorithmSummary[];
+  exclude: string;
+  value: string | undefined;
+  onChange: (id: string | undefined) => void;
+}) {
+  const others = algorithms.filter((a) => a.id !== exclude);
+  if (others.length === 0) return null;
+  return (
+    <select
+      aria-label="Compare with"
+      value={value ?? ""}
+      onChange={(e) => onChange(e.target.value || undefined)}
+      className="h-8 max-w-48 rounded-lg border border-line bg-ground px-2 text-[13px] text-ink hover:border-accent/60"
+    >
+      <option value="">{value ? "No comparison" : "Compare with…"}</option>
+      {others.map((a) => (
+        <option key={a.id} value={a.id}>
+          {a.title}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** One column of a comparison: title and status, pane, parameters. */
+function CompareColumn({
   experimentId,
   algorithmId,
+  output,
+  onPointer,
 }: {
   experimentId: string;
   algorithmId: string;
+  output: Output;
+  onPointer: (input: PointerInput) => void;
+}) {
+  const core = useCore();
+  const summary = output.detail.data?.summary;
+  const title = summary?.title ?? algorithmId;
+  return (
+    <section aria-label={`Comparison: ${title}`} className="flex min-w-0 flex-col">
+      <div className="flex h-10 shrink-0 items-center gap-3 border-b border-line bg-surface px-4">
+        <h3 className="truncate text-[13px] font-semibold">{title}</h3>
+        {summary && <span className="text-xs text-muted">{languageName(summary.language)}</span>}
+        <span className="ml-auto">
+          <StatusChip status={output.status} open={output.open} />
+        </span>
+      </div>
+      <OutputView
+        core={core}
+        experimentId={experimentId}
+        algorithmId={algorithmId}
+        output={output}
+        label={`Output: ${title}`}
+        onPointer={onPointer}
+      />
+      {/* The same height in both columns, so the panes match (linked
+          cameras send the same pixels to both). */}
+      <div className="flex h-48 shrink-0 flex-col overflow-y-auto bg-surface">
+        {output.specs.length > 0 ? (
+          <ParamsPanel
+            specs={output.specs}
+            values={output.values}
+            onChange={output.changeParam}
+            onReset={output.resetParams}
+          />
+        ) : (
+          <p className="border-t border-line px-4 py-3 text-xs text-muted">No parameters</p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export function AlgorithmScreen({
+  experimentId,
+  algorithmId,
+  compare,
+}: {
+  experimentId: string;
+  algorithmId: string;
+  /** A second algorithm to show side by side. */
+  compare?: string;
 }) {
   const core = useCore();
   const nav = useNavigation();
   const experiment = useAsync(() => core.getExperiment(experimentId), [core, experimentId]);
-  const detail = useAsync(
-    () => core.getAlgorithm(experimentId, algorithmId),
-    [core, experimentId, algorithmId],
-  );
+  const comparing = compare !== undefined && compare !== algorithmId;
 
-  const [open, setOpen] = useState<OpenResult | null>(null);
-  const [status, setStatus] = useState<OutputStatus | null>(null);
+  // The console first: effects run in order, and opening an algorithm (in
+  // the outputs below) logs straight away.
   const [lines, setLines] = useState<ConsoleEntry[]>([]);
   const nextLineId = useRef(0);
   const addLine = useCallback(
@@ -208,128 +284,32 @@ export function AlgorithmScreen({
       setLines((prev) => [...prev, { ...line, id: nextLineId.current++ }].slice(-MAX_CONSOLE_LINES)),
     [],
   );
-  const [values, setValues] = useState<ParamValues>({});
-  const valuesRef = useRef(values);
-  valuesRef.current = values;
+  useEffect(() => core.onConsole(addLine), [core, addLine]);
+
+  const primary = useOutput(core, 0, experimentId, algorithmId);
+  const secondary = useOutput(core, 1, experimentId, comparing ? compare : null);
   const [focus, setFocus] = useState(false);
   const [saved, setSaved] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [recordingSince, setRecordingSince] = useState<number | null>(null);
   const [now, setNow] = useState(Date.now());
-  // Web sketches: each run (open, re-run, restart) is a fresh worker.
-  const [runId, setRunId] = useState(0);
-  const runner = useRef<WebRunner | null>(null);
-  const [webError, setWebError] = useState<string | null>(null);
-  const [webPaused, setWebPaused] = useState(false);
+  const [linked, setLinked] = useState(true);
 
-  // Console and status for as long as this screen is up.
-  useEffect(() => {
-    const offConsole = core.onConsole(addLine);
-    const offStatus = core.onStatus(setStatus);
-    return () => {
-      offConsole();
-      offStatus();
-    };
-  }, [core, addLine]);
-
-  // Opens are numbered; only the newest one's result is shown.
-  const openSeq = useRef(0);
-  const start = useCallback(
-    (options?: OpenOptions) => {
-      const seq = ++openSeq.current;
-      core.openAlgorithm(experimentId, algorithmId, options).then(
-        (result) => {
-          if (seq !== openSeq.current) return;
-          setOpen(result);
-          setRunId((n) => n + 1);
-          setWebError(null);
-          setWebPaused(false);
-        },
-        (error: unknown) =>
-          seq === openSeq.current && setOpen({ running: false, message: String(error), camera: false }),
-      );
-    },
-    [core, experimentId, algorithmId],
-  );
-
-  // Start the algorithm when it changes; stop it when leaving the screen.
-  useEffect(() => {
-    setOpen(null);
-    setStatus(null);
-    start();
-    return () => {
-      openSeq.current++;
-    };
-  }, [start]);
-
-  // Changes on disk: refresh the rail; re-run this algorithm if its code
-  // changed, keeping the parameter values.
+  // The rail follows the folder.
   const reloadExperiment = experiment.reload;
-  const reloadDetail = detail.reload;
-  useEffect(
-    () =>
-      core.onLibraryChanged((change) => {
-        reloadExperiment();
-        if (change.affected.some((a) => a.experiment === experimentId && a.algorithm === algorithmId)) {
-          reloadDetail();
-          start({ values: valuesRef.current, rerun: true });
-        }
-      }),
-    [core, experimentId, algorithmId, start, reloadExperiment, reloadDetail],
-  );
-  useEffect(
-    () => () => {
-      void core.closeAlgorithm();
-    },
-    [core],
-  );
+  useEffect(() => core.onLibraryChanged(() => reloadExperiment()), [core, reloadExperiment]);
 
-  // Parameter values start at their defaults for each algorithm, and keep
-  // what was set when the same algorithm's manifest changes.
-  const specs = detail.data?.params ?? [];
-  const valuesFor = useRef("");
-  useEffect(() => {
-    if (!detail.data) return;
-    const { summary, params } = detail.data;
-    const key = `${summary.experimentId}/${summary.id}`;
-    if (valuesFor.current === key) setValues((prev) => keepParams(params, prev));
-    else setValues(defaultParams(params));
-    valuesFor.current = key;
-  }, [detail.data]);
-
-  // Coalesce slider drags to one update per frame.
-  const pending = useRef<ParamValues | null>(null);
-  const pushParams = useCallback(
-    (next: ParamValues) => {
-      const first = pending.current === null;
-      pending.current = next;
-      if (first)
-        requestAnimationFrame(() => {
-          const v = pending.current;
-          pending.current = null;
-          if (v) void core.setParams(v);
-        });
-    },
-    [core],
-  );
-  const changeParam = (name: string, value: ParamValue) => {
-    const next = { ...values, [name]: value };
-    setValues(next);
-    pushParams(next);
-  };
-  const resetParams = () => {
-    const next = defaultParams(specs);
-    setValues(next);
-    pushParams(next);
-  };
-
-  const web = Boolean(open?.running && open.entry);
-  /** A web sketch's frame as PNG; undefined for core outputs. */
-  const sketchFrame = async () => (web && runner.current ? await runner.current.capture() : undefined);
+  const go = (route: { algorithmId?: string; compare?: string }) =>
+    nav.replace({
+      screen: "algorithm",
+      experimentId,
+      algorithmId: route.algorithmId ?? algorithmId,
+      compare: route.compare,
+    });
 
   const capture = async () => {
     try {
-      await core.captureThumbnail(await sketchFrame());
+      await core.captureThumbnail(await primary.sketchFrame());
       setSaved(true);
       setTimeout(() => setSaved(false), 1500);
       experiment.reload();
@@ -338,7 +318,7 @@ export function AlgorithmScreen({
     }
   };
 
-  // Snapshots and recordings.
+  // Snapshots and recordings (of the main output).
   const show = useCallback((next: Notice) => {
     setNotice(next);
   }, []);
@@ -349,7 +329,7 @@ export function AlgorithmScreen({
   }, [notice]);
   const snapshot = async () => {
     try {
-      const path = await core.saveSnapshot(await sketchFrame());
+      const path = await core.saveSnapshot(await primary.sketchFrame());
       show({ text: "Snapshot saved", path });
     } catch (error) {
       show({ text: String(error), error: true });
@@ -389,68 +369,23 @@ export function AlgorithmScreen({
     return () => clearInterval(timer);
   }, [recordingSince]);
 
-  // Escape leaves focus mode first, then goes back (not while typing).
+  // Escape leaves focus mode, then the comparison, then goes back (not
+  // while typing).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || typing(e)) return;
       if (focus) setFocus(false);
+      else if (comparing) nav.replace({ screen: "algorithm", experimentId, algorithmId });
       else nav.back();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [focus, nav]);
+  }, [focus, comparing, nav, experimentId, algorithmId]);
 
-  // The sketch reports through the core like every other output.
-  const idle = { fps: 0, frameMs: 0, width: 0, height: 0, slot: 0 };
-  const webEvents: RunnerEvents = {
-    ready: () => core.webStatus({ state: "running", ...idle }),
-    log: (level, text) => core.webConsole(level, text),
-    error: (message) => {
-      setWebError(message);
-      core.webConsole("error", message);
-      core.webStatus({ state: "error", ...idle, message });
-    },
-    stats: (fps, frameMs, isPaused) =>
-      core.webStatus({ state: isPaused ? "paused" : "running", ...idle, fps, frameMs }),
-  };
-  const togglePause = () => {
-    if (web) {
-      const next = !webPaused;
-      setWebPaused(next);
-      core.webStatus({ state: next ? "paused" : "running", ...idle });
-    } else void core.setPaused(!paused);
-  };
-  const restart = () => {
-    if (web) {
-      setWebError(null);
-      setWebPaused(false);
-      setRunId((n) => n + 1);
-    } else void core.restart();
-  };
-
-  const summary = detail.data?.summary;
-  const running = (open?.running ?? false) && !webError;
-  const paused = status?.state === "paused";
+  const summary = primary.detail.data?.summary;
   const recording = recordingSince !== null;
-  const stoppedMessage = webError ?? (open && !open.running ? open.message : undefined);
-  const overlay =
-    (open && !open.running) || webError ? (
-      <div className="flex flex-col gap-2">
-        <p className="font-semibold text-danger">This algorithm is not running</p>
-        <p className="whitespace-pre-wrap font-mono text-xs text-muted">{stoppedMessage}</p>
-        {summary && <IssueList issues={summary.issues.filter((i) => i.severity === "error")} />}
-      </div>
-    ) : undefined;
-  // Running with a message: a re-run failed and the last good version shows.
-  const banner =
-    open?.running && open.message ? (
-      <div role="alert" className="flex flex-col gap-1">
-        <p className="font-semibold text-danger">
-          The edit did not compile · showing the last version that did
-        </p>
-        <p className="line-clamp-4 whitespace-pre-wrap font-mono text-xs text-muted">{open.message}</p>
-      </div>
-    ) : undefined;
+  const algorithms = experiment.data?.algorithms ?? [];
+  const titles = [summary?.title ?? algorithmId, secondary.detail.data?.summary.title ?? compare ?? ""];
   const noticeView = notice ? (
     <div role="status" className="flex items-center gap-3">
       <span className={notice.error ? "text-danger" : "text-ink"}>{notice.text}</span>
@@ -466,6 +401,15 @@ export function AlgorithmScreen({
     </div>
   ) : undefined;
 
+  // In a comparison, linked cameras: a drag in either pane steers both.
+  const outputs = comparing ? [primary, secondary] : [primary];
+  const pointerFor = (output: Output) => (input: PointerInput) => {
+    if (comparing && linked) for (const o of outputs) o.pointer(input);
+    else output.pointer(input);
+  };
+  const bothPaused = outputs.every((o) => o.paused || !o.running);
+  const anyRunning = outputs.some((o) => o.running);
+
   return (
     <div className="flex h-full flex-col">
       <AppHeader
@@ -475,102 +419,187 @@ export function AlgorithmScreen({
             label: experiment.data?.summary.title ?? experimentId,
             onClick: () => nav.go({ screen: "experiment", experimentId }),
           },
-          { label: summary?.title ?? algorithmId },
+          { label: comparing ? `${titles[0]} vs ${titles[1]}` : (summary?.title ?? algorithmId) },
         ]}
       />
       <div className="flex min-h-0 flex-1">
         {!focus && experiment.data && (
           <Rail
-            algorithms={experiment.data.algorithms}
+            algorithms={algorithms}
             current={algorithmId}
             title={experiment.data.summary.title}
-            onSelect={(id) => nav.replace({ screen: "algorithm", experimentId, algorithmId: id })}
+            onSelect={(id) =>
+              go({ algorithmId: id, compare: comparing && compare !== id ? compare : undefined })
+            }
           />
         )}
-        {!focus && (
+        {!focus && !comparing && (
           <div className="min-w-0 flex-1 border-l border-line">
             <CodePane
               key={`${experimentId}/${algorithmId}`}
-              files={detail.data?.files ?? []}
+              files={primary.detail.data?.files ?? []}
               draftKey={`${experimentId}/${algorithmId}`}
               onSave={(name, content) => core.saveSource(experimentId, algorithmId, name, content)}
             />
           </div>
         )}
-        <section
-          aria-label="Output section"
-          className="flex min-w-0 flex-[1.25] flex-col border-l border-line"
-        >
-          <div className="flex shrink-0 items-center gap-3 border-b border-line bg-surface py-1.5 pr-2 pl-4">
-            <h2 className="font-display text-[15px] font-semibold">Output</h2>
-            <StatusChip status={status} open={open} />
-            {open?.camera && (
-              <span className="min-w-0 truncate text-xs text-muted">Drag to orbit · scroll to zoom</span>
-            )}
-            <div className="ml-auto flex shrink-0 gap-0.5">
-              <ToolButton label={paused ? "Resume" : "Pause"} onClick={togglePause} disabled={!running}>
-                {paused ? <PlayIcon /> : <PauseIcon />}
-              </ToolButton>
-              <ToolButton label="Restart" onClick={restart} disabled={!running && !webError}>
-                <RestartIcon />
-              </ToolButton>
-              <ToolButton
-                label={saved ? "Thumbnail saved" : "Use current frame as thumbnail"}
-                onClick={capture}
-                disabled={!running}
-              >
-                {saved ? <CheckIcon className="text-warm" /> : <CameraIcon />}
-              </ToolButton>
-              <ToolButton label="Save snapshot" onClick={snapshot} disabled={!running}>
-                <ImageIcon />
-              </ToolButton>
-              {recording && (
-                <span className="flex items-center self-center px-1 text-xs font-semibold text-danger tabular-nums">
-                  {formatDuration((now - (recordingSince ?? now)) / 1000)}
-                </span>
-              )}
-              <ToolButton
-                label={
-                  recording
-                    ? "Stop recording"
-                    : web
-                      ? "Record video (GPU output only, not web sketches)"
-                      : "Record video"
-                }
-                onClick={toggleRecording}
-                disabled={(!running || web) && !recording}
-                pressed={recording}
-              >
-                {recording ? <StopIcon className="text-danger" /> : <RecordIcon />}
-              </ToolButton>
-              <ToolButton
-                label={focus ? "Exit focus mode" : "Focus on output"}
-                onClick={() => setFocus((f) => !f)}
-              >
-                {focus ? <CollapseIcon /> : <ExpandIcon />}
-              </ToolButton>
-            </div>
-          </div>
-          <OutputPane
-            overlay={overlay}
-            banner={banner}
-            notice={noticeView}
-            onPointer={web ? (input) => runner.current?.pointer(input) : undefined}
-          >
-            {web && open?.entry && (
-              <WebSketch
-                key={runId}
-                entry={core.webModuleUrl(experimentId, algorithmId, open.entry)}
-                params={values}
-                paused={webPaused}
-                runner={runner}
-                events={webEvents}
+        {comparing && compare ? (
+          <section aria-label="Comparison" className="flex min-w-0 flex-[2] flex-col border-l border-line">
+            <div className="flex shrink-0 items-center gap-3 border-b border-line bg-surface py-1.5 pr-2 pl-4">
+              <h2 className="font-display text-[15px] font-semibold">Comparison</h2>
+              <CompareSelect
+                algorithms={algorithms}
+                exclude={algorithmId}
+                value={compare}
+                onChange={(id) => go({ compare: id })}
               />
-            )}
-          </OutputPane>
-          <ParamsPanel specs={specs} values={values} onChange={changeParam} onReset={resetParams} />
-          <ConsolePanel lines={lines} onClear={() => setLines([])} />
-        </section>
+              <div className="ml-auto flex shrink-0 items-center gap-0.5">
+                <ToolButton
+                  label={bothPaused ? "Resume both" : "Pause both"}
+                  onClick={() => {
+                    for (const o of outputs) if (o.running) o.setPaused(!bothPaused);
+                  }}
+                  disabled={!anyRunning}
+                >
+                  {bothPaused ? <PlayIcon /> : <PauseIcon />}
+                </ToolButton>
+                <ToolButton
+                  label="Restart both"
+                  onClick={() => {
+                    for (const o of outputs) o.restart();
+                  }}
+                  disabled={!anyRunning}
+                >
+                  <RestartIcon />
+                </ToolButton>
+                <ToolButton
+                  label={linked ? "Unlink cameras" : "Link cameras"}
+                  pressed={linked}
+                  onClick={() => setLinked((l) => !l)}
+                >
+                  <LinkIcon className={linked ? "text-accent" : undefined} />
+                </ToolButton>
+                <ToolButton
+                  label={focus ? "Exit focus mode" : "Focus on output"}
+                  onClick={() => setFocus((f) => !f)}
+                >
+                  {focus ? <CollapseIcon /> : <ExpandIcon />}
+                </ToolButton>
+                <ToolButton label="Exit comparison" onClick={() => go({ compare: undefined })}>
+                  <CloseIcon />
+                </ToolButton>
+              </div>
+            </div>
+            {/* A 1 px gap divides the columns without taking width from
+                either, so the panes stay the same size. The line is drawn in
+                the gap, never behind the panes: in the desktop app anything
+                painted behind a pane hides the native output (styles.css). */}
+            <div className="relative grid min-h-0 flex-1 grid-cols-2 gap-px">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-line"
+              />
+              <CompareColumn
+                experimentId={experimentId}
+                algorithmId={algorithmId}
+                output={primary}
+                onPointer={pointerFor(primary)}
+              />
+              <CompareColumn
+                experimentId={experimentId}
+                algorithmId={compare}
+                output={secondary}
+                onPointer={pointerFor(secondary)}
+              />
+            </div>
+            <ConsolePanel lines={lines} tags={titles} onClear={() => setLines([])} />
+          </section>
+        ) : (
+          <section
+            aria-label="Output section"
+            className="flex min-w-0 flex-[1.25] flex-col border-l border-line"
+          >
+            <div className="flex shrink-0 items-center gap-3 border-b border-line bg-surface py-1.5 pr-2 pl-4">
+              <h2 className="font-display text-[15px] font-semibold">Output</h2>
+              <StatusChip status={primary.status} open={primary.open} />
+              {primary.open?.camera && (
+                <span className="min-w-0 truncate text-xs text-muted">Drag to orbit · scroll to zoom</span>
+              )}
+              <div className="ml-auto flex shrink-0 items-center gap-0.5">
+                <CompareSelect
+                  algorithms={algorithms}
+                  exclude={algorithmId}
+                  value={undefined}
+                  onChange={(id) => go({ compare: id })}
+                />
+                <ToolButton
+                  label={primary.paused ? "Resume" : "Pause"}
+                  onClick={() => primary.setPaused(!primary.paused)}
+                  disabled={!primary.running}
+                >
+                  {primary.paused ? <PlayIcon /> : <PauseIcon />}
+                </ToolButton>
+                <ToolButton
+                  label="Restart"
+                  onClick={primary.restart}
+                  disabled={!primary.running && !primary.webError}
+                >
+                  <RestartIcon />
+                </ToolButton>
+                <ToolButton
+                  label={saved ? "Thumbnail saved" : "Use current frame as thumbnail"}
+                  onClick={capture}
+                  disabled={!primary.running}
+                >
+                  {saved ? <CheckIcon className="text-warm" /> : <CameraIcon />}
+                </ToolButton>
+                <ToolButton label="Save snapshot" onClick={snapshot} disabled={!primary.running}>
+                  <ImageIcon />
+                </ToolButton>
+                {recording && (
+                  <span className="flex items-center self-center px-1 text-xs font-semibold text-danger tabular-nums">
+                    {formatDuration((now - (recordingSince ?? now)) / 1000)}
+                  </span>
+                )}
+                <ToolButton
+                  label={
+                    recording
+                      ? "Stop recording"
+                      : primary.web
+                        ? "Record video (GPU output only, not web sketches)"
+                        : "Record video"
+                  }
+                  onClick={toggleRecording}
+                  disabled={(!primary.running || primary.web) && !recording}
+                  pressed={recording}
+                >
+                  {recording ? <StopIcon className="text-danger" /> : <RecordIcon />}
+                </ToolButton>
+                <ToolButton
+                  label={focus ? "Exit focus mode" : "Focus on output"}
+                  onClick={() => setFocus((f) => !f)}
+                >
+                  {focus ? <CollapseIcon /> : <ExpandIcon />}
+                </ToolButton>
+              </div>
+            </div>
+            <OutputView
+              core={core}
+              experimentId={experimentId}
+              algorithmId={algorithmId}
+              output={primary}
+              notice={noticeView}
+              onPointer={primary.pointer}
+            />
+            <ParamsPanel
+              specs={primary.specs}
+              values={primary.values}
+              onChange={primary.changeParam}
+              onReset={primary.resetParams}
+            />
+            <ConsolePanel lines={lines} onClear={() => setLines([])} />
+          </section>
+        )}
       </div>
     </div>
   );
