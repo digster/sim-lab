@@ -7,8 +7,11 @@ import { createContext, useContext } from "react";
 export type Route =
   | { screen: "gallery" }
   | { screen: "experiment"; experimentId: string }
-  /** `compare`: a second algorithm of the experiment, shown side by side. */
-  | { screen: "algorithm"; experimentId: string; algorithmId: string; compare?: string };
+  /**
+   * `compare`: a second algorithm of the experiment, shown side by side.
+   * `file`: a source file to show first (a README link to it).
+   */
+  | { screen: "algorithm"; experimentId: string; algorithmId: string; compare?: string; file?: string };
 
 export interface NavState {
   route: Route;

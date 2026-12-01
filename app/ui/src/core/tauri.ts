@@ -62,6 +62,9 @@ export function createTauriCore(): CoreApi {
     startRecording: () => invoke("start_recording"),
     stopRecording: () => invoke("stop_recording"),
     revealCapture: (path) => invoke("reveal_capture", { path }),
+    openExternal: (url) => invoke("open_external", { url }),
+    docsUrl: (experiment, path) =>
+      `lab://localhost/docs/${encodeURIComponent(experiment)}/${path.split("/").map(encodeURIComponent).join("/")}`,
     webModuleUrl: (experiment, algorithm, file) =>
       `lab://localhost/web/${encodeURIComponent(experiment)}/${encodeURIComponent(algorithm)}/${file
         .split("/")

@@ -87,6 +87,10 @@ export interface CoreApi {
   stopRecording(): Promise<string>;
   /** Shows a snapshot or recording in Finder. */
   revealCapture(path: string): Promise<void>;
+  /** Opens a web link (http, https) in the default browser. */
+  openExternal(url: string): Promise<void>;
+  /** URL of an image inside an experiment's folder, for its READMEs. */
+  docsUrl(experiment: string, path: string): string;
 
   /** URL a web sketch's worker imports one of its files from. */
   webModuleUrl(experiment: string, algorithm: string, file: string): string;

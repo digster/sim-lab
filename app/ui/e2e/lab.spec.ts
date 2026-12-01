@@ -7,6 +7,12 @@ import { callsNamed, openAlgorithm } from "./support";
 
 const editor = (page: Page) => page.getByTestId("code-editor").locator(".cm-content");
 
+/** Opens an algorithm and brings a source file in front of its README. */
+async function openFile(page: Page, experiment: string, algorithm: string, file: string) {
+  await openAlgorithm(page, experiment, algorithm);
+  await page.getByRole("tab", { name: file }).click();
+}
+
 /** Types at the end of the first line of the open file. */
 async function typeOnFirstLine(page: Page, text: string) {
   await editor(page).click();
@@ -17,7 +23,7 @@ async function typeOnFirstLine(page: Page, text: string) {
 
 test.describe("editing", () => {
   test("saving re-runs the algorithm with the current parameter values", async ({ page }) => {
-    await openAlgorithm(page, "Water Rendering", "Sum of Sines");
+    await openFile(page, "Water Rendering", "Sum of Sines", "sines.frag");
     // A parameter changed before the edit...
     const speed = page.getByRole("slider", { name: "Speed" });
     await speed.focus();
@@ -47,7 +53,7 @@ test.describe("editing", () => {
   });
 
   test("an edit that does not compile keeps the last version running", async ({ page }) => {
-    await openAlgorithm(page, "Water Rendering", "Sum of Sines");
+    await openFile(page, "Water Rendering", "Sum of Sines", "sines.frag");
     await typeOnFirstLine(page, "\n#error broken");
     await page.getByRole("button", { name: "Save", exact: true }).click();
 
@@ -64,7 +70,7 @@ test.describe("editing", () => {
   });
 
   test("a change made in another editor shows up and re-runs", async ({ page }) => {
-    await openAlgorithm(page, "Water Rendering", "Gerstner Waves");
+    await openFile(page, "Water Rendering", "Gerstner Waves", "water.vert");
     await expect(editor(page)).toContainText("Gerstner waves: a sum");
     await page.evaluate(() =>
       window.__simlabMock?.touch?.(
@@ -81,7 +87,8 @@ test.describe("editing", () => {
   });
 
   test("unsaved edits survive switching algorithms; Revert drops them", async ({ page }) => {
-    await openAlgorithm(page, "Water Rendering", "Sum of Sines");
+    // Having picked a code tab, the next algorithms open on their code too.
+    await openFile(page, "Water Rendering", "Sum of Sines", "sines.frag");
     await typeOnFirstLine(page, " // draft");
     const rail = page.getByRole("complementary");
     await rail.getByRole("button", { name: /Gerstner Waves/ }).click();
@@ -95,7 +102,7 @@ test.describe("editing", () => {
   });
 
   test("Escape in the editor does not leave the screen", async ({ page }) => {
-    await openAlgorithm(page, "Water Rendering", "Sum of Sines");
+    await openFile(page, "Water Rendering", "Sum of Sines", "sines.frag");
     await editor(page).click();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("region", { name: "Output", exact: true })).toBeVisible();

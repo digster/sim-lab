@@ -38,6 +38,7 @@ import { useCore } from "../core";
 import type { ConsoleLine, KeyInput, OpenResult, OutputStatus, PointerInput } from "../core/api";
 import type { AlgorithmSummary } from "../core/bindings/AlgorithmSummary";
 import { formatDuration, languageName } from "../lib/format";
+import type { ReadmeLink } from "../lib/readmeLinks";
 import { useAsync } from "../lib/useAsync";
 import { useNavigation } from "../state/navigation";
 import { type Output, OutputView, useOutput } from "./useOutput";
@@ -268,11 +269,14 @@ export function AlgorithmScreen({
   experimentId,
   algorithmId,
   compare,
+  file,
 }: {
   experimentId: string;
   algorithmId: string;
   /** A second algorithm to show side by side. */
   compare?: string;
+  /** A source file to show first in the code pane. */
+  file?: string;
 }) {
   const core = useCore();
   const nav = useNavigation();
@@ -310,6 +314,25 @@ export function AlgorithmScreen({
       algorithmId: route.algorithmId ?? algorithmId,
       compare: route.compare,
     });
+
+  // README links that leave this algorithm. Another algorithm of this
+  // experiment opens like the rail does (so Back still returns to the
+  // experiment); a folder that is not one of its algorithms is not a link.
+  const followReadme = (link: ReadmeLink) => {
+    if (link.kind === "experiment") {
+      nav.go({ screen: "experiment", experimentId: link.experimentId });
+      return;
+    }
+    if (link.kind !== "algorithm") return;
+    const route = {
+      screen: "algorithm",
+      experimentId: link.experimentId,
+      algorithmId: link.algorithmId,
+      file: link.file,
+    } as const;
+    if (link.experimentId !== experimentId) nav.go(route);
+    else if (experiment.data?.algorithms.some((a) => a.id === link.algorithmId)) nav.replace(route);
+  };
 
   const capture = async () => {
     try {
@@ -449,6 +472,10 @@ export function AlgorithmScreen({
               files={primary.detail.data?.files ?? []}
               draftKey={`${experimentId}/${algorithmId}`}
               onSave={(name, content) => core.saveSource(experimentId, algorithmId, name, content)}
+              readme={primary.detail.data?.readme}
+              readmeBase={[experimentId, algorithmId]}
+              initialFile={file}
+              onReadmeLink={followReadme}
             />
           </div>
         )}

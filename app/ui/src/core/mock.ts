@@ -28,11 +28,15 @@ interface MockAlgorithm {
   params: ParamSpec[];
   /** A native build that fails with these lines. */
   buildErrors?: string[];
+  /** The README as the core renders it (HTML). */
+  readme?: string;
 }
 
 interface MockExperiment {
   summary: ExperimentSummary;
   algorithms: MockAlgorithm[];
+  /** The README as the core renders it (HTML). */
+  readme?: string;
 }
 
 export interface MockRecord {
@@ -41,7 +45,10 @@ export interface MockRecord {
   paneRect: unknown;
   /** Every slot's rectangle. */
   paneRects: unknown[];
-  /** Changes a file as another editor would; the watcher reports it. */
+  /**
+   * Changes a file as another editor would; the watcher reports it.
+   * `README.md` takes rendered HTML and, as in the core, affects nothing.
+   */
   touch?: (experiment: string, algorithm: string, file: string, content: string) => void;
 }
 
@@ -271,6 +278,50 @@ export function draw(lab) {
 
 const toml = (body: string) => body.trim();
 
+// READMEs, as the core renders them (simlab_core::readme): links the way
+// the real ones write them (relative, between folders), so the interface
+// resolves them as it would in the app.
+const WATER_README = `<h1>Water Rendering</h1>
+<p>Ways to simulate and shade a water surface.</p>
+<h2>The algorithms</h2>
+<table>
+<thead><tr><th>Algorithm</th><th>Runtime</th><th>Good at</th></tr></thead>
+<tbody>
+<tr><td><a href="sum-of-sines/README.md">Sum of Sines</a></td><td>GLSL shader</td><td>The simplest model</td></tr>
+<tr><td><a href="gerstner-waves/README.md">Gerstner Waves</a></td><td>GLSL shader (mesh)</td><td>Sharp crests</td></tr>
+<tr><td><a href="ocean-spectra/README.md">Ocean Spectra</a></td><td>Not written yet</td><td></td></tr>
+</tbody>
+</table>
+<p><img src="diagram.png" alt="Wave diagram" /></p>
+<h2>Further reading</h2>
+<ul>
+<li><a href="https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-1-effective-water-simulation-physical-models">GPU Gems, chapter 1</a></li>
+</ul>
+`;
+
+const SINES_README = `<h1>Sum of Sines</h1>
+<p>The simplest wave model: the water's height at any point is a sum of sine waves.</p>
+<h2>How it works</h2>
+<p>Everything is in <a href="sines.frag"><code>sines.frag</code></a>; the parameters are in <a href="./algorithm.toml">the manifest</a>.</p>
+<pre><code class="language-glsl">h(p, t) = A * sin(k * (dot(d, p) - c * t))
+</code></pre>
+<h2>What to look for</h2>
+<ul>
+<li>The crests are as round as the troughs. Compare with <a href="../gerstner-waves/README.md">Gerstner Waves</a>, whose crests pinch.</li>
+<li>Back to <a href="../README.md">the experiment</a>.</li>
+<li>Further: <a href="https://example.com/sines">an article</a>.</li>
+</ul>
+`;
+
+const GERSTNER_README = `<h1>Gerstner Waves</h1>
+<p>Trochoidal waves move grid points in circles, so crests pinch and troughs flatten.</p>
+<p>The displacement is in <a href="water.vert"><code>water.vert</code></a>, the shading in <a href="water.frag"><code>water.frag</code></a>.</p>
+`;
+
+const FFT_README = `<h1>FFT Ocean</h1>
+<p>A Phillips spectrum, evolved in time and inverse-transformed each frame (<a href="main.py"><code>main.py</code></a>).</p>
+`;
+
 function svgThumb(a: string, b: string, c: string): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="320" height="200" fill="url(#g)"/><path d="M0 120 C 60 96, 100 140, 160 118 S 260 96, 320 116 V200 H0 Z" fill="${c}" opacity="0.7"/></svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
@@ -389,6 +440,13 @@ function fixtures(): MockExperiment[] {
       ],
     }),
   ];
+  // Ripples and the rest have no README (no About tab).
+  const readmes: Record<string, string> = {
+    "sum-of-sines": SINES_README,
+    "gerstner-waves": GERSTNER_README,
+    "fft-ocean": FFT_README,
+  };
+  for (const a of water) a.readme = readmes[a.summary.id];
   const particles: MockAlgorithm[] = [
     alg("boids", "Boids", "rust", "native", "surface", [file("src/main.rs", "rust", "fn main() {}\n")]),
     alg(
@@ -432,15 +490,16 @@ function fixtures(): MockExperiment[] {
     },
     algorithms,
   });
+  const waterExperiment = summary(
+    "water-rendering",
+    "Water Rendering",
+    "Ways to simulate and shade a water surface.",
+    ["graphics"],
+    water,
+  );
   return [
     summary("particle-systems", "Particle Systems", "Flocks, swarms and sprays.", ["simulation"], particles),
-    summary(
-      "water-rendering",
-      "Water Rendering",
-      "Ways to simulate and shade a water surface.",
-      ["graphics"],
-      water,
-    ),
+    { ...waterExperiment, readme: WATER_README },
   ];
 }
 
@@ -504,13 +563,18 @@ export function createMockCore(): CoreApi {
   /** Writes a file and reports it after the watcher's quiet period. */
   const writeFile = (experiment: string, algorithm: string, name: string, content: string) => {
     const a = findAlgorithm(experiment, algorithm);
-    const f = a.files.find((x) => x.name === name);
-    if (!f) throw `${name} is not one of the algorithm's files`;
-    f.content = content;
+    // The README is no source file: it changes what is shown, runs nothing.
+    const readme = name === "README.md";
+    if (readme) a.readme = content;
+    else {
+      const f = a.files.find((x) => x.name === name);
+      if (!f) throw `${name} is not one of the algorithm's files`;
+      f.content = content;
+    }
     setTimeout(() => {
       const change: LibraryChanged = {
         paths: [`${experiment}/${algorithm}/${name}`],
-        affected: [{ experiment, algorithm }],
+        affected: readme ? [] : [{ experiment, algorithm }],
       };
       for (const h of libraryHandlers) h(change);
     }, 250);
@@ -528,6 +592,7 @@ export function createMockCore(): CoreApi {
       return {
         summary: e.summary,
         algorithms: e.algorithms.map((a) => ({ ...a.summary, experimentId: id })),
+        readme: e.readme,
       };
     },
     getAlgorithm: async (experiment, algorithm): Promise<AlgorithmDetail> => {
@@ -537,6 +602,7 @@ export function createMockCore(): CoreApi {
         summary: { ...a.summary, experimentId: experiment },
         files: a.files.map((f) => ({ ...f })),
         params: a.params,
+        readme: a.readme,
       };
     },
     thumbnailUrl: (_experiment, thumbnail) => THUMBS[thumbnail.algorithmId] ?? "",
@@ -710,6 +776,12 @@ export function createMockCore(): CoreApi {
     revealCapture: async (path) => {
       call("revealCapture", path);
     },
+    openExternal: async (url) => {
+      call("openExternal", url);
+    },
+    // Any README image is a stand-in picture; the fragment keeps where the
+    // interface asked for, for tests.
+    docsUrl: (experiment, path) => `${svgThumb("#0b1220", "#17365a", "#2b6aa3")}#${experiment}/${path}`,
     webModuleUrl: (experiment, algorithm, name) => {
       const content = findAlgorithm(experiment, algorithm).files.find((f) => f.name === name)?.content ?? "";
       // One blob per content, so a re-run after an edit imports the new code.

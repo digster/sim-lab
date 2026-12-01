@@ -123,7 +123,8 @@ export function useOutput(
     };
   }, [core, slot, showing]);
 
-  // Code changed on disk: reload and re-run with the current values.
+  // Code changed on disk: reload and re-run with the current values. The
+  // README is not code: an edit to it reloads what is shown, nothing more.
   const reloadDetail = detail.reload;
   useEffect(
     () =>
@@ -131,6 +132,8 @@ export function useOutput(
         if (change.affected.some((a) => a.experiment === experimentId && a.algorithm === algorithmId)) {
           reloadDetail();
           start({ values: valuesRef.current, rerun: true });
+        } else if (change.paths.includes(`${experimentId}/${algorithmId}/README.md`)) {
+          reloadDetail();
         }
       }),
     [core, experimentId, algorithmId, start, reloadDetail],

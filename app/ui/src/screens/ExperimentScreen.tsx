@@ -1,12 +1,15 @@
 // Screen 2: one experiment's algorithms, each a thumbnail and a title, and
-// "New algorithm". Follows the experiments folder live.
+// "New algorithm", then the experiment's README. Follows the experiments
+// folder live.
 
 import { useEffect, useState } from "react";
 import { AlgorithmCard, EmptyState, IssueList } from "../components/cards";
 import { AppHeader } from "../components/chrome";
 import { NewAlgorithmDialog } from "../components/dialogs";
 import { PlusIcon } from "../components/icons";
+import { Readme } from "../components/Readme";
 import { useCore } from "../core";
+import type { ReadmeLink } from "../lib/readmeLinks";
 import { useAsync } from "../lib/useAsync";
 import { useNavigation } from "../state/navigation";
 
@@ -18,6 +21,29 @@ export function ExperimentScreen({ experimentId }: { experimentId: string }) {
   useEffect(() => core.onLibraryChanged(() => reload()), [core, reload]);
   const [creating, setCreating] = useState(false);
   const summary = experiment.data?.summary;
+  const readme = experiment.data?.readme;
+
+  // README links: an algorithm opens (at a file, for a link to one), another
+  // experiment opens its page. A folder that is not one of this
+  // experiment's algorithms is not a link.
+  const follow = (link: ReadmeLink) => {
+    if (link.kind === "experiment") {
+      if (link.experimentId !== experimentId)
+        nav.go({ screen: "experiment", experimentId: link.experimentId });
+      return;
+    }
+    if (link.kind !== "algorithm") return;
+    const known =
+      link.experimentId !== experimentId ||
+      experiment.data?.algorithms.some((a) => a.id === link.algorithmId);
+    if (known)
+      nav.go({
+        screen: "algorithm",
+        experimentId: link.experimentId,
+        algorithmId: link.algorithmId,
+        file: link.file,
+      });
+  };
 
   return (
     <div className="flex h-full flex-col bg-ground">
@@ -83,6 +109,19 @@ export function ExperimentScreen({ experimentId }: { experimentId: string }) {
                       <code className="font-mono text-ink">algorithm.toml</code>.
                     </p>
                   </EmptyState>
+                )}
+                {readme && (
+                  <section aria-label="About this experiment" className="mt-12 border-t border-line pt-8">
+                    <h2 className="mb-4 text-xs font-semibold tracking-wider text-muted uppercase">
+                      About this experiment
+                    </h2>
+                    <Readme
+                      html={readme}
+                      base={[experimentId]}
+                      onLink={follow}
+                      className="readme-untitled max-w-[88ch]"
+                    />
+                  </section>
                 )}
               </>
             )

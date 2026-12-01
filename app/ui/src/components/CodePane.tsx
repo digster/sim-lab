@@ -1,5 +1,5 @@
-// The code pane: one tab per source file, an editable CodeMirror per file,
-// save (⌘S) and copy.
+// The code pane: an About tab with the algorithm's README, then one tab per
+// source file, an editable CodeMirror per file, save (⌘S) and copy.
 //
 // Saving writes the file through the core; the folder watcher then reports
 // the change and the algorithm screen re-runs, exactly as for an edit made
@@ -14,17 +14,31 @@ import { drawSelection, EditorView, keymap, lineNumbers } from "@codemirror/view
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SourceFile } from "../core/bindings/SourceFile";
 import { languageName } from "../lib/format";
+import type { ReadmeLink } from "../lib/readmeLinks";
 import { labTheme, languageExtension } from "./codemirror";
 import { CheckIcon, CopyIcon } from "./icons";
+import { Readme } from "./Readme";
 
 /** Unsaved edits by `draftKey` and file name, for the session. */
 const drafts = new Map<string, string>();
 const draftId = (key: string, name: string) => `${key}\u0000${name}`;
 
-/** Forgets every draft (tests). */
+/**
+ * Whether an algorithm opens on its About tab rather than its first file:
+ * yes until a file tab is picked, then whichever kind of tab was picked
+ * last, for the session (someone reading code keeps reading code as they
+ * move between algorithms).
+ */
+let preferAbout = true;
+
+/** Forgets every draft and the About preference (tests). */
 export function clearDrafts(): void {
   drafts.clear();
+  preferAbout = true;
 }
+
+/** A tab in the pane: the README, or a source file by name. */
+type Tab = { kind: "about" } | { kind: "file"; name: string };
 
 /**
  * The smallest single change turning `from` into `to` (common prefix and
@@ -113,14 +127,27 @@ export function CodePane({
   files,
   draftKey,
   onSave,
+  readme,
+  readmeBase = [],
+  initialFile,
+  onReadmeLink,
 }: {
   files: SourceFile[];
   /** Identifies the algorithm, for keeping drafts. */
   draftKey: string;
   /** Saves a file. Without it the pane is read-only. */
   onSave?: (name: string, content: string) => Promise<void>;
+  /** The algorithm's README as HTML; without it there is no About tab. */
+  readme?: string;
+  /** The algorithm's folder from the library root: [experiment, algorithm]. */
+  readmeBase?: string[];
+  /** A file to show first instead of the usual tab (a README link to it). */
+  initialFile?: string;
+  /** Links in the README that lead elsewhere (another algorithm, the experiment). */
+  onReadmeLink?: (link: ReadmeLink) => void;
 }) {
-  const [active, setActive] = useState(0);
+  // The tab picked here; until then, `initialFile` or the session preference.
+  const [picked, setPicked] = useState<Tab | null>(initialFile ? { kind: "file", name: initialFile } : null);
   const [copied, setCopied] = useState(false);
   // What is on disk, as far as we know: loaded content, or what we saved.
   const [disk, setDisk] = useState<Record<string, string>>({});
@@ -151,8 +178,35 @@ export function CodePane({
     });
   }, [files, draftKey]);
 
-  const file = files[active] ?? files[0];
+  // What is in front: About when picked (or preferred, before any pick) and
+  // there is a README; otherwise the picked file, or the first one.
+  const aboutHtml =
+    readme !== undefined && (picked ? picked.kind === "about" : preferAbout) ? readme : undefined;
+  const showingAbout = aboutHtml !== undefined;
+  const file = showingAbout
+    ? undefined
+    : (files.find((f) => picked?.kind === "file" && f.name === picked.name) ?? files[0]);
   const editable = Boolean(onSave);
+
+  // A tab picked by hand. With a README to choose, it also sets what the
+  // next algorithm opens on.
+  const pick = (tab: Tab) => {
+    setPicked(tab);
+    if (readme !== undefined) preferAbout = tab.kind === "about";
+  };
+
+  // README links to this algorithm's own files switch tabs here; the rest
+  // (other algorithms, the experiment) are the screen's to follow.
+  const followReadme = (link: ReadmeLink) => {
+    const [experimentId, algorithmId] = readmeBase;
+    if (link.kind === "algorithm" && link.experimentId === experimentId && link.algorithmId === algorithmId) {
+      const target = link.file;
+      // Following a link is not a preference, so this skips `pick`.
+      if (target && files.some((f) => f.name === target)) setPicked({ kind: "file", name: target });
+      return;
+    }
+    onReadmeLink?.(link);
+  };
   const text = file ? (edits[file.name] ?? disk[file.name] ?? file.content ?? "") : "";
   const dirty = (name: string) => edits[name] !== undefined && edits[name] !== disk[name];
   const fileDirty = file ? dirty(file.name) : false;
@@ -218,31 +272,46 @@ export function CodePane({
     setTimeout(() => setCopied(false), 1200);
   };
 
-  const footer = !editable
-    ? "Read-only"
-    : saveError
-      ? `Not saved: ${saveError}`
-      : saving
-        ? "Saving…"
-        : fileDirty
-          ? "Edited · ⌘S saves and runs"
-          : justSaved
-            ? "Saved"
-            : "";
+  const footer = showingAbout
+    ? "README.md"
+    : !editable
+      ? "Read-only"
+      : saveError
+        ? `Not saved: ${saveError}`
+        : saving
+          ? "Saving…"
+          : fileDirty
+            ? "Edited · ⌘S saves and runs"
+            : justSaved
+              ? "Saved"
+              : "";
 
   return (
     <section aria-label="Code" className="flex h-full min-h-0 min-w-0 flex-col bg-ground">
       <div className="flex shrink-0 items-center gap-1 border-b border-line bg-surface py-1.5 pr-2 pl-3">
         <div role="tablist" aria-label="Files" className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
-          {files.map((f, i) => (
+          {readme !== undefined && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={showingAbout}
+              onClick={() => pick({ kind: "about" })}
+              className={`flex h-9 shrink-0 items-center rounded-lg px-3.5 text-[13px] font-semibold ${
+                showingAbout ? "bg-selected text-ink" : "text-muted hover:text-ink"
+              }`}
+            >
+              About
+            </button>
+          )}
+          {files.map((f) => (
             <button
               key={f.name}
               type="button"
               role="tab"
-              aria-selected={i === active}
-              onClick={() => setActive(i)}
+              aria-selected={f === file}
+              onClick={() => pick({ kind: "file", name: f.name })}
               className={`flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3.5 font-mono text-[13px] ${
-                i === active ? "bg-selected text-ink" : "text-muted hover:text-ink"
+                f === file ? "bg-selected text-ink" : "text-muted hover:text-ink"
               }`}
             >
               {f.name}
@@ -257,7 +326,7 @@ export function CodePane({
             {languageName(file.language)}
           </span>
         )}
-        {editable && (
+        {editable && !showingAbout && (
           <button
             type="button"
             onClick={() => void save()}
@@ -268,18 +337,29 @@ export function CodePane({
             Save
           </button>
         )}
-        <button
-          type="button"
-          aria-label={copied ? "Copied" : "Copy code"}
-          onClick={copy}
-          disabled={file?.content === undefined}
-          className="flex size-9 items-center justify-center rounded-lg text-muted hover:text-ink disabled:opacity-40"
-        >
-          {copied ? <CheckIcon /> : <CopyIcon />}
-        </button>
+        {!showingAbout && (
+          <button
+            type="button"
+            aria-label={copied ? "Copied" : "Copy code"}
+            onClick={copy}
+            disabled={file?.content === undefined}
+            className="flex size-9 items-center justify-center rounded-lg text-muted hover:text-ink disabled:opacity-40"
+          >
+            {copied ? <CheckIcon /> : <CopyIcon />}
+          </button>
+        )}
       </div>
-      <div role="tabpanel" className="min-h-0 flex-1">
-        {!file ? (
+      <div role="tabpanel" aria-label={showingAbout ? "About" : file?.name} className="min-h-0 flex-1">
+        {aboutHtml !== undefined ? (
+          <div className="h-full overflow-auto">
+            <Readme
+              html={aboutHtml}
+              base={readmeBase}
+              onLink={followReadme}
+              className="mx-auto max-w-[76ch] px-7 pt-6 pb-10"
+            />
+          </div>
+        ) : !file ? (
           <p className="p-5 text-sm text-muted">No source files listed in the manifest.</p>
         ) : file.content !== undefined ? (
           <Editor

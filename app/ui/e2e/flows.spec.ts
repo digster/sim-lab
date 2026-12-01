@@ -60,6 +60,9 @@ test.describe("navigation", () => {
 test.describe("algorithm view", () => {
   test("shows each source file in its tab", async ({ page }) => {
     await openAlgorithm(page, "Water Rendering", "Gerstner Waves");
+    // The README comes first.
+    await expect(page.getByRole("tab", { name: "About" })).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("tab", { name: "water.vert" }).click();
     const editor = page.getByTestId("code-editor");
     await expect(editor).toContainText("vec3 gerstner(");
     await page.getByRole("tab", { name: "water.frag" }).click();
