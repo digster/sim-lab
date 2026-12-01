@@ -60,7 +60,7 @@ Keys arrive while the output pane has focus (a click gives it focus). `kind` is 
 
 The app shares **two** IOSurfaces of the pane's size (a generation). Fetch them through the Mach bootstrap service named in `SIMLAB_SURFACE_SERVICE`, render a frame into one buffer, wait for the GPU to finish, then print `{"type":"frame","generation":G,"buffer":B}` and render the next frame into the other buffer. The app only ever shows finished buffers, so there is no tearing. When the pane changes size the app sends a `surface` message with a new generation: fetch the new pair.
 
-In Rust, `simlab::Program::connect()` and `shared_target()` do all of this; see the doc example in `sdk/rust/src/program.rs` and the Game-Style Water seed. In C or C++, `simlab_request_surfaces()` returns the two `IOSurfaceRef`s to wrap as Metal textures, and `simlab_frame_ready()` announces a frame. Surfaces are BGRA8; write display-ready (sRGB-encoded) colours.
+In Rust, `simlab::Program::connect()` and `shared_target()` do all of this; see the doc example in `sdk/rust/src/program.rs` and the Game-Style Water seed. In C or C++, `simlab_request_surfaces()` (`sdk/c/simlab.h`) returns the two `IOSurfaceRef`s, `simlab_metal_textures()` (`sdk/c/simlab_metal.h`, compiled with `-fobjc-arc`) wraps them as Metal render-target textures on your device (`void *` that are `MTL::Texture *` in metal-cpp, or `id<MTLTexture>` in Objective-C++), and `simlab_frame_ready()` announces a frame. `sdk/c/examples/metal_check.mm` renders into both buffers this way. Surfaces are BGRA8; write display-ready (sRGB-encoded) colours.
 
 ### `frames`: CPU programs
 
