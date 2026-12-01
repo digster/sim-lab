@@ -83,6 +83,12 @@ export const TEMPLATES: TemplateInfo[] = [
       "Renders a clip offline (uv, NumPy) that the app plays on a loop: for simulations too slow to watch live.",
   },
   {
+    id: "ts-canvas",
+    label: "TypeScript canvas sketch",
+    language: "typescript",
+    description: "The canvas sketch in TypeScript: types are stripped when it runs, and editors check them.",
+  },
+  {
     id: "js-canvas",
     label: "JavaScript canvas sketch",
     language: "javascript",
@@ -146,6 +152,17 @@ function fromTemplate(id: string, title: string, template: Template): MockAlgori
       );
     case "python-video":
       return alg(id, title, "python", "native", "video", [file("main.py", "python", FFT_MAIN)], []);
+    case "ts-canvas":
+      // The mock serves files as they are, so its TypeScript sketch is plain JavaScript.
+      return alg(
+        id,
+        title,
+        "typescript",
+        "web",
+        "canvas",
+        [file("main.ts", "typescript", RIPPLES_MAIN)],
+        [speed],
+      );
     case "js-canvas":
       return alg(
         id,
@@ -552,7 +569,7 @@ export function createMockCore(): CoreApi {
       }
       if (open.summary.runtime === "web") {
         // Like the core: the interface runs the sketch from its entry module.
-        const entry = open.files.find((f) => /\.m?js$/.test(f.name))?.name;
+        const entry = open.files.find((f) => /\.m?[jt]s$/.test(f.name))?.name;
         say("info", "app", `${open.summary.title}: starting ${entry}`);
         return { running: true, camera: false, entry };
       }

@@ -1,5 +1,7 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { describeError, locate } from "./locate";
+import { describeError, describeErrorMapped, locate } from "./locate";
+import { SERVED } from "./sourcemap.test-data";
 
 const base = "lab://localhost/web/water/ripples/";
 const entry = { url: `${base}main.js`, name: "main.js" };
@@ -27,5 +29,26 @@ describe("sketch error locations", () => {
     error.stack = `draw@${base}main.js:3:9`;
     expect(describeError(error, base, entry)).toBe("main.js:3:9: TypeError: x is not a function");
     expect(describeError("plain", base, entry)).toBe("plain");
+  });
+});
+
+describe("TypeScript errors", () => {
+  it("passes compile errors through as they are", () => {
+    const error = new SyntaxError("src/sim.ts:2:17: Unexpected token");
+    error.name = "SketchCompileError";
+    error.stack = `@${base}src/sim.ts:3:7`;
+    expect(describeError(error, base, entry)).toBe("src/sim.ts:2:17: Unexpected token");
+  });
+
+  it("maps runtime positions in .ts files through their source map", async () => {
+    const tsEntry = { url: `${base}main.ts`, name: "main.ts" };
+    const error = new TypeError("lab.boom is not a function");
+    error.stack = `draw@${base}main.ts:4:6`;
+    // A file whose generated line 4 is line 6 of the TypeScript.
+    const message = await describeErrorMapped(error, base, tsEntry, async () => SERVED);
+    expect(message).toBe("main.ts:6:16: TypeError: lab.boom is not a function");
+    // Without a map, the generated position.
+    const plain = await describeErrorMapped(error, base, tsEntry, async () => "no map");
+    expect(plain).toBe("main.ts:4:6: TypeError: lab.boom is not a function");
   });
 });

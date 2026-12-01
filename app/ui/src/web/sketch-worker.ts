@@ -15,7 +15,7 @@
 // in the sketch's files, and its frame rate.
 
 import type { KeyInput, ParamValues, PointerInput } from "../core/api";
-import { describeError } from "./locate";
+import { describeErrorMapped } from "./locate";
 import type { FromWorker, LogLevel, ToWorker } from "./protocol";
 
 /** What this file uses of the dedicated worker scope. */
@@ -123,7 +123,9 @@ let stats = { since: 0, frames: 0, busy: 0 };
 function fail(error: unknown) {
   if (stopped) return;
   stopped = true;
-  post({ type: "error", message: describeError(error, base, entry) });
+  // TypeScript positions are mapped back through the served file's source map.
+  const load = (url: string) => fetch(url).then((r) => r.text());
+  void describeErrorMapped(error, base, entry, load).then((message) => post({ type: "error", message }));
 }
 
 scope.addEventListener("error", (event) =>

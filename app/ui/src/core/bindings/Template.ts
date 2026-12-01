@@ -3,4 +3,4 @@
 /**
  * The starting points for a new algorithm.
  */
-export type Template = "glsl-fullscreen" | "wgsl-fullscreen" | "glsl-mesh" | "rust-native" | "python-frames" | "python-video" | "js-canvas";
+export type Template = "glsl-fullscreen" | "wgsl-fullscreen" | "glsl-mesh" | "rust-native" | "python-frames" | "python-video" | "js-canvas" | "ts-canvas";
