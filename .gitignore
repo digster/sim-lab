@@ -27,3 +27,4 @@ app/shell/gen/
 
 # Smoke-check output of the desktop app
 smoke-output/
+smoke-output-app/
