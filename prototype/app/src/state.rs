@@ -101,6 +101,8 @@ pub struct AppState {
     pub last_ack: Mutex<Option<PointerAck>>,
     pub stats: Stats,
     pub host: OnceLock<ProgramHost>,
+    /// Pending requests for a copy of the next output frame (self-check).
+    pub capture_requests: Mutex<Vec<std::sync::mpsc::Sender<crate::capture::Image>>>,
     /// What the UI said about its own styling (for the self-check).
     pub ui_report: Mutex<Option<crate::UiReport>>,
     pub quitting: AtomicBool,
@@ -116,6 +118,7 @@ impl AppState {
             last_ack: Mutex::new(None),
             stats: Stats::default(),
             host: OnceLock::new(),
+            capture_requests: Mutex::new(Vec::new()),
             ui_report: Mutex::new(None),
             quitting: AtomicBool::new(false),
         }

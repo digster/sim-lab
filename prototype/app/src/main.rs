@@ -9,6 +9,7 @@
 //!
 //! Run `P0_SELFTEST=1` to have [`selftest`] check the four P0 criteria.
 
+mod capture;
 mod compositor;
 mod native_layer;
 mod program;
@@ -55,6 +56,7 @@ struct Status {
     shown_generation: u32,
     pane_pixels: Option<(u32, u32)>,
     surface_pixels: Option<(u32, u32)>,
+    surface_generation: Option<u32>,
     child_pid: Option<u32>,
     child_alive: bool,
     child_frames: u64,
@@ -126,6 +128,7 @@ fn status(state: State<'_, Arc<AppState>>) -> Status {
         shown_generation: state.stats.shown_generation.load(Ordering::Relaxed),
         pane_pixels: state.pane_rect().map(|rect| rect.pixel_size()),
         surface_pixels: host.map(ProgramHost::surface_size),
+        surface_generation: host.map(ProgramHost::surface_generation),
         child_pid: host.map(ProgramHost::child_pid),
         child_alive: state.stats.child_alive.load(Ordering::Relaxed),
         child_frames: state.stats.child_frames.load(Ordering::Relaxed),

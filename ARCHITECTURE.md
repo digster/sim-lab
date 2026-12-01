@@ -9,7 +9,7 @@ A Cargo workspace with three crates:
 | Crate | Kind | Role |
 |-------|------|------|
 | `shared` (`p0-shared`) | library | IOSurface wrapper and wgpu import (`surface.rs`), Mach-port rendezvous (`rendezvous.rs`), JSON-lines control protocol (`protocol.rs`), Metal-only wgpu setup (`gpu.rs`) |
-| `app` (`p0-app`) | Tauri 2 binary | Window and web UI (`ui/`), native layer under the web view (`native_layer.rs`), compositor thread (`compositor.rs`), renderer process host (`program.rs`), self-check (`selftest.rs`) |
+| `app` (`p0-app`) | Tauri 2 binary | Window and web UI (`ui/`), native layer under the web view (`native_layer.rs`), compositor thread (`compositor.rs`), renderer process host (`program.rs`), self-check (`selftest.rs`) and its image captures (`capture.rs`) |
 | `renderer` (`p0-renderer`) | binary | Stand-in for a native GPU program: renders into the shared surface |
 
 ### Layering inside the window
@@ -23,7 +23,7 @@ page (CSS px, from the viewport's top-left) → web view (add `obscuredContentIn
 ### Threads and processes
 
 - **Main thread**: AppKit and WebKit. The native view lives in a main-thread-local slot; other threads reach it with `run_on_main_thread`.
-- **Compositor thread**: owns the wgpu device and the surface made from the `CAMetalLayer` (`SurfaceTargetUnsafe::CoreAnimationLayer`). FIFO present mode paces it to the display. It reads the layer's size directly, so AppKit autoresizing during a live resize is picked up before the page reports a new rect.
+- **Compositor thread**: owns the wgpu device and the surface made from the `CAMetalLayer` (`SurfaceTargetUnsafe::CoreAnimationLayer`). FIFO present mode paces it to the display. It reads the layer's size directly, so AppKit autoresizing during a live resize is picked up before the page reports a new rect. Each frame is encoded by one function (`Passes::encode`), so a capture request (`AppState::capture_requests`) re-renders the same frame into an offscreen texture and reads it back.
 - **Rendezvous thread**: answers Mach requests with the current IOSurface's port. When the child adopts a surface generation, that generation becomes the one the compositor shows.
 - **Surface-resizer thread**: reallocates the IOSurface 120 ms after the pane stops changing size, then tells the child on stdin.
 - **Renderer process**: its own wgpu device. It wraps the IOSurface as a render target and waits for its GPU work each frame.

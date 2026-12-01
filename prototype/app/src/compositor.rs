@@ -17,6 +17,7 @@ use p0_shared::rendezvous::SurfaceGrant;
 use p0_shared::surface::TEXTURE_FORMAT;
 use wgpu::CurrentSurfaceTexture;
 
+use crate::capture::{self, Image};
 use crate::native_layer::LayerHandle;
 use crate::state::{AppState, Source};
 
@@ -46,6 +47,15 @@ pub fn spawn(state: Arc<AppState>, layer: LayerHandle) {
 struct SharedTexture {
     generation: u32,
     bind_group: wgpu::BindGroup,
+}
+
+/// What one frame shows. Decided once per frame, then encoded for the
+/// drawable and, when the self-check asks, for an offscreen capture too.
+#[derive(Clone, Copy)]
+enum Content {
+    Water,
+    Shared,
+    Empty,
 }
 
 fn run(state: &AppState, layer: LayerHandle) -> Result<(), Box<dyn std::error::Error>> {
@@ -90,60 +100,49 @@ fn run(state: &AppState, layer: LayerHandle) -> Result<(), Box<dyn std::error::E
         };
         let view = frame.texture.create_view(&wgpu::TextureViewDescriptor::default());
 
-        // 3. Draw the selected source.
-        let mut encoder = gpu.device.create_command_encoder(&Default::default());
-        {
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("output pane"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &view,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color {
-                            r: 0.02,
-                            g: 0.02,
-                            b: 0.03,
-                            a: 1.0,
-                        }),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                ..Default::default()
-            });
-
-            match state.source() {
-                Source::Shader => {
-                    let pointer = *state.pointer.lock().unwrap();
-                    let uniforms = WaterUniforms {
-                        resolution: [size.0 as f32, size.1 as f32],
-                        pointer: if pointer.inside { [pointer.x, pointer.y] } else { [-1.0, -1.0] },
-                        time: start.elapsed().as_secs_f32(),
-                        pressed: if pointer.pressed { 1.0 } else { 0.0 },
-                        _pad: [0.0; 2],
-                    };
-                    gpu.queue.write_buffer(&passes.water_uniforms, 0, bytemuck::bytes_of(&uniforms));
-                    pass.set_pipeline(&passes.water);
-                    pass.set_bind_group(0, &passes.water_bind_group, &[]);
-                    pass.draw(0..3, 0..1);
+        // 3. Decide what to show and update its inputs.
+        let content = match state.source() {
+            Source::Shader => {
+                let pointer = *state.pointer.lock().unwrap();
+                let uniforms = WaterUniforms {
+                    resolution: [size.0 as f32, size.1 as f32],
+                    pointer: if pointer.inside { [pointer.x, pointer.y] } else { [-1.0, -1.0] },
+                    time: start.elapsed().as_secs_f32(),
+                    pressed: if pointer.pressed { 1.0 } else { 0.0 },
+                    _pad: [0.0; 2],
+                };
+                gpu.queue.write_buffer(&passes.water_uniforms, 0, bytemuck::bytes_of(&uniforms));
+                Content::Water
+            }
+            Source::Process => {
+                let grant = state.display.lock().unwrap().clone();
+                if let Some(grant) = grant
+                    && shared.as_ref().map(|s| s.generation) != Some(grant.generation)
+                {
+                    shared = Some(passes.wrap_shared(&gpu.device, &grant)?);
+                    state.stats.shown_generation.store(grant.generation, Ordering::Relaxed);
                 }
-                Source::Process => {
-                    let grant = state.display.lock().unwrap().clone();
-                    if let Some(grant) = grant
-                        && shared.as_ref().map(|s| s.generation) != Some(grant.generation) {
-                            shared = Some(passes.wrap_shared(&gpu.device, &grant)?);
-                            state.stats.shown_generation.store(grant.generation, Ordering::Relaxed);
-                        }
-                    if let Some(shared) = &shared {
-                        pass.set_pipeline(&passes.blit);
-                        pass.set_bind_group(0, &shared.bind_group, &[]);
-                        pass.draw(0..3, 0..1);
-                    }
+                if shared.is_some() { Content::Shared } else { Content::Empty }
+            }
+        };
+
+        // 4. Draw it and present.
+        let mut encoder = gpu.device.create_command_encoder(&Default::default());
+        passes.encode(&mut encoder, &view, content, shared.as_ref());
+        gpu.queue.submit([encoder.finish()]);
+        gpu.queue.present(frame);
+
+        // 5. Serve capture requests with an identical offscreen render.
+        let requests = std::mem::take(&mut *state.capture_requests.lock().unwrap());
+        if !requests.is_empty() {
+            // On failure the senders are dropped, which the requester sees
+            // as "no capture" rather than a misleading blank image.
+            if let Some(image) = passes.capture(&gpu, size, content, shared.as_ref()) {
+                for request in requests {
+                    let _ = request.send(image.clone());
                 }
             }
         }
-        gpu.queue.submit([encoder.finish()]);
-        gpu.queue.present(frame);
 
         let frames = state.stats.frames.fetch_add(1, Ordering::Relaxed) + 1;
         fps_window.1 += 1;
@@ -280,6 +279,112 @@ impl Passes {
             blit_layout,
             sampler,
         }
+    }
+
+    /// Records one render pass of `content` into `target`.
+    fn encode(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        target: &wgpu::TextureView,
+        content: Content,
+        shared: Option<&SharedTexture>,
+    ) {
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("output pane"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: target,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color {
+                        r: 0.02,
+                        g: 0.02,
+                        b: 0.03,
+                        a: 1.0,
+                    }),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            ..Default::default()
+        });
+        match (content, shared) {
+            (Content::Water, _) => {
+                pass.set_pipeline(&self.water);
+                pass.set_bind_group(0, &self.water_bind_group, &[]);
+                pass.draw(0..3, 0..1);
+            }
+            (Content::Shared, Some(shared)) => {
+                pass.set_pipeline(&self.blit);
+                pass.set_bind_group(0, &shared.bind_group, &[]);
+                pass.draw(0..3, 0..1);
+            }
+            _ => {}
+        }
+    }
+
+    /// Renders `content` into an offscreen texture of `size` and reads it
+    /// back. Blocks this thread for one GPU round trip; only the self-check
+    /// asks for it.
+    fn capture(
+        &self,
+        gpu: &Gpu,
+        (width, height): (u32, u32),
+        content: Content,
+        shared: Option<&SharedTexture>,
+    ) -> Option<Image> {
+        let extent = wgpu::Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        };
+        let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("capture"),
+            size: extent,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: TEXTURE_FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        // Buffer rows must be padded to 256 bytes for texture copies.
+        let bytes_per_row = (width * 4).div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT) * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+        let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("capture readback"),
+            size: u64::from(bytes_per_row) * u64::from(height),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+
+        let mut encoder = gpu.device.create_command_encoder(&Default::default());
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        self.encode(&mut encoder, &view, content, shared);
+        encoder.copy_texture_to_buffer(
+            texture.as_image_copy(),
+            wgpu::TexelCopyBufferInfo {
+                buffer: &buffer,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(bytes_per_row),
+                    rows_per_image: Some(height),
+                },
+            },
+            extent,
+        );
+        gpu.queue.submit([encoder.finish()]);
+
+        let slice = buffer.slice(..);
+        slice.map_async(wgpu::MapMode::Read, |_| {});
+        let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
+        let image = match slice.get_mapped_range() {
+            Ok(data) => Some(capture::from_bgra_rows(width, height, bytes_per_row, &data)),
+            Err(error) => {
+                tracing::warn!(?error, "capture readback failed");
+                None
+            }
+        };
+        buffer.unmap();
+        image
     }
 
     /// Wraps a newly granted shared surface for sampling.

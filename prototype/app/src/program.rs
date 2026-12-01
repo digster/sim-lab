@@ -129,6 +129,11 @@ impl ProgramHost {
         (latest.surface.width(), latest.surface.height())
     }
 
+    /// Generation of the newest surface (bumped on every reallocation).
+    pub fn surface_generation(&self) -> u32 {
+        self.latest.lock().unwrap().generation
+    }
+
     /// Asks the renderer to quit, then makes sure it is gone.
     pub fn shutdown(&self) {
         self.send(&ToProgram::Quit);

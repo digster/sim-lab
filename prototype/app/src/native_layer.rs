@@ -24,14 +24,27 @@ use std::ffi::c_void;
 
 use objc2::{ClassType, MainThreadMarker};
 use objc2::rc::Retained;
-use objc2_app_kit::{NSAutoresizingMaskOptions, NSView, NSWindow, NSWindowOrderingMode};
+use objc2_app_kit::{
+    NSAutoresizingMaskOptions, NSBitmapImageFileType, NSBitmapImageRep, NSEvent, NSEventType, NSImage, NSView,
+    NSWindow, NSWindowOrderingMode,
+};
+use objc2_web_kit::WKWebView;
 use objc2_foundation::{
-    NSEdgeInsets, NSNumber, NSObjectNSKeyValueCoding, NSObjectProtocol, NSPoint, NSRect, NSSize,
-    NSString,
+    NSDictionary, NSEdgeInsets, NSError, NSNumber, NSObjectNSKeyValueCoding, NSObjectProtocol, NSPoint,
+    NSRect, NSSize, NSString,
 };
 use objc2_quartz_core::{CAMetalLayer, CATransaction};
 
 use crate::state::PaneRect;
+
+/// Encodes an NSImage's first bitmap as PNG.
+fn png_from_image(image: &NSImage) -> Option<Vec<u8>> {
+    let tiff = image.TIFFRepresentation()?;
+    let rep = NSBitmapImageRep::imageRepWithData(&tiff)?;
+    // SAFETY: an empty property dictionary is valid for PNG.
+    let png = unsafe { rep.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new()) }?;
+    Some(png.to_vec())
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum LayerError {
@@ -91,6 +104,9 @@ pub struct LayerReport {
     pub frame_in_page: [f64; 4],
     /// Where the page viewport starts inside the web view, in points.
     pub viewport_origin: [f64; 2],
+    /// The view's frame in web-view coordinates (top-left origin, points),
+    /// straight from AppKit with no page mapping involved.
+    pub frame_in_webview: [f64; 4],
     pub contents_scale: f64,
     pub layer_is_metal: bool,
     pub below_webview: bool,
@@ -198,10 +214,58 @@ impl NativeLayer {
         self.view.convertPoint_toView(local, None)
     }
 
+    /// Hands a mouse event straight to the web view's responder methods.
+    ///
+    /// Used by the self-check when the app is not active: a click sent through
+    /// `NSWindow.sendEvent` to an inactive app is spent on activation, which
+    /// macOS declines while the user works elsewhere. WebKit still maps the
+    /// event's window location into the page itself.
+    pub fn deliver_to_webview(&self, event: &NSEvent) {
+        match event.r#type() {
+            NSEventType::LeftMouseDown => self.webview.mouseDown(event),
+            NSEventType::LeftMouseDragged => self.webview.mouseDragged(event),
+            NSEventType::LeftMouseUp => self.webview.mouseUp(event),
+            _ => self.webview.mouseMoved(event),
+        }
+    }
+
     /// The native view's size in points.
     pub fn layer_size(&self) -> (f64, f64) {
         let b = self.view.bounds();
         (b.size.width, b.size.height)
+    }
+
+    /// The native view's frame in web-view coordinates, top-left origin.
+    fn frame_in_webview(&self) -> [f64; 4] {
+        let r = self.view.convertRect_toView(self.view.bounds(), Some(&self.webview));
+        let top = if self.webview.isFlipped() {
+            r.origin.y
+        } else {
+            self.webview.bounds().size.height - r.origin.y - r.size.height
+        };
+        [r.origin.x, top, r.size.width, r.size.height]
+    }
+
+    /// Asks WebKit for a snapshot of the page and calls `done` with it as PNG
+    /// bytes (or `None`). WebKit renders the snapshot itself, so no Screen
+    /// Recording permission is involved; the cut-out comes out transparent.
+    pub fn snapshot_page(&self, done: impl FnOnce(Option<Vec<u8>>) + Send + 'static) {
+        // The completion block must be `Fn`; it runs once, so park `done` in
+        // a slot and take it out on the first call.
+        let slot = std::sync::Mutex::new(Some(done));
+        let block = block2::RcBlock::new(move |image: *mut NSImage, _error: *mut NSError| {
+            // SAFETY: WebKit passes a valid NSImage or nil.
+            let png = unsafe { image.as_ref() }.and_then(png_from_image);
+            if let Some(done) = slot.lock().unwrap().take() {
+                done(png);
+            }
+        });
+        // SAFETY: wry's web view is a WKWebView; we only reinterpret the
+        // pointer we already hold a strong reference to.
+        let webview: &WKWebView = unsafe { &*(Retained::as_ptr(&self.webview) as *const WKWebView) };
+        // SAFETY: nil configuration means "the visible bounds"; the block
+        // matches the expected signature.
+        unsafe { webview.takeSnapshotWithConfiguration_completionHandler(None, &block) };
     }
 
     /// The native view's frame converted back to page coordinates, for
@@ -238,6 +302,7 @@ impl NativeLayer {
 
         LayerReport {
             frame_in_page: self.frame_in_page(),
+            frame_in_webview: self.frame_in_webview(),
             contents_scale: self.layer.contentsScale(),
             layer_is_metal: self
                 .view
