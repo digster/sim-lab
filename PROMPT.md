@@ -44,3 +44,7 @@
 - Merge and push
 - (Screenshot of the FFT Ocean screen in the app.) There is no way to read the readme or the documentation file in the app.
 - Merge and push
+
+## 2026-12-01 (cloud session: planning new experiments)
+
+- Plan on adding some cool experiments in our app. I am guessing we mostly wouldn't have to rebuild the app, but warn me in case we do (since they will just be added in the experiments folder). Let me know once the plan is done, I'll give the go ahead.
