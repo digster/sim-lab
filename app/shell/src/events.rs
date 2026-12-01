@@ -1,15 +1,20 @@
-//! Events the core pushes to the interface: console lines and output status.
+//! Events the core pushes to the interface: console lines, output status,
+//! library changes and recording state.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::state::AppState;
+use simlab_core::watch::AlgorithmRef;
 use ts_rs::TS;
+
+use crate::state::AppState;
 
 pub const CONSOLE_EVENT: &str = "console";
 pub const STATUS_EVENT: &str = "status";
+pub const LIBRARY_EVENT: &str = "library-changed";
+pub const RECORDING_EVENT: &str = "recording";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "lowercase")]
@@ -108,4 +113,35 @@ pub fn console(app: &AppHandle, level: Level, source: &str, text: impl Into<Stri
 pub fn status(app: &AppHandle, status: OutputStatus) {
     *app.state::<AppState>().last_status.lock().unwrap() = Some(status.clone());
     let _ = app.emit(STATUS_EVENT, status);
+}
+
+/// Files changed in the experiments folder; the library is already
+/// rescanned when this arrives.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct LibraryChanged {
+    /// Changed paths, relative to the experiments folder.
+    pub paths: Vec<String>,
+    /// Algorithms whose code (listed files or manifest) changed: the open
+    /// one re-runs if it is among them.
+    pub affected: Vec<AlgorithmRef>,
+}
+
+pub fn library_changed(app: &AppHandle, changed: LibraryChanged) {
+    let _ = app.emit(LIBRARY_EVENT, changed);
+}
+
+/// The recording's state changed.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(tag = "state", rename_all = "camelCase")]
+#[ts(export)]
+pub enum RecordingEvent {
+    Started { width: u32, height: u32 },
+    Saved { path: String, seconds: f32 },
+    Failed { message: String },
+}
+
+pub fn recording(app: &AppHandle, event: RecordingEvent) {
+    let _ = app.emit(RECORDING_EVENT, event);
 }

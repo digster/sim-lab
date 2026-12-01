@@ -4,8 +4,10 @@
 //! pane transparent. Under the web view sits a `CAMetalLayer`
 //! ([`native_layer`]) that the [`compositor`] thread draws into. The
 //! interface talks to the core through the [`commands`]; the core answers
-//! with [`events`] (console lines, output status). Thumbnails are served to
-//! the interface over the `lab://` scheme.
+//! with [`events`] (console lines, output status, library changes,
+//! recording state). Thumbnails are served to the interface over the
+//! `lab://` scheme. A watcher on the experiments folder rescans the library
+//! when files change ([`start_watcher`]).
 //!
 //! `SIMLAB_SMOKE=1` runs a self-check of the native output pane (see
 //! [`smoke`]).
@@ -13,6 +15,7 @@
 //! Development: run the Vite dev server (`pnpm dev` in `app/ui`), then
 //! `cargo run -p simlab-app`. See `scripts/dev.sh`.
 
+mod captures;
 mod commands;
 mod compositor;
 mod events;
@@ -58,6 +61,42 @@ fn start_rendezvous(app: &tauri::AppHandle) {
     }
 }
 
+/// Rescans the library whenever the experiments folder changes and tells
+/// the interface which algorithms' code changed.
+fn start_watcher(app: &tauri::AppHandle) {
+    let state = app.state::<AppState>();
+    let handle = app.clone();
+    let started = simlab_core::watch::LibraryWatcher::start(
+        &state.experiments_root,
+        simlab_core::watch::DEFAULT_QUIET,
+        move |paths| {
+            let state = handle.state::<AppState>();
+            state.rescan();
+            let affected = match &*state.library.read().unwrap() {
+                Ok(library) => library.affected(&paths),
+                Err(_) => Vec::new(),
+            };
+            tracing::info!(
+                changed = paths.len(),
+                affected = affected.len(),
+                "experiments folder changed"
+            );
+            events::library_changed(
+                &handle,
+                events::LibraryChanged {
+                    paths: paths.iter().map(|p| p.display().to_string()).collect(),
+                    affected,
+                },
+            );
+        },
+    );
+    match started {
+        Ok(watcher) => *state.watcher.lock().unwrap() = Some(watcher),
+        // Reload still works; only live updates are lost.
+        Err(error) => tracing::warn!(%error, "not watching the experiments folder"),
+    }
+}
+
 fn main() {
     init_tracing();
     let root = experiments_root();
@@ -80,11 +119,20 @@ fn main() {
             commands::restart,
             commands::capture_thumbnail,
             commands::layer_report,
+            commands::save_source,
+            commands::list_templates,
+            commands::create_experiment,
+            commands::create_algorithm,
+            commands::save_snapshot,
+            commands::start_recording,
+            commands::stop_recording,
+            commands::reveal_capture,
         ])
         .setup(|app| {
             let window = app.get_webview_window("main").ok_or("main window missing")?;
             let handle = app.handle().clone();
             start_rendezvous(app.handle());
+            start_watcher(app.handle());
             // Put the Metal layer under the web view, then start drawing.
             window.with_webview(move |webview| {
                 let mtm = MainThreadMarker::new().expect("with_webview runs on the main thread");

@@ -9,6 +9,10 @@
 //! Commands that belong to one open carry its request number (see
 //! `AppState::request`); stale ones are dropped. With nothing to draw it
 //! waits on the channel instead of spinning.
+//!
+//! While recording, each drawn frame is drawn a second time into an
+//! off-screen target at the recording's size and read back without waiting
+//! ([`FrameGrabber`]); finished readbacks go to the ffmpeg encoder.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -20,15 +24,16 @@ use simlab::frames::FrameReader;
 use simlab::gpu::{Gpu, metal_instance};
 use simlab::rendezvous::SurfaceGrant;
 use simlab_core::params::ParamValues;
+use simlab_core::recording::{DEFAULT_FPS, RecordError, RecordingSummary, VideoEncoder};
 use simlab_core::{ParamSpec, ShaderOptions};
 use simlab_render::{
-    BlitPass, BlitSource, COLOR_FORMAT, CompileError, Fit, FrameInputs, Image, OffscreenTarget, Pointer,
+    BlitPass, BlitSource, COLOR_FORMAT, CompileError, Fit, FrameGrabber, FrameInputs, Image, OffscreenTarget, Pointer,
     ShaderAlgorithm, SourceText,
 };
 use tauri::AppHandle;
 use wgpu::CurrentSurfaceTexture;
 
-use crate::events::{self, Level, OutputStatus, RunState};
+use crate::events::{self, Level, OutputStatus, RecordingEvent, RunState};
 use crate::native_layer::LayerHandle;
 
 /// Pointer input from the output pane, in pane pixels (top-left origin).
@@ -76,6 +81,9 @@ pub enum Command {
         params: Vec<ParamSpec>,
         options: ShaderOptions,
         values: ParamValues,
+        /// A re-run of the shader already showing (its code changed): keep
+        /// its clock and camera, and keep it running if this one fails.
+        rerun: bool,
         reply: SyncSender<Result<bool, LoadError>>,
     },
     Clear {
@@ -118,6 +126,15 @@ pub enum Command {
     /// The pane is on screen (`Some(pixels per point)`) or gone (`None`).
     Visible(Option<f32>),
     Capture(SyncSender<Option<Image>>),
+    /// Start recording the pane into `path` (an `.mp4`).
+    StartRecording {
+        path: PathBuf,
+        reply: SyncSender<Result<(u32, u32), String>>,
+    },
+    /// Stop recording; the reply comes once the file is complete.
+    StopRecording {
+        reply: SyncSender<Result<RecordingSummary, String>>,
+    },
 }
 
 #[derive(Clone)]
@@ -129,6 +146,8 @@ pub struct CompositorHandle {
 #[derive(Debug)]
 pub enum LoadError {
     Compile(CompileError),
+    /// A re-run did not compile; the previous version keeps running.
+    Kept(CompileError),
     /// A newer open or close arrived first.
     Superseded,
 }
@@ -142,6 +161,7 @@ impl CompositorHandle {
 
     /// Compiles and starts a shader algorithm; returns whether it draws a
     /// mesh (so the interface can mention the orbit camera).
+    #[allow(clippy::too_many_arguments)]
     pub fn load_shader(
         &self,
         request: u64,
@@ -149,6 +169,7 @@ impl CompositorHandle {
         params: Vec<ParamSpec>,
         options: ShaderOptions,
         values: ParamValues,
+        rerun: bool,
     ) -> Result<bool, LoadError> {
         let (reply, rx) = mpsc::sync_channel(1);
         self.send(Command::LoadShader {
@@ -157,6 +178,7 @@ impl CompositorHandle {
             params,
             options,
             values,
+            rerun,
             reply,
         });
         rx.recv_timeout(Duration::from_secs(30)).unwrap_or_else(|_| {
@@ -174,6 +196,33 @@ impl CompositorHandle {
         self.send(Command::Capture(reply));
         rx.recv_timeout(Duration::from_secs(5)).ok().flatten()
     }
+
+    /// Starts recording to `path`; returns the video's size.
+    pub fn start_recording(&self, path: PathBuf) -> Result<(u32, u32), String> {
+        let (reply, rx) = mpsc::sync_channel(1);
+        self.send(Command::StartRecording { path, reply });
+        rx.recv_timeout(Duration::from_secs(10))
+            .unwrap_or_else(|_| Err("the output pane did not answer".into()))
+    }
+
+    /// Stops recording and waits for the video to be written.
+    pub fn stop_recording(&self) -> Result<RecordingSummary, String> {
+        let (reply, rx) = mpsc::sync_channel(1);
+        self.send(Command::StopRecording { reply });
+        rx.recv_timeout(Duration::from_secs(120))
+            .unwrap_or_else(|_| Err("the encoder did not finish".into()))
+    }
+}
+
+/// A recording in progress.
+struct Recording {
+    encoder: VideoEncoder,
+    grabber: FrameGrabber,
+    target: OffscreenTarget,
+    started: Instant,
+    /// The last frame slot (at the recording's rate) a frame was grabbed
+    /// for; a 120 Hz display does not need to read back every frame.
+    last_slot: Option<u64>,
 }
 
 /// A generation of shared surfaces, wrapped for sampling.
@@ -271,6 +320,7 @@ struct Compositor<'a> {
     /// The newest open/close request number (shared with `AppState`).
     current_request: Arc<AtomicU64>,
     stats: Stats,
+    recording: Option<Recording>,
 }
 
 fn run(
@@ -301,6 +351,7 @@ fn run(
         exited: None,
         current_request,
         stats: Stats::new(),
+        recording: None,
     };
     let mut configured: Option<(u32, u32)> = None;
 
@@ -323,6 +374,7 @@ fn run(
                 Err(mpsc::TryRecvError::Disconnected) => return Ok(()),
             }
         }
+        c.deliver_recorded_frames(false);
         if !c.wants_frame() {
             continue;
         }
@@ -361,6 +413,7 @@ fn run(
         c.gpu.queue.submit([encoder.finish()]);
         c.gpu.queue.present(frame);
         c.dirty = false;
+        c.record_frame();
         c.stats.presented(started.elapsed());
         if matches!(c.active, Active::Shader(_)) {
             c.stats.content_frame();
@@ -484,17 +537,28 @@ impl Compositor<'_> {
                 params,
                 options,
                 values,
+                rerun,
                 reply,
                 ..
             } => {
                 let result = ShaderAlgorithm::compile(&self.gpu.device, COLOR_FORMAT, &sources, &params, &options);
+                let running = matches!(self.active, Active::Shader(_));
                 let answer = match result {
-                    Ok(alg) => {
+                    Ok(mut alg) => {
                         alg.set_params(&self.gpu.queue, &values);
                         let mesh = alg.uses_mesh();
-                        self.reset(Active::Shader(Box::new(alg)));
+                        match &mut self.active {
+                            // Same algorithm, new code: carry on where it was.
+                            Active::Shader(old) if rerun => {
+                                alg.camera = old.camera.clone();
+                                **old = alg;
+                                self.dirty = true;
+                            }
+                            _ => self.reset(Active::Shader(Box::new(alg))),
+                        }
                         Ok(mesh)
                     }
+                    Err(error) if rerun && running => Err(LoadError::Kept(error)),
                     Err(error) => {
                         self.reset(Active::None);
                         self.failed = true;
@@ -564,9 +628,29 @@ impl Compositor<'_> {
             Command::Visible(scale) => {
                 self.visible = scale;
                 self.dirty = true;
+                // The pane went away (the algorithm screen closed): a
+                // recording of it ends here.
+                if scale.is_none() && self.recording.is_some() {
+                    let app = self.app.clone();
+                    self.stop_recording(move |result| announce_recording(&app, &result));
+                }
             }
             Command::Capture(reply) => {
                 let _ = reply.send(self.capture(layer.pixel_size()));
+            }
+            Command::StartRecording { path, reply } => {
+                let _ = reply.send(self.start_recording(&path, layer.pixel_size()));
+            }
+            Command::StopRecording { reply } => {
+                if self.recording.is_none() {
+                    let _ = reply.send(Err("not recording".into()));
+                } else {
+                    let app = self.app.clone();
+                    self.stop_recording(move |result| {
+                        announce_recording(&app, &result);
+                        let _ = reply.send(result);
+                    });
+                }
             }
         }
     }
@@ -669,6 +753,87 @@ impl Compositor<'_> {
         }
     }
 
+    fn start_recording(&mut self, path: &std::path::Path, pane: (u32, u32)) -> Result<(u32, u32), String> {
+        if self.recording.is_some() {
+            return Err("already recording".into());
+        }
+        if matches!(self.active, Active::None) || pane.0 == 0 || pane.1 == 0 {
+            return Err("nothing to record; is the output running?".into());
+        }
+        let size = simlab_core::recording::recording_size(pane.0, pane.1);
+        let encoder = VideoEncoder::start(path, size, DEFAULT_FPS).map_err(|e| e.to_string())?;
+        self.recording = Some(Recording {
+            encoder,
+            grabber: FrameGrabber::new(&self.gpu.device, size, 3),
+            target: OffscreenTarget::new(&self.gpu.device, size, COLOR_FORMAT),
+            started: Instant::now(),
+            last_slot: None,
+        });
+        // Draw (and so record) the first frame right away, even if paused.
+        self.dirty = true;
+        events::recording(
+            self.app,
+            RecordingEvent::Started {
+                width: size.0,
+                height: size.1,
+            },
+        );
+        Ok(size)
+    }
+
+    /// Draws the current content into the recording, if one is running and
+    /// this display frame starts a new video frame.
+    fn record_frame(&mut self) {
+        let Some(mut rec) = self.recording.take() else {
+            return;
+        };
+        let time = rec.started.elapsed().as_secs_f64();
+        let slot = (time * f64::from(DEFAULT_FPS)) as u64;
+        if rec.last_slot != Some(slot) {
+            let size = rec.grabber.size();
+            // Same moment as the frame just shown: do not advance time.
+            let paused = std::mem::replace(&mut self.paused, true);
+            let mut encoder = self.gpu.device.create_command_encoder(&Default::default());
+            self.encode(&mut encoder, &rec.target.view, size);
+            self.paused = paused;
+            self.gpu.queue.submit([encoder.finish()]);
+            // All readback buffers busy: skip; the pacer repeats a frame.
+            if rec
+                .grabber
+                .grab(&self.gpu.queue, &self.gpu.device, &rec.target.texture, time)
+            {
+                rec.last_slot = Some(slot);
+            }
+        }
+        self.recording = Some(rec);
+    }
+
+    /// Hands finished readbacks to the encoder (`wait`: all of them).
+    fn deliver_recorded_frames(&mut self, wait: bool) {
+        if let Some(rec) = &mut self.recording {
+            for frame in rec.grabber.collect(&self.gpu.device, wait) {
+                rec.encoder.push(frame.time, frame.data);
+            }
+        }
+    }
+
+    /// Ends the recording. ffmpeg finishes the file on another thread;
+    /// `done` runs there with the result.
+    fn stop_recording(&mut self, done: impl FnOnce(Result<RecordingSummary, String>) + Send + 'static) {
+        self.deliver_recorded_frames(true);
+        let Some(rec) = self.recording.take() else {
+            return;
+        };
+        let end = rec.started.elapsed().as_secs_f64();
+        std::thread::Builder::new()
+            .name("recording-finish".into())
+            .spawn(move || {
+                let result = rec.encoder.finish(end).map_err(|e: RecordError| e.to_string());
+                done(result);
+            })
+            .expect("spawn recording-finish thread");
+    }
+
     /// The current content rendered off-screen at `size`, read back.
     fn capture(&mut self, size: (u32, u32)) -> Option<Image> {
         if matches!(self.active, Active::None) || size.0 == 0 || size.1 == 0 {
@@ -687,6 +852,42 @@ impl Compositor<'_> {
                 events::console(self.app, Level::Error, "app", format!("capture failed: {error}"));
                 None
             }
+        }
+    }
+}
+
+/// Tells the interface (and the console) how a recording ended.
+fn announce_recording(app: &AppHandle, result: &Result<RecordingSummary, String>) {
+    match result {
+        Ok(summary) => {
+            let mut text = format!(
+                "recording saved to {} ({:.1} s)",
+                summary.path.display(),
+                summary.duration
+            );
+            if summary.dropped > 0 {
+                text.push_str(&format!(
+                    "; the encoder fell behind for {} frames, shown as repeats",
+                    summary.dropped
+                ));
+            }
+            events::console(app, Level::Info, "app", text);
+            events::recording(
+                app,
+                RecordingEvent::Saved {
+                    path: summary.path.display().to_string(),
+                    seconds: summary.duration as f32,
+                },
+            );
+        }
+        Err(message) => {
+            events::console(app, Level::Error, "app", format!("recording failed: {message}"));
+            events::recording(
+                app,
+                RecordingEvent::Failed {
+                    message: message.clone(),
+                },
+            );
         }
     }
 }

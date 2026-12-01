@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 use serde::{Deserialize, Serialize};
 use simlab_core::Library;
+use simlab_core::watch::LibraryWatcher;
 use ts_rs::TS;
 
 use simlab::rendezvous::SurfaceGrant;
@@ -64,6 +65,8 @@ pub struct AppState {
     pub grant: Arc<Mutex<Option<SurfaceGrant>>>,
     /// The rendezvous's bootstrap name, once it is registered.
     pub rendezvous_service: OnceLock<String>,
+    /// Watches the experiments folder while the app runs.
+    pub watcher: Mutex<Option<LibraryWatcher>>,
     generation: AtomicU32,
 }
 
@@ -81,6 +84,7 @@ impl AppState {
             program: Mutex::new(None),
             grant: Arc::new(Mutex::new(None)),
             rendezvous_service: OnceLock::new(),
+            watcher: Mutex::new(None),
             generation: AtomicU32::new(0),
         }
     }
@@ -108,6 +112,12 @@ impl AppState {
     }
 }
 
+/// The repository the app was built from (the app runs from a checkout).
+fn repo() -> PathBuf {
+    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    repo.canonicalize().unwrap_or(repo)
+}
+
 /// Where the library lives: `SIMLAB_EXPERIMENTS`, else the repository's
 /// `experiments/` folder (the binary is run from the repository during
 /// development).
@@ -115,10 +125,12 @@ pub fn experiments_root() -> PathBuf {
     if let Some(path) = std::env::var_os("SIMLAB_EXPERIMENTS") {
         return PathBuf::from(path);
     }
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../experiments")
-        .canonicalize()
-        .unwrap_or_else(|_| PathBuf::from("experiments"))
+    repo().join("experiments")
+}
+
+/// The SDKs new native algorithms depend on (`sdk/rust`, `sdk/python`).
+pub fn sdk_root() -> PathBuf {
+    repo().join("sdk")
 }
 
 #[cfg(test)]

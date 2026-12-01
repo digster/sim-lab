@@ -3,7 +3,8 @@
 
 use serde::Serialize;
 use simlab_core::library::{AlgorithmDetail, ExperimentDetail, ExperimentSummary, ThumbnailRef};
-use simlab_core::params::{ParamValues, defaults, resolve};
+use simlab_core::params::{ParamValues, resolve};
+use simlab_core::scaffold::{self, Template, TemplateInfo};
 use simlab_core::{Runtime, ShaderOptions};
 use simlab_render::SourceText;
 use tauri::{AppHandle, Manager, State};
@@ -13,8 +14,8 @@ use crate::compositor::{Command, LoadError, PointerInput};
 use crate::events::{self, Level};
 use crate::native_layer;
 use crate::program::{ProgramHost, StartError};
-use crate::state::{AppState, OpenAlgorithm, PaneRect};
-use crate::thumbnail;
+use crate::state::{AppState, OpenAlgorithm, PaneRect, sdk_root};
+use crate::{captures, thumbnail};
 
 /// Errors cross to the interface as plain messages.
 #[derive(Debug, thiserror::Error)]
@@ -113,14 +114,39 @@ pub fn get_algorithm(state: State<'_, AppState>, experiment: String, algorithm: 
 
 /// Starts an algorithm in the output pane. Compile errors are a normal
 /// outcome (`running: false` plus a console line), not a command error.
+///
+/// `values` are parameter values to start with (coerced to the specs;
+/// defaults for the rest). `rerun` says the algorithm's code changed while
+/// it was open: a shader keeps its clock and camera, and keeps running if
+/// the new code does not compile.
 #[tauri::command]
-pub async fn open_algorithm(app: AppHandle, experiment: String, algorithm: String) -> Result<OpenResult> {
-    tauri::async_runtime::spawn_blocking(move || open_blocking(&app, experiment, algorithm))
-        .await
-        .map_err(|e| CommandError::Failed(e.to_string()))?
+pub async fn open_algorithm(
+    app: AppHandle,
+    experiment: String,
+    algorithm: String,
+    values: Option<ParamValues>,
+    rerun: Option<bool>,
+) -> Result<OpenResult> {
+    tauri::async_runtime::spawn_blocking(move || {
+        open_blocking(
+            &app,
+            experiment,
+            algorithm,
+            values.unwrap_or_default(),
+            rerun.unwrap_or(false),
+        )
+    })
+    .await
+    .map_err(|e| CommandError::Failed(e.to_string()))?
 }
 
-fn open_blocking(app: &AppHandle, experiment: String, algorithm: String) -> Result<OpenResult> {
+fn open_blocking(
+    app: &AppHandle,
+    experiment: String,
+    algorithm: String,
+    values: ParamValues,
+    rerun: bool,
+) -> Result<OpenResult> {
     let state = app.state::<AppState>();
     let request = state.next_request();
     // Whatever ran before stops now (in the background).
@@ -171,9 +197,9 @@ fn open_blocking(app: &AppHandle, experiment: String, algorithm: String) -> Resu
                 })
                 .collect();
             let options = manifest.shader.clone().unwrap_or_else(ShaderOptions::default);
-            let values = defaults(&manifest.params);
+            let values = resolve(&manifest.params, &values);
             let started = std::time::Instant::now();
-            match compositor.load_shader(request, sources, manifest.params.clone(), options, values) {
+            match compositor.load_shader(request, sources, manifest.params.clone(), options, values, rerun) {
                 Ok(mesh) => {
                     // Mesh shaders always orbit; full-screen shaders that set up
                     // a camera in [shader] (ray marchers) orbit too.
@@ -208,6 +234,19 @@ fn open_blocking(app: &AppHandle, experiment: String, algorithm: String) -> Resu
                         camera: false,
                     })
                 }
+                Err(LoadError::Kept(error)) => {
+                    events::console(
+                        app,
+                        Level::Error,
+                        "shader",
+                        format!("{error} (still showing the last version that compiled)"),
+                    );
+                    Ok(OpenResult {
+                        running: true,
+                        message: Some(format!("Shader did not compile: {error}")),
+                        camera: manifest.shader.is_some(),
+                    })
+                }
             }
         }
         Runtime::Native => {
@@ -221,7 +260,7 @@ fn open_blocking(app: &AppHandle, experiment: String, algorithm: String) -> Resu
                     camera: false,
                 });
             }
-            let values = defaults(&manifest.params);
+            let values = resolve(&manifest.params, &values);
             let pane = state.pane.lock().unwrap().map(|r| r.pixel_size());
             match ProgramHost::start(app, request, &title, &dir, &manifest, &values, pane) {
                 Ok(host) => {
@@ -406,4 +445,155 @@ fn capture_blocking(app: &AppHandle) -> Result<ThumbnailRef> {
             .and_then(|a| a.summary(&open.experiment).thumbnail)
             .ok_or_else(|| CommandError::Failed("thumbnail saved but not found by the library".into()))
     })
+}
+
+/// Saves an edited source file. Only files the algorithm's manifest lists
+/// can be written. The folder watcher notices the change and the interface
+/// re-runs the algorithm, exactly as for an edit made in another editor.
+#[tauri::command]
+pub fn save_source(
+    state: State<'_, AppState>,
+    experiment: String,
+    algorithm: String,
+    file: String,
+    content: String,
+) -> Result<()> {
+    let (dir, listed) = with_library(&state, |lib| {
+        let alg = lib
+            .algorithm(&experiment, &algorithm)
+            .ok_or(CommandError::NoAlgorithm(experiment.clone(), algorithm.clone()))?;
+        let listed = alg.manifest.as_ref().map(|m| m.files.clone()).unwrap_or_default();
+        Ok((alg.dir.clone(), listed))
+    })?;
+    simlab_core::source::write_source(&dir, &listed, &file, &content).map_err(|e| CommandError::Failed(e.to_string()))
+}
+
+/// The templates the "New algorithm" dialog offers.
+#[tauri::command]
+pub fn list_templates() -> Vec<TemplateInfo> {
+    Template::ALL.iter().map(|t| t.info()).collect()
+}
+
+/// Creates an experiment folder; returns its id.
+#[tauri::command]
+pub fn create_experiment(
+    state: State<'_, AppState>,
+    title: String,
+    description: String,
+    tags: Vec<String>,
+) -> Result<String> {
+    let tags: Vec<String> = tags
+        .into_iter()
+        .map(|t| t.trim().to_owned())
+        .filter(|t| !t.is_empty())
+        .collect();
+    let id = scaffold::create_experiment(&state.experiments_root, &title, &description, &tags)
+        .map_err(|e| CommandError::Failed(e.to_string()))?;
+    // Rescan now rather than wait for the watcher, so the caller can
+    // navigate straight to it.
+    state.rescan();
+    Ok(id)
+}
+
+/// Creates an algorithm from a template in an experiment; returns its id.
+#[tauri::command]
+pub fn create_algorithm(
+    state: State<'_, AppState>,
+    experiment: String,
+    title: String,
+    template: Template,
+) -> Result<String> {
+    let dir = with_library(&state, |lib| {
+        lib.experiment(&experiment)
+            .map(|e| e.dir.clone())
+            .ok_or(CommandError::NoExperiment(experiment.clone()))
+    })?;
+    let id = scaffold::create_algorithm(&dir, &title, template, &sdk_root())
+        .map_err(|e| CommandError::Failed(e.to_string()))?;
+    state.rescan();
+    Ok(id)
+}
+
+/// The open algorithm's title, for naming captures.
+fn open_title(state: &AppState) -> String {
+    let open = state.open.lock().unwrap().clone();
+    open.and_then(|open| {
+        with_library(state, |lib| {
+            Ok(lib
+                .algorithm(&open.experiment, &open.algorithm)
+                .map(|a| a.title().to_owned()))
+        })
+        .ok()
+        .flatten()
+    })
+    .unwrap_or_else(|| "Sim Lab".into())
+}
+
+/// Saves the output as a PNG in the captures folder; returns its path.
+#[tauri::command]
+pub async fn save_snapshot(app: AppHandle) -> Result<String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let frame = state
+            .compositor
+            .get()
+            .and_then(|c| c.capture())
+            .ok_or_else(|| CommandError::Failed("no frame to capture; is the output running?".into()))?;
+        let path = captures::new_path(&open_title(&state), "png").map_err(|e| CommandError::Failed(e.to_string()))?;
+        frame.save_png(&path).map_err(|e| CommandError::Failed(e.to_string()))?;
+        events::console(
+            &app,
+            Level::Info,
+            "app",
+            format!("snapshot saved to {}", path.display()),
+        );
+        Ok(path.display().to_string())
+    })
+    .await
+    .map_err(|e| CommandError::Failed(e.to_string()))?
+}
+
+/// Starts recording the output to an MP4 in the captures folder.
+#[tauri::command]
+pub async fn start_recording(app: AppHandle) -> Result<()> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let compositor = state
+            .compositor
+            .get()
+            .ok_or_else(|| CommandError::Failed("the output pane is not ready".into()))?;
+        let path = captures::new_path(&open_title(&state), "mp4").map_err(|e| CommandError::Failed(e.to_string()))?;
+        let (width, height) = compositor.start_recording(path).map_err(CommandError::Failed)?;
+        events::console(
+            &app,
+            Level::Info,
+            "app",
+            format!("recording at {width}x{height}, 60 fps"),
+        );
+        Ok(())
+    })
+    .await
+    .map_err(|e| CommandError::Failed(e.to_string()))?
+}
+
+/// Stops recording; returns the video's path once it is written.
+#[tauri::command]
+pub async fn stop_recording(app: AppHandle) -> Result<String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let compositor = state
+            .compositor
+            .get()
+            .ok_or_else(|| CommandError::Failed("the output pane is not ready".into()))?;
+        let summary = compositor.stop_recording().map_err(CommandError::Failed)?;
+        Ok(summary.path.display().to_string())
+    })
+    .await
+    .map_err(|e| CommandError::Failed(e.to_string()))?
+}
+
+/// Shows a snapshot or recording in Finder.
+#[tauri::command]
+pub fn reveal_capture(path: String) -> Result<()> {
+    captures::reveal(std::path::Path::new(&path)).map_err(CommandError::Failed)
 }

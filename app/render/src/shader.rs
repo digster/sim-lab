@@ -254,9 +254,15 @@ pub struct ShaderAlgorithm {
     bind_group: wgpu::BindGroup,
     layout: ParamsLayout,
     mesh: Option<GridMesh>,
-    depth: Option<DepthTarget>,
+    /// Depth buffers by size, most recently used first. Two, because a
+    /// recording draws at its own size between display frames; one slot
+    /// would reallocate on every switch.
+    depth: Vec<DepthTarget>,
     pub camera: OrbitCamera,
 }
+
+/// How many depth buffers of different sizes are kept.
+const DEPTH_TARGETS: usize = 2;
 
 impl ShaderAlgorithm {
     /// Compiles `sources` for drawing into `color_format` targets.
@@ -415,7 +421,7 @@ impl ShaderAlgorithm {
             bind_group,
             layout,
             mesh,
-            depth: None,
+            depth: Vec::new(),
             camera: OrbitCamera::new(&options.camera),
         })
     }
@@ -443,7 +449,10 @@ impl ShaderAlgorithm {
         target: &wgpu::TextureView,
         size: (u32, u32),
     ) {
-        if self.mesh.is_some() && self.depth.as_ref().is_none_or(|d| d.size != size) {
+        if let Some(i) = self.depth.iter().position(|d| d.size == size) {
+            let hit = self.depth.remove(i);
+            self.depth.insert(0, hit);
+        } else if self.mesh.is_some() {
             let texture = device.create_texture(&wgpu::TextureDescriptor {
                 label: Some("simlab depth"),
                 size: wgpu::Extent3d {
@@ -458,14 +467,18 @@ impl ShaderAlgorithm {
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
                 view_formats: &[],
             });
-            self.depth = Some(DepthTarget {
-                view: texture.create_view(&Default::default()),
-                size,
-            });
+            self.depth.insert(
+                0,
+                DepthTarget {
+                    view: texture.create_view(&Default::default()),
+                    size,
+                },
+            );
+            self.depth.truncate(DEPTH_TARGETS);
         }
         let depth_attachment =
             self.depth
-                .as_ref()
+                .first()
                 .filter(|_| self.mesh.is_some())
                 .map(|d| wgpu::RenderPassDepthStencilAttachment {
                     view: &d.view,
