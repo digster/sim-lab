@@ -2,20 +2,8 @@
 // The mock records every call on window.__simlabMock, so tests can check what
 // the interface asked the core to do.
 
-import { expect, type Page, test } from "@playwright/test";
-
-type Call = { name: string; args: unknown[] };
-
-const calls = (page: Page) => page.evaluate(() => window.__simlabMock?.calls ?? []) as Promise<Call[]>;
-const callsNamed = async (page: Page, name: string) => (await calls(page)).filter((c) => c.name === name);
-const paneRect = (page: Page) => page.evaluate(() => window.__simlabMock?.paneRect ?? null);
-
-async function openAlgorithm(page: Page, experiment: string, algorithm: string) {
-  await page.goto("/");
-  await page.getByRole("button", { name: `Open ${experiment}` }).click();
-  await page.getByRole("button", { name: `Open ${algorithm}` }).click();
-  await expect(page.getByRole("region", { name: "Output", exact: true })).toBeVisible();
-}
+import { expect, test } from "@playwright/test";
+import { callsNamed, openAlgorithm, paneRect } from "./support";
 
 test.describe("gallery", () => {
   test("lists experiments and filters by tag and search", async ({ page }) => {
@@ -77,7 +65,6 @@ test.describe("algorithm view", () => {
     await page.getByRole("tab", { name: "water.frag" }).click();
     await expect(page.getByRole("tab", { name: "water.frag" })).toHaveAttribute("aria-selected", "true");
     await expect(editor).toContainText("fragColor");
-    await expect(page.getByText("Read-only")).toBeVisible();
   });
 
   test("reports the pane rectangle in CSS pixels with the pixel ratio", async ({ page }) => {

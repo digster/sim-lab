@@ -1,7 +1,11 @@
-// Screen 2: one experiment's algorithms, each a thumbnail and a title.
+// Screen 2: one experiment's algorithms, each a thumbnail and a title, and
+// "New algorithm". Follows the experiments folder live.
 
+import { useEffect, useState } from "react";
 import { AlgorithmCard, EmptyState, IssueList } from "../components/cards";
 import { AppHeader } from "../components/chrome";
+import { NewAlgorithmDialog } from "../components/dialogs";
+import { PlusIcon } from "../components/icons";
 import { useCore } from "../core";
 import { useAsync } from "../lib/useAsync";
 import { useNavigation } from "../state/navigation";
@@ -10,6 +14,9 @@ export function ExperimentScreen({ experimentId }: { experimentId: string }) {
   const core = useCore();
   const nav = useNavigation();
   const experiment = useAsync(() => core.getExperiment(experimentId), [core, experimentId]);
+  const reload = experiment.reload;
+  useEffect(() => core.onLibraryChanged(() => reload()), [core, reload]);
+  const [creating, setCreating] = useState(false);
   const summary = experiment.data?.summary;
 
   return (
@@ -19,7 +26,29 @@ export function ExperimentScreen({ experimentId }: { experimentId: string }) {
           { label: "Experiments", onClick: () => nav.go({ screen: "gallery" }) },
           { label: summary?.title ?? experimentId },
         ]}
+        end={
+          summary && (
+            <button
+              type="button"
+              onClick={() => setCreating(true)}
+              className="flex h-10 items-center gap-2 rounded-lg bg-accent px-3.5 text-sm font-semibold text-ground hover:bg-accent-strong"
+            >
+              <PlusIcon size={16} />
+              New algorithm
+            </button>
+          )
+        }
       />
+      {creating && (
+        <NewAlgorithmDialog
+          experimentId={experimentId}
+          onClose={() => setCreating(false)}
+          onCreated={(id) => {
+            setCreating(false);
+            nav.go({ screen: "algorithm", experimentId, algorithmId: id });
+          }}
+        />
+      )}
       <main className="min-h-0 flex-1 overflow-auto">
         <div className="mx-auto w-full max-w-[1248px] px-6 pt-8 pb-14">
           {experiment.error ? (
@@ -49,7 +78,9 @@ export function ExperimentScreen({ experimentId }: { experimentId: string }) {
                 ) : (
                   <EmptyState title="No algorithms yet">
                     <p>
-                      Add a subfolder with an <code className="font-mono text-ink">algorithm.toml</code>.
+                      Use <span className="font-semibold text-ink">New algorithm</span> to start from a
+                      template, or add a subfolder with an{" "}
+                      <code className="font-mono text-ink">algorithm.toml</code>.
                     </p>
                   </EmptyState>
                 )}

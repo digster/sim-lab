@@ -10,7 +10,18 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { useCore } from "../core";
 import type { PaneRect, PointerInput } from "../core/api";
 
-export function OutputPane({ overlay }: { overlay?: ReactNode }) {
+export function OutputPane({
+  overlay,
+  banner,
+  notice,
+}: {
+  /** Centred over the pane: why nothing is running. */
+  overlay?: ReactNode;
+  /** Along the bottom: a problem while the output keeps running. */
+  banner?: ReactNode;
+  /** Top right, briefly: a snapshot or recording was saved. */
+  notice?: ReactNode;
+}) {
   const core = useCore();
   const pane = useRef<HTMLElement>(null);
 
@@ -105,6 +116,16 @@ export function OutputPane({ overlay }: { overlay?: ReactNode }) {
             <div className="max-w-lg rounded-xl border border-line bg-card p-5 text-sm leading-6 shadow-xl">
               {overlay}
             </div>
+          </div>
+        )}
+        {banner && (
+          <div className="absolute inset-x-3 bottom-3 rounded-lg border border-danger/50 bg-card/95 px-4 py-3 text-sm shadow-xl">
+            {banner}
+          </div>
+        )}
+        {notice && (
+          <div className="absolute top-3 right-3 rounded-lg border border-line bg-card/95 px-3.5 py-2 text-[13px] shadow-xl">
+            {notice}
           </div>
         )}
       </section>

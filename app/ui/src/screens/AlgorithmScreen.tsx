@@ -1,5 +1,11 @@
 // Screen 3: the algorithm rail, the code pane and the output pane, with
 // parameters and the console under the output.
+//
+// Editing loop: saving a file (here or in any editor) makes the core's
+// folder watcher report the algorithm as changed; this screen then reloads
+// its files and re-runs it with the current parameter values. A shader
+// re-run keeps its clock and camera, and if the new code does not compile
+// the last good version keeps running under an error banner.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CodePane } from "../components/CodePane";
@@ -11,16 +17,26 @@ import {
   CheckIcon,
   CollapseIcon,
   ExpandIcon,
+  ImageIcon,
   PauseIcon,
   PlayIcon,
+  RecordIcon,
   RestartIcon,
+  StopIcon,
 } from "../components/icons";
 import { OutputPane } from "../components/OutputPane";
 import { ParamsPanel } from "../components/ParamsPanel";
 import { useCore } from "../core";
-import type { ConsoleLine, OpenResult, OutputStatus, ParamValue, ParamValues } from "../core/api";
+import type {
+  ConsoleLine,
+  OpenOptions,
+  OpenResult,
+  OutputStatus,
+  ParamValue,
+  ParamValues,
+} from "../core/api";
 import type { AlgorithmSummary } from "../core/bindings/AlgorithmSummary";
-import { defaultParams, languageName } from "../lib/format";
+import { defaultParams, formatDuration, keepParams, languageName } from "../lib/format";
 import { useAsync } from "../lib/useAsync";
 import { useNavigation } from "../state/navigation";
 
@@ -79,9 +95,15 @@ function StatusChip({ status, open }: { status: OutputStatus | null; open: OpenR
   switch (status.state) {
     case "running":
       return (
-        <span className="flex items-center gap-1.5 text-xs font-semibold text-warm">
+        <span
+          className="flex shrink-0 items-center gap-1.5 text-xs font-semibold whitespace-nowrap text-warm tabular-nums"
+          title="Frames per second, and the time each frame took to prepare and submit on the GPU thread"
+        >
           <span aria-hidden="true" className="size-2 rounded-full bg-warm" />
           Live · {Math.round(status.fps)} fps
+          {status.frameMs > 0 && (
+            <span className="font-medium text-muted">· {status.frameMs.toFixed(1)} ms</span>
+          )}
         </span>
       );
     case "building":
@@ -117,17 +139,20 @@ function ToolButton({
   label,
   onClick,
   disabled,
+  pressed,
   children,
 }: {
   label: string;
   onClick: () => void;
   disabled?: boolean;
+  pressed?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <button
       type="button"
       aria-label={label}
+      aria-pressed={pressed}
       title={label}
       onClick={onClick}
       disabled={disabled}
@@ -136,6 +161,20 @@ function ToolButton({
       {children}
     </button>
   );
+}
+
+/** A short message over the output, with an optional action. */
+interface Notice {
+  text: string;
+  error?: boolean;
+  /** A capture to show in Finder. */
+  path?: string;
+}
+
+/** Whether a key event comes from somewhere text is typed. */
+function typing(e: KeyboardEvent): boolean {
+  const target = e.target as HTMLElement | null;
+  return Boolean(target?.closest("input, textarea, select, .cm-editor"));
 }
 
 export function AlgorithmScreen({
@@ -163,8 +202,13 @@ export function AlgorithmScreen({
     [],
   );
   const [values, setValues] = useState<ParamValues>({});
+  const valuesRef = useRef(values);
+  valuesRef.current = values;
   const [focus, setFocus] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [recordingSince, setRecordingSince] = useState<number | null>(null);
+  const [now, setNow] = useState(Date.now());
 
   // Console and status for as long as this screen is up.
   useEffect(() => {
@@ -176,19 +220,45 @@ export function AlgorithmScreen({
     };
   }, [core, addLine]);
 
+  // Opens are numbered; only the newest one's result is shown.
+  const openSeq = useRef(0);
+  const start = useCallback(
+    (options?: OpenOptions) => {
+      const seq = ++openSeq.current;
+      core.openAlgorithm(experimentId, algorithmId, options).then(
+        (result) => seq === openSeq.current && setOpen(result),
+        (error: unknown) =>
+          seq === openSeq.current && setOpen({ running: false, message: String(error), camera: false }),
+      );
+    },
+    [core, experimentId, algorithmId],
+  );
+
   // Start the algorithm when it changes; stop it when leaving the screen.
   useEffect(() => {
-    let current = true;
     setOpen(null);
     setStatus(null);
-    core.openAlgorithm(experimentId, algorithmId).then(
-      (result) => current && setOpen(result),
-      (error: unknown) => current && setOpen({ running: false, message: String(error), camera: false }),
-    );
+    start();
     return () => {
-      current = false;
+      openSeq.current++;
     };
-  }, [core, experimentId, algorithmId]);
+  }, [start]);
+
+  // Changes on disk: refresh the rail; re-run this algorithm if its code
+  // changed, keeping the parameter values.
+  const reloadExperiment = experiment.reload;
+  const reloadDetail = detail.reload;
+  useEffect(
+    () =>
+      core.onLibraryChanged((change) => {
+        reloadExperiment();
+        if (change.affected.some((a) => a.experiment === experimentId && a.algorithm === algorithmId)) {
+          reloadDetail();
+          start({ values: valuesRef.current, rerun: true });
+        }
+      }),
+    [core, experimentId, algorithmId, start, reloadExperiment, reloadDetail],
+  );
   useEffect(
     () => () => {
       void core.closeAlgorithm();
@@ -196,10 +266,17 @@ export function AlgorithmScreen({
     [core],
   );
 
-  // Parameter values start at their defaults for each algorithm.
+  // Parameter values start at their defaults for each algorithm, and keep
+  // what was set when the same algorithm's manifest changes.
   const specs = detail.data?.params ?? [];
+  const valuesFor = useRef("");
   useEffect(() => {
-    setValues(defaultParams(detail.data?.params ?? []));
+    if (!detail.data) return;
+    const { summary, params } = detail.data;
+    const key = `${summary.experimentId}/${summary.id}`;
+    if (valuesFor.current === key) setValues((prev) => keepParams(params, prev));
+    else setValues(defaultParams(params));
+    valuesFor.current = key;
   }, [detail.data]);
 
   // Coalesce slider drags to one update per frame.
@@ -239,10 +316,61 @@ export function AlgorithmScreen({
     }
   };
 
-  // Escape leaves focus mode first, then goes back.
+  // Snapshots and recordings.
+  const show = useCallback((next: Notice) => {
+    setNotice(next);
+  }, []);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), notice.error ? 8000 : 6000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  const snapshot = async () => {
+    try {
+      const path = await core.saveSnapshot();
+      show({ text: "Snapshot saved", path });
+    } catch (error) {
+      show({ text: String(error), error: true });
+    }
+  };
+  useEffect(
+    () =>
+      core.onRecording((event) => {
+        switch (event.state) {
+          case "started":
+            setRecordingSince(Date.now());
+            break;
+          case "saved":
+            setRecordingSince(null);
+            show({ text: `Recording saved (${formatDuration(event.seconds)})`, path: event.path });
+            break;
+          case "failed":
+            setRecordingSince(null);
+            show({ text: `Recording failed: ${event.message}`, error: true });
+            break;
+        }
+      }),
+    [core, show],
+  );
+  const toggleRecording = async () => {
+    try {
+      if (recordingSince === null) await core.startRecording();
+      else await core.stopRecording();
+    } catch (error) {
+      show({ text: String(error), error: true });
+    }
+  };
+  // The recording timer ticks while recording.
+  useEffect(() => {
+    if (recordingSince === null) return;
+    const timer = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(timer);
+  }, [recordingSince]);
+
+  // Escape leaves focus mode first, then goes back (not while typing).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || typing(e)) return;
       if (focus) setFocus(false);
       else nav.back();
     };
@@ -253,6 +381,7 @@ export function AlgorithmScreen({
   const summary = detail.data?.summary;
   const running = open?.running ?? false;
   const paused = status?.state === "paused";
+  const recording = recordingSince !== null;
   const overlay =
     open && !open.running ? (
       <div className="flex flex-col gap-2">
@@ -261,6 +390,30 @@ export function AlgorithmScreen({
         {summary && <IssueList issues={summary.issues.filter((i) => i.severity === "error")} />}
       </div>
     ) : undefined;
+  // Running with a message: a re-run failed and the last good version shows.
+  const banner =
+    open?.running && open.message ? (
+      <div role="alert" className="flex flex-col gap-1">
+        <p className="font-semibold text-danger">
+          The edit did not compile · showing the last version that did
+        </p>
+        <p className="line-clamp-4 whitespace-pre-wrap font-mono text-xs text-muted">{open.message}</p>
+      </div>
+    ) : undefined;
+  const noticeView = notice ? (
+    <div role="status" className="flex items-center gap-3">
+      <span className={notice.error ? "text-danger" : "text-ink"}>{notice.text}</span>
+      {notice.path && core.native && (
+        <button
+          type="button"
+          onClick={() => notice.path && void core.revealCapture(notice.path)}
+          className="font-semibold text-accent hover:underline"
+        >
+          Show in Finder
+        </button>
+      )}
+    </div>
+  ) : undefined;
 
   return (
     <div className="flex h-full flex-col">
@@ -285,7 +438,12 @@ export function AlgorithmScreen({
         )}
         {!focus && (
           <div className="min-w-0 flex-1 border-l border-line">
-            <CodePane files={detail.data?.files ?? []} />
+            <CodePane
+              key={`${experimentId}/${algorithmId}`}
+              files={detail.data?.files ?? []}
+              draftKey={`${experimentId}/${algorithmId}`}
+              onSave={(name, content) => core.saveSource(experimentId, algorithmId, name, content)}
+            />
           </div>
         )}
         <section
@@ -295,8 +453,10 @@ export function AlgorithmScreen({
           <div className="flex shrink-0 items-center gap-3 border-b border-line bg-surface py-1.5 pr-2 pl-4">
             <h2 className="font-display text-[15px] font-semibold">Output</h2>
             <StatusChip status={status} open={open} />
-            {open?.camera && <span className="text-xs text-muted">Drag to orbit · scroll to zoom</span>}
-            <div className="ml-auto flex gap-0.5">
+            {open?.camera && (
+              <span className="min-w-0 truncate text-xs text-muted">Drag to orbit · scroll to zoom</span>
+            )}
+            <div className="ml-auto flex shrink-0 gap-0.5">
               <ToolButton
                 label={paused ? "Resume" : "Pause"}
                 onClick={() => void core.setPaused(!paused)}
@@ -314,6 +474,22 @@ export function AlgorithmScreen({
               >
                 {saved ? <CheckIcon className="text-warm" /> : <CameraIcon />}
               </ToolButton>
+              <ToolButton label="Save snapshot" onClick={snapshot} disabled={!running}>
+                <ImageIcon />
+              </ToolButton>
+              {recording && (
+                <span className="flex items-center self-center px-1 text-xs font-semibold text-danger tabular-nums">
+                  {formatDuration((now - (recordingSince ?? now)) / 1000)}
+                </span>
+              )}
+              <ToolButton
+                label={recording ? "Stop recording" : "Record video"}
+                onClick={toggleRecording}
+                disabled={!running && !recording}
+                pressed={recording}
+              >
+                {recording ? <StopIcon className="text-danger" /> : <RecordIcon />}
+              </ToolButton>
               <ToolButton
                 label={focus ? "Exit focus mode" : "Focus on output"}
                 onClick={() => setFocus((f) => !f)}
@@ -322,7 +498,7 @@ export function AlgorithmScreen({
               </ToolButton>
             </div>
           </div>
-          <OutputPane overlay={overlay} />
+          <OutputPane overlay={overlay} banner={banner} notice={noticeView} />
           <ParamsPanel specs={specs} values={values} onChange={changeParam} onReset={resetParams} />
           <ConsolePanel lines={lines} onClear={() => setLines([])} />
         </section>

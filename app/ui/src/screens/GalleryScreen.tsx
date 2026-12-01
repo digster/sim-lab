@@ -1,20 +1,16 @@
-// Screen 1: every experiment as a thumbnail and a title, with search and tags.
+// Screen 1: every experiment as a thumbnail and a title, with search across
+// experiments and algorithms, tags, and "New experiment". It follows the
+// experiments folder live (the core's watcher reports changes).
 
-import { useMemo, useState } from "react";
-import { EmptyState, ExperimentCard } from "../components/cards";
+import { useEffect, useMemo, useState } from "react";
+import { AlgorithmCard, EmptyState, ExperimentCard } from "../components/cards";
 import { AppHeader, SearchBox } from "../components/chrome";
-import { RefreshIcon } from "../components/icons";
+import { NewExperimentDialog } from "../components/dialogs";
+import { PlusIcon, RefreshIcon } from "../components/icons";
 import { useCore } from "../core";
-import type { ExperimentSummary } from "../core/bindings/ExperimentSummary";
+import { allTags, search } from "../lib/search";
 import { useAsync } from "../lib/useAsync";
 import { useNavigation } from "../state/navigation";
-
-export function matches(e: ExperimentSummary, query: string, tag: string | null): boolean {
-  if (tag && !e.tags.includes(tag)) return false;
-  const q = query.trim().toLowerCase();
-  if (!q) return true;
-  return [e.title, e.description, ...e.tags].some((s) => s.toLowerCase().includes(q));
-}
 
 export function GalleryScreen() {
   const core = useCore();
@@ -22,11 +18,17 @@ export function GalleryScreen() {
   const [query, setQuery] = useState("");
   const [tag, setTag] = useState<string | null>(null);
   const [rescanning, setRescanning] = useState(false);
+  const [creating, setCreating] = useState(false);
   const library = useAsync(() => core.listExperiments(), [core]);
+  const reload = library.reload;
+  useEffect(() => core.onLibraryChanged(() => reload()), [core, reload]);
 
   const experiments = library.data?.experiments ?? [];
-  const tags = useMemo(() => [...new Set(experiments.flatMap((e) => e.tags))].sort(), [experiments]);
-  const shown = experiments.filter((e) => matches(e, query, tag));
+  const algorithms = library.data?.algorithms ?? [];
+  const tags = useMemo(() => allTags(experiments, algorithms), [experiments, algorithms]);
+  const results = search(experiments, algorithms, query, tag);
+  const shown = results.experiments;
+  const titles = new Map(experiments.map((e) => [e.id, e.title]));
 
   const rescan = async () => {
     setRescanning(true);
@@ -40,17 +42,36 @@ export function GalleryScreen() {
       <AppHeader
         center={<SearchBox value={query} onChange={setQuery} />}
         end={
-          <button
-            type="button"
-            onClick={rescan}
-            disabled={rescanning}
-            className="flex h-10 items-center gap-2 rounded-lg border border-line px-3.5 text-sm font-semibold text-ink hover:border-accent/60 disabled:opacity-50"
-          >
-            <RefreshIcon size={16} className={rescanning ? "animate-spin" : ""} />
-            Reload
-          </button>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={rescan}
+              disabled={rescanning}
+              className="flex h-10 items-center gap-2 rounded-lg border border-line px-3.5 text-sm font-semibold text-ink hover:border-accent/60 disabled:opacity-50"
+            >
+              <RefreshIcon size={16} className={rescanning ? "animate-spin" : ""} />
+              Reload
+            </button>
+            <button
+              type="button"
+              onClick={() => setCreating(true)}
+              className="flex h-10 items-center gap-2 rounded-lg bg-accent px-3.5 text-sm font-semibold text-ground hover:bg-accent-strong"
+            >
+              <PlusIcon size={16} />
+              New experiment
+            </button>
+          </div>
         }
       />
+      {creating && (
+        <NewExperimentDialog
+          onClose={() => setCreating(false)}
+          onCreated={(id) => {
+            setCreating(false);
+            nav.go({ screen: "experiment", experimentId: id });
+          }}
+        />
+      )}
       <main className="min-h-0 flex-1 overflow-auto">
         <div className="mx-auto w-full max-w-[1248px] px-6 pt-10 pb-14">
           <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
@@ -98,15 +119,38 @@ export function GalleryScreen() {
               <p>Try another search or tag.</p>
             </EmptyState>
           ) : (
-            <div className="grid gap-6 [grid-template-columns:repeat(auto-fill,minmax(260px,1fr))]">
-              {shown.map((e) => (
-                <ExperimentCard
-                  key={e.id}
-                  experiment={e}
-                  onOpen={() => nav.go({ screen: "experiment", experimentId: e.id })}
-                />
-              ))}
-            </div>
+            <>
+              <div className="grid gap-6 [grid-template-columns:repeat(auto-fill,minmax(260px,1fr))]">
+                {shown.map((e) => (
+                  <ExperimentCard
+                    key={e.id}
+                    experiment={e}
+                    onOpen={() => nav.go({ screen: "experiment", experimentId: e.id })}
+                  />
+                ))}
+              </div>
+              {results.algorithms.length > 0 && (
+                <section aria-labelledby="matching-algorithms" className="mt-12">
+                  <h2 id="matching-algorithms" className="mb-5 font-display text-xl font-semibold">
+                    Algorithms
+                    <span className="ml-2 text-sm font-normal text-muted">{results.algorithms.length}</span>
+                  </h2>
+                  <div className="grid gap-6 [grid-template-columns:repeat(auto-fill,minmax(220px,1fr))]">
+                    {results.algorithms.map((a) => (
+                      <div key={`${a.experimentId}/${a.id}`} className="flex flex-col gap-1.5">
+                        <span className="truncate text-xs text-muted">{titles.get(a.experimentId)}</span>
+                        <AlgorithmCard
+                          algorithm={a}
+                          onOpen={() =>
+                            nav.go({ screen: "algorithm", experimentId: a.experimentId, algorithmId: a.id })
+                          }
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </>
           )}
         </div>
       </main>
