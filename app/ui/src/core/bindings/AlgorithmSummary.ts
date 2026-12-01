@@ -5,4 +5,8 @@ import type { Output } from "./Output";
 import type { Runtime } from "./Runtime";
 import type { ThumbnailRef } from "./ThumbnailRef";
 
-export type AlgorithmSummary = { id: string, experimentId: string, title: string, description: string, language: string, runtime?: Runtime, output?: Output, motion?: Motion, tags: Array<string>, thumbnail?: ThumbnailRef, runnable: boolean, issues: Array<Issue>, };
+export type AlgorithmSummary = { id: string, experimentId: string, title: string, description: string, language: string, runtime?: Runtime, output?: Output, motion?: Motion, tags: Array<string>, thumbnail?: ThumbnailRef, runnable: boolean, 
+/**
+ * Tools the build or run command needs that are not installed.
+ */
+missingTools: Array<string>, issues: Array<Issue>, };

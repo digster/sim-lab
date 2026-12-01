@@ -139,6 +139,7 @@ function alg(
       tags: [],
       thumbnail: THUMBS[id] ? { algorithmId: id, version: "1" } : undefined,
       runnable: true,
+      missingTools: [],
       issues: [],
       ...extra,
     },

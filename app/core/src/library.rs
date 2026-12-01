@@ -58,6 +58,8 @@ pub struct Algorithm {
     pub manifest: Option<AlgorithmManifest>,
     pub issues: Vec<Issue>,
     pub thumbnail: Option<PathBuf>,
+    /// Commands a native algorithm needs that are not on the login PATH.
+    pub missing_tools: Vec<String>,
 }
 
 impl Library {
@@ -189,6 +191,7 @@ impl Algorithm {
             Err(e) => (None, vec![Issue::error("manifest", e.to_string())]),
         };
         let thumbnail = find_thumbnail(dir, manifest.as_ref());
+        let missing_tools = manifest.as_ref().map(crate::runner::missing_tools).unwrap_or_default();
         if manifest.is_some() && thumbnail.is_none() {
             issues.push(Issue::warning(
                 "thumbnail",
@@ -201,6 +204,7 @@ impl Algorithm {
             manifest,
             issues,
             thumbnail,
+            missing_tools,
         }
     }
 
@@ -250,6 +254,7 @@ impl Algorithm {
                 version: self.thumbnail_version(),
             }),
             runnable: self.runnable(),
+            missing_tools: self.missing_tools.clone(),
             issues: self.issues.clone(),
         }
     }
@@ -312,6 +317,8 @@ pub struct AlgorithmSummary {
     #[ts(optional)]
     pub thumbnail: Option<ThumbnailRef>,
     pub runnable: bool,
+    /// Tools the build or run command needs that are not installed.
+    pub missing_tools: Vec<String>,
     pub issues: Vec<Issue>,
 }
 
@@ -498,6 +505,20 @@ mod tests {
             "missing thumbnail is a warning"
         );
         assert!(detail.summary.runnable, "warnings do not block running");
+    }
+
+    #[test]
+    fn native_algorithms_report_missing_tools() {
+        let native = "title = \"N\"\nlanguage = \"zig\"\nruntime = \"native\"\noutput = \"frames\"\nfiles = [\"main.zig\"]\nrun = \"zig-not-installed run main.zig\"\n";
+        let root = tree(&[
+            ("exp/experiment.toml", "title = \"Exp\""),
+            ("exp/alg/algorithm.toml", native),
+            ("exp/alg/main.zig", ""),
+        ]);
+        let lib = Library::scan(root.path()).unwrap();
+        let summary = lib.algorithm("exp", "alg").unwrap().summary("exp");
+        assert_eq!(summary.missing_tools, ["zig-not-installed"]);
+        assert!(summary.runnable, "a missing tool is not a manifest error");
     }
 
     #[test]
