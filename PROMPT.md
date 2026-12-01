@@ -35,3 +35,4 @@
 - Yes, do both
 - Yes, do both
 - Keep working on the rest of the plan.
+- Merge and push
