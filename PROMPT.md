@@ -25,3 +25,9 @@
 - I will check out the branch to my Mac and then I will start the session again.
 - Wait, but why was the commit blocked?
 - Yes, try again now.
+
+## 2026-12-01 (session on the Mac; local date 2026-11-30)
+
+- Continue the Sim Lab work from the cloud session. Read memory/2026-12-01.md and docs/PLAN.md first. Then build and run the P0 prototype on this Mac. Check each of the four pass criteria in the note, and tell me which passed and which failed before starting anything else. Ask me before installing any missing tools.
+- Is there a reason you are asking me for commit approval while working? You should commit as required. Also, I want to suggest an alternative to screen recording. You could always save the output to an image and inspect it if required.
+- (Screenshot of `git log` showing `Claude-Session:` footers on the cloud session's commits.) Also, you can break up the commits as required. You don't have to put everything in the same commit (unless it makes sense). Also avoid these claude session footers in the commit messages.
