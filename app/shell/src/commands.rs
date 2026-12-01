@@ -57,7 +57,8 @@ pub struct OpenResult {
     /// Shown above the output when it is not running.
     #[ts(optional)]
     pub message: Option<String>,
-    /// True when dragging orbits a camera (mesh shaders).
+    /// True when dragging orbits a camera (mesh shaders, or a `[shader]`
+    /// camera).
     pub camera: bool,
 }
 
@@ -165,7 +166,10 @@ fn open_blocking(app: &AppHandle, experiment: String, algorithm: String) -> Resu
             let values = defaults(&manifest.params);
             let started = std::time::Instant::now();
             match compositor.load_shader(request, sources, manifest.params.clone(), options, values) {
-                Ok(camera) => {
+                Ok(mesh) => {
+                    // Mesh shaders always orbit; full-screen shaders that set up
+                    // a camera in [shader] (ray marchers) orbit too.
+                    let camera = mesh || manifest.shader.is_some();
                     events::console(
                         app,
                         Level::Info,

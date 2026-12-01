@@ -1,0 +1,52 @@
+title = "Sum of Sines"
+description = "Directional sine waves summed into a height field and ray-marched per pixel. The simplest wave model: smooth, rounded crests."
+language = "wgsl"
+runtime = "shader"
+output = "surface"
+files = ["waves.wgsl"]
+tags = ["graphics", "water"]
+order = 1
+
+[shader]
+camera = { distance = 14.0, pitch = 14.0, yaw = 20.0, target = [0.0, 0.0, 0.0] }
+
+[[params]]
+name = "amplitude"
+label = "Amplitude"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.35
+step = 0.01
+
+[[params]]
+name = "wavelength"
+label = "Wavelength"
+type = "float"
+min = 1.0
+max = 20.0
+default = 7.0
+step = 0.1
+
+[[params]]
+name = "speed"
+label = "Time scale"
+type = "float"
+min = 0.0
+max = 3.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "waves"
+label = "Waves"
+type = "int"
+min = 1
+max = 12
+default = 8
+
+[[params]]
+name = "deep"
+label = "Deep colour"
+type = "color"
+default = "#062a45"

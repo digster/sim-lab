@@ -1,0 +1,4 @@
+title = "Water Rendering"
+description = "Ways to simulate and shade a water surface, from layered sine waves to game-style renderers."
+tags = ["graphics"]
+cover = "gerstner-waves"

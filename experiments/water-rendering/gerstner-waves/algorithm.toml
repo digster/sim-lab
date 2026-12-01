@@ -1,0 +1,62 @@
+title = "Gerstner Waves"
+description = "Trochoidal (Gerstner) waves displace a grid mesh: points move in circles, so crests sharpen and troughs flatten, as in many game water renderers. Drag to orbit, scroll to zoom."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["water.vert", "water.frag", "sky.frag"]
+tags = ["graphics", "water"]
+order = 2
+
+[shader]
+grid = 400
+size = 400.0
+background = "sky.frag"
+camera = { distance = 34.0, pitch = 16.0, yaw = 30.0, target = [0.0, 0.0, 0.0], fov = 50.0 }
+
+[[params]]
+name = "steepness"
+label = "Steepness"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.65
+step = 0.01
+
+[[params]]
+name = "wavelength"
+label = "Wavelength"
+type = "float"
+min = 4.0
+max = 60.0
+default = 22.0
+step = 0.5
+
+[[params]]
+name = "speed"
+label = "Time scale"
+type = "float"
+min = 0.0
+max = 3.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "sunHeight"
+label = "Sun height"
+type = "float"
+min = 3.0
+max = 80.0
+default = 18.0
+step = 1.0
+
+[[params]]
+name = "deep"
+label = "Deep colour"
+type = "color"
+default = "#022036"
+
+[[params]]
+name = "foam"
+label = "Crest foam"
+type = "bool"
+default = true
