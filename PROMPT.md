@@ -32,3 +32,4 @@
 - Is there a reason you are asking me for commit approval while working? You should commit as required. Also, I want to suggest an alternative to screen recording. You could always save the output to an image and inspect it if required.
 - (Screenshot of `git log` showing `Claude-Session:` footers on the cloud session's commits.) Also, you can break up the commits as required. You don't have to put everything in the same commit (unless it makes sense). Also avoid these claude session footers in the commit messages.
 - You can strip them, commit to the local branch and then merge to main since we don't have a main yet and then we can push main. After that, just create a new branch if you want, and we'll continue from there.
+- Yes, do both
