@@ -10,11 +10,11 @@ language = "rust"
 runtime = "native"
 build = "cargo build --release"        # optional; run in the algorithm folder
 run = "./target/release/water"         # required; run in the algorithm folder
-output = "surface"                     # surface | frames | image
+output = "surface"                     # surface | frames | image | video
 files = ["src/main.rs", "src/water.wgsl", "Cargo.toml"]
 ```
 
-Commands run through `sh -c` in the algorithm's folder, with your login shell's `PATH`. Missing tools (the first word of `build` or `run`) are shown on the algorithm's card. The build runs every time the algorithm opens (incremental builds are quick) and has a 10-minute limit.
+Commands run through `sh -c` in the algorithm's folder, with your login shell's `PATH`. Missing tools (the first word of `build` or `run`, and ffmpeg for `video`) are shown on the algorithm's card. The build runs every time the algorithm opens (incremental builds are quick) and has a 10-minute limit; two opens of the same algorithm close together build one after the other, never at once.
 
 ## Environment
 
@@ -70,9 +70,23 @@ Create the file at `SIMLAB_FRAMES` with a 32-byte header and two RGBA8 buffers (
 
 Write PNG files into `SIMLAB_OUT`; the newest one is shown. The program may exit when done.
 
+### `video`: clips played on a loop
+
+For simulations too slow to watch live: render every frame first, as long as that takes, and write a clip (`.mp4`, `.mov`, `.m4v`, `.webm` or `.mkv`) into `SIMLAB_OUT`. The app shows "Rendering…" until the first clip is there, then plays the newest clip on a loop at its own frame rate (decoded with ffmpeg, scaled to at most 1920 px on the longer side), pausing with the output. A clip is played once its size stops changing; writing it under another name and renaming it when done is safer still. The program may exit when done, and the clip keeps playing. A newer clip replaces the one playing.
+
+Python: `simlab.connect().video(width, height, fps=30)` writes `clip.mp4.partial` with ffmpeg and renames it to `clip.mp4` on close:
+
+```python
+with lab.video(640, 360, fps=30) as clip:
+    for i in range(90):
+        clip.write(render(i))        # (height, width, 3 or 4) uint8, like frames
+```
+
+The **Python program (video clip)** template does this.
+
 ## Lifecycle
 
-Opening the algorithm runs `build` (output in the console), then `run`. Restart stops and re-runs. Leaving the screen, opening another algorithm or quitting the app closes stdin, then sends SIGTERM to the program's process group, then SIGKILL after a second. A program that exits on its own shows its exit status in the console.
+Opening the algorithm runs `build` (output in the console), then `run`. Restart stops and re-runs, with the current parameter values in `SIMLAB_PARAMS` (for video output, that renders the clip again). Leaving the screen, opening another algorithm or quitting the app closes stdin, then sends SIGTERM to the program's process group, then SIGKILL after a second. A program that exits on its own shows its exit status in the console.
 
 Saving one of the files the manifest lists (in the code pane or any editor) stops the program, rebuilds and restarts it with the current parameter values. Changes to other files in the folder (lock files, build output in `target/`, `.venv/`, `build/`) never restart it.
 
