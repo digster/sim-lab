@@ -99,3 +99,35 @@ The algorithm screen's Escape (leave focus mode, then go back) must ignore keys 
 ## Biome cannot see a control passed as children
 
 `lint/a11y/noLabelWithoutControl` flags a `<label>` that wraps `{children}`, even when the child is an input. Give the control an id and the label `htmlFor` (the dialogs' `Field` passes ids to a render function), which also lets the hint be tied with `aria-describedby`.
+
+## Anything painted behind a pane hides the native output
+
+The native layer shows through the page only where nothing is painted. A background on any ancestor of an output pane (a column's `bg-*`, a grid used as a divider via `gap-px` over a coloured background) fills the cut-out and covers the layer completely. Geometry checks still pass and input still reaches the output; only a pixel check of the composited window notices. Draw separators as their own elements in the gaps, never as backgrounds behind panes.
+
+## A canvas hands over its drawing once
+
+`canvas.transferControlToOffscreen()` can be called once per `<canvas>`. React's StrictMode runs effects twice in development, and restarts need a fresh worker, so `WebSketch` creates the canvas inside its effect and removes it in the cleanup instead of rendering it with JSX.
+
+## Effects run in declaration order
+
+Within a component, React runs effects in the order they are declared, custom hooks included. `useOutput` opens its algorithm in an effect, and opening logs straight away (the mock synchronously), so the algorithm screen subscribes to the console before calling `useOutput`.
+
+## `false` is not "no children"
+
+`{cond && <X/>}` renders `false`, and `children ?? fallback` keeps the `false`, hiding the fallback. Pass `undefined` (a ternary) when "nothing" should mean "use the default".
+
+## Equal panes need equal borders
+
+Linked cameras send the same pixel coordinates to both panes of a comparison, so the panes must be the same size. A border on only one column (`first:border-l-0`) makes it a pixel narrower. A 1 px grid gap keeps the columns equal.
+
+## Vite's dev client runs inside workers
+
+In development Vite injects its client into worker modules too, and it logs `[vite] connected.`. The sketch worker drops lines starting with `[vite]` so they do not appear as the sketch's output.
+
+## ffmpeg creates the output file when recording starts
+
+A check that waits for "a new MP4" after pressing Stop finds nothing new: the file appeared at Start and is completed after Stop. Watch for the file across the whole start–stop sequence, then wait until ffprobe can read it.
+
+## The wave equation's checkerboard mode
+
+The two-buffer height field (each cell moves toward its four neighbours' average) carries a period-2 checkerboard mode that sharp drops excite. Central-difference slopes cancel it; a ±1-cell Laplacian amplifies it into visible cross-hatching. Measure curvature two cells out (the Height-Field Ripples caustics do).

@@ -1,6 +1,6 @@
 # Architecture
 
-The plan and its reasoning are in [docs/PLAN.md](docs/PLAN.md). This file describes what is built: milestones M0 to M3.
+The plan and its reasoning are in [docs/PLAN.md](docs/PLAN.md). This file describes what is built: milestones M0 to M4.
 
 ## Big picture
 
@@ -33,13 +33,25 @@ The page leaves the output pane transparent (`html.native` and the pane's box-sh
 
 Coordinates: the page reports CSS pixels from the viewport's top-left. Tauri's default title bar makes the web view full size, and WebKit starts the page below the title bar (`obscuredContentInsets`), so `NativeLayer::page_rect_to_webview` adds that inset before converting to AppKit coordinates. See LEARNINGS.md.
 
+Nothing may be painted behind a pane: a background on any ancestor fills the cut-out and hides the layer, which only a pixel check notices (the comparison's column divider is drawn in the gap for this reason).
+
+## Output slots
+
+Everything about an output lives in a slot (`state::Slot`, `SLOTS = 2`): slot 0 is the algorithm screen's pane, slot 1 a comparison's second pane. Each slot has its own native view and `CAMetalLayer`, its own wgpu surface and content in the compositor (one device for both), its own request numbering, status, program host, shared-surface grant and rendezvous name (`dev.simlab.surface.<pid>` and `….1`), so a shader, a native program or a web sketch can sit in either. Commands that act on an output take an optional `slot` (default 0); `console` and `status` events carry theirs. Thumbnails, snapshots and recordings are of slot 0.
+
+In the interface, `useOutput(core, slot, …)` (`app/ui/src/screens/useOutput.tsx`) is one output's logic; the algorithm screen uses one, or two side by side when the route has `compare`. Linked cameras send a pointer event to both slots; the comparison's panes are kept exactly the same size so the same pixels mean the same place.
+
+## The web runtime
+
+A `web` algorithm runs in the interface, not the core. `open_algorithm` records it as open, tells the compositor to step aside (`ShowExternal`: draw nothing, report no status) and returns the entry module. `WebSketch` makes a fresh `<canvas>` per run, hands it to a module worker (`app/ui/src/web/sketch-worker.ts`) as an `OffscreenCanvas`, and the worker imports the sketch from `lab://localhost/web/<exp>/<alg>/<file>` (listed files only, CORS allowed, never cached; relative imports land there too). The worker runs the frame loop, captures `console`, locates errors in the sketch's files (`web/locate.ts`) and measures frame rate; the interface sends those to the core (`web_status`, `web_console`), which emits them like any output's, so status and logs have one path and the smoke check can see them. Thumbnails and snapshots of a sketch send the canvas as PNG in the raw request body. Contract: [docs/web-runtime.md](docs/web-runtime.md).
+
 ## Native programs
 
-`program.rs` hosts one program at a time: it runs the build (`simlab_core::runner`, own process group, login-shell `PATH`, 10-minute limit), prepares the output, and starts the program with the contract in [docs/native-programs.md](docs/native-programs.md).
+`program.rs` hosts one program per output slot: it runs the build (`simlab_core::runner`, own process group, login-shell `PATH`, 10-minute limit), prepares the output, and starts the program with the contract in [docs/native-programs.md](docs/native-programs.md).
 
 | Output | Mechanism | App side |
 |--------|-----------|----------|
-| `surface` | Two IOSurfaces per generation, handed over by the Mach rendezvous the app registers at startup (`start_rendezvous` in `main.rs`, grant in `AppState::grant`). The program announces finished buffers on stdout. | `Active::Shared`: wraps each generation's surfaces as textures, shows the last finished buffer; a debounced resizer allocates a new generation when the pane changes size. |
+| `surface` | Two IOSurfaces per generation, handed over by the Mach rendezvous the app registers at startup, one name per slot (`start_rendezvous` in `main.rs`, grant in `Slot::grant`). The program announces finished buffers on stdout. | `Active::Shared`: wraps each generation's surfaces as textures, shows the last finished buffer; a debounced resizer allocates a new generation when the pane changes size. |
 | `frames` | A frame file (32-byte header, two RGBA8 buffers) in the temp folder. | `Active::Frames`: reads the announced buffer with `pread` and uploads it. |
 | `image` | PNGs in a temp folder. | A poller shows the newest. |
 
@@ -73,15 +85,17 @@ The shader runtime keeps two depth buffers (by size, most recent first), because
 
 ## Threads
 
-- **Main thread**: AppKit and WebKit. The native view lives in a main-thread-local slot (`with_layer`); others reach it with `run_on_main_thread`.
-- **Compositor thread** (`compositor.rs`): owns the wgpu device and the surface made from the layer. Other threads send it `Command`s over a channel; GPU objects never leave the thread. It blocks on the channel when no pane is visible or a paused pane has nothing new to draw; otherwise FIFO presentation paces it to the display. Occluded windows get no drawables (wgpu checks `occlusionState`), so it sleeps briefly and keeps handling commands.
+- **Main thread**: AppKit and WebKit. The native views live in a main-thread-local list (`with_slot_layer`); others reach them with `run_on_main_thread`.
+- **Compositor thread** (`compositor.rs`): owns the wgpu device and one surface per slot's layer; each turn it presents every slot with something to draw. Other threads send it `Command`s over a channel; GPU objects never leave the thread. It blocks on the channel when no pane is visible or a paused pane has nothing new to draw; otherwise FIFO presentation paces it to the display. Occluded windows get no drawables (wgpu checks `occlusionState`), so it sleeps briefly and keeps handling commands.
 - **Command workers**: `open_algorithm`, `capture_thumbnail`, `save_snapshot`, `start_recording`, `stop_recording` and `restart` are async commands that block on the compositor or a process in `spawn_blocking`, never on the main thread.
 - **Library watcher** (`library-watcher`): debounces file-system events and runs the rescan and `library-changed` emit.
 - **Recording**: `video-encoder` writes frames into ffmpeg; `recording-finish` waits for ffmpeg after a stop, off the compositor thread.
+- **Rendezvous** (`rendezvous-0`, `rendezvous-1`): answer native programs' requests for their slot's shared surfaces.
+- **Sketch workers** (in the web view): one per running web sketch.
 
 ### Ordering of opens
 
-Opens compile on worker threads, so a slow compile could finish after a newer open. Every open and close takes a number from `AppState::request`; the compositor drops `LoadShader` and `Clear` commands whose number is no longer current.
+Opens compile on worker threads, so a slow compile could finish after a newer open. Every open and close takes a number from its slot's `request`; the compositor drops `LoadShader`, `Clear` and program commands whose number is no longer current for their slot.
 
 ## The shader runtime (`app/render/src/shader.rs`)
 
@@ -90,7 +104,7 @@ Compilation goes through naga directly (wgpu's `glsl` and `naga-ir` features) so
 ## Data flow
 
 1. The gallery calls `list_experiments`; the core scans `experiments/` (`Library::scan`). Broken manifests become `Issue`s on their card, never a failed scan. The overview also lists every algorithm, which the gallery's search covers (`app/ui/src/lib/search.ts`).
-2. Opening an algorithm: the interface calls `open_algorithm`; the shell reads the sources, sends `LoadShader` with the parameter defaults, and emits a console line with the compile result.
+2. Opening an algorithm: the interface calls `open_algorithm` (with a slot); the shell reads the sources, sends `LoadShader` with the parameter values, and emits a console line with the compile result. Native programs build and start; web sketches start in the interface.
 3. The interface sends `pane_rect`, `pointer` (drawable pixels), `set_params` (coerced to the specs by the core), `set_paused`, `restart`, `capture_thumbnail`, `save_source`, `save_snapshot`, `start_recording` / `stop_recording`.
 4. The compositor emits `status` (state, fps, frame time) twice a second, and right away (without a frame rate) when the state changes; the shell emits `console` lines, `library-changed` and `recording`.
 5. Thumbnails are files in the algorithm folder, served by `lab://localhost/thumbnail/<exp>/<alg>?v=<mtime>`; only files the library knows are served.
@@ -115,12 +129,12 @@ Rust types the interface sees derive `ts_rs::TS`. `cargo test` writes them to `a
 |-------|-------|----------------|
 | Core unit tests | `app/core` | Manifest parsing/validation, library scan, parameter coercion, templates, saving, the watcher (one report per burst), pacing and encoding with the real ffmpeg (skipped without it) |
 | GPU tests | `app/render/tests` | Shaders compile and render as expected; errors map to user lines; seeds match references; shader templates render; the grabber returns frames in order |
-| Shell unit tests | `app/shell` | Thumbnails, `lab://` parsing, request numbering |
-| Interface unit tests | `app/ui/src/**/*.test.ts(x)` | Navigation, formatting, controls, search, minimal editor changes |
-| End-to-end | `app/ui/e2e` | Screens and flows in Chrome against the mock core; `lab.spec.ts`: editing and re-runs, outside edits, search, the New dialogs, captures |
+| Shell unit tests | `app/shell` | Thumbnails, `lab://` parsing (thumbnails and sketch files), request numbering per slot |
+| Interface unit tests | `app/ui/src/**/*.test.ts(x)` | Navigation, formatting, controls, search, minimal editor changes, sketch error locations |
+| End-to-end | `app/ui/e2e` | Screens and flows in Chrome against the mock core; `lab.spec.ts`: editing and re-runs, outside edits, search, the New dialogs, captures, web sketches (in a real worker), comparisons |
 | Runner tests | `app/core/src/runner.rs` | Build output, time limits, crashes, stdin, killing the whole process tree |
 | SDK tests | `sdk/rust/tests`, `sdk/python/tests` | Rendezvous with two surfaces; frame files across Rust, Python and C |
-| Smoke check | `SIMLAB_SMOKE=1` | The real app: display-rate output, pane alignment by geometry and pixels, input, hiding, recording a mesh shader; live editing on a scaffolded experiment (edit on disk, broken edit kept, `save_source`), a recording decoded back to the shader's colour, a snapshot; then the Rust and Python seeds build, animate and follow forwarded drags |
+| Smoke check | `SIMLAB_SMOKE=1` | The real app: display-rate output, pane alignment by geometry and pixels, input, hiding, recording a mesh shader; live editing on a scaffolded experiment (edit on disk, broken edit kept, `save_source`), a recording decoded back to the shader's colour, a snapshot; the web seed running in WKWebView and captured; a comparison of a shader and a native program (both layers aligned by geometry and pixels, linked drag, exit); then the Rust and Python seeds build, animate and follow forwarded drags |
 
 ## The P0 prototype (`prototype/`)
 

@@ -4,12 +4,13 @@ A Mac desktop lab for trying out algorithms, materials, graphics effects and sim
 
 ## Status
 
-Milestones M0 to M3 of [the plan](docs/PLAN.md) are built: the three screens, the `shader` runtime on a native Metal surface, native programs in any language (GPU programs sharing the app's surface, CPU programs sending frames, still images), parameters, thumbnails, four Water Rendering seeds (WGSL, GLSL, Rust, Python), and the lab ergonomics: editing with re-run on save, a live view of the experiments folder, search across algorithms, snapshots and video recording, and templates for new experiments and algorithms. The web runtime and side-by-side comparison (M4) are next.
+All milestones of [the plan](docs/PLAN.md) (M0 to M4) are built: the three screens; three runtimes, the `shader` runtime on a native Metal surface, native programs in any language (GPU programs sharing the app's surface, CPU programs sending frames, still images) and JavaScript sketches in the web view; parameters and thumbnails; editing with re-run on save and a live view of the experiments folder; search across algorithms; snapshots and video recording; templates for new experiments and algorithms; and side-by-side comparison of two algorithms. The seed experiment, Water Rendering, has five algorithms in WGSL, GLSL, Rust, Python and JavaScript.
 
 - Plan: [docs/PLAN.md](docs/PLAN.md)
 - Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 - Writing shader algorithms: [docs/shader-runtime.md](docs/shader-runtime.md)
 - Writing native programs (Rust, C/C++, Python, anything): [docs/native-programs.md](docs/native-programs.md)
+- Writing web sketches (JavaScript on a canvas): [docs/web-runtime.md](docs/web-runtime.md)
 - Pitfalls found so far: [LEARNINGS.md](LEARNINGS.md)
 - The P0 prototype that proved the native output pane: [prototype/README.md](prototype/README.md)
 
@@ -44,7 +45,7 @@ pnpm --dir app/ui dev
 
 ## Add an experiment
 
-**New experiment** in the gallery and **New algorithm** on an experiment's page create the folders from templates (GLSL or WGSL full-screen shader, GLSL mesh, Rust GPU program, Python frames program); each runs as soon as it is created. The same from a terminal:
+**New experiment** in the gallery and **New algorithm** on an experiment's page create the folders from templates (GLSL or WGSL full-screen shader, GLSL mesh, Rust GPU program, Python frames program, JavaScript canvas sketch); each runs as soon as it is created. The same from a terminal:
 
 ```bash
 cargo run -q -p simlab-core --bin simlab-new -- experiment "Reaction Diffusion" --tag simulation
@@ -77,6 +78,7 @@ Manifests are validated strictly: unknown keys, missing files, bad parameter ran
 - **Edit** any file the manifest lists in the code pane and press ⌘S: the algorithm re-runs with the current parameter values. Edits saved from another editor re-run it too. A shader keeps its clock and camera across re-runs, and when an edit does not compile, the last version that did keeps running under an error banner. Unsaved edits are kept per algorithm until the app quits; **Revert** drops them.
 - **Snapshot** saves the output as a PNG and **Record** saves an MP4 (60 fps, at most 1920 px on the longer side; needs ffmpeg). Both go to `~/Pictures/Sim Lab/`, or to `SIMLAB_CAPTURES`.
 - **Search** in the gallery covers experiments and algorithms (titles, descriptions, languages, tags).
+- **Compare** two algorithms of an experiment side by side: pick one in **Compare with…** on the output toolbar. Each keeps its own parameters; pause, restart and (linked) camera drags apply to both. Escape or **Exit comparison** returns to the code.
 
 ## Tests
 
@@ -86,7 +88,7 @@ Everything at once (Rust format, lint and tests; Python SDK tests; interface lin
 scripts/check.sh
 ```
 
-Add `--smoke` to also run the desktop app's smoke check, which opens the real window for about a minute: it verifies the native output pane by geometry and by pixels, then live editing, recording and snapshots on a temporary experiment it removes afterwards, then the native seeds:
+Add `--smoke` to also run the desktop app's smoke check, which opens the real window for about a minute and a half: it verifies the native output pane by geometry and by pixels, then live editing, recording and snapshots on a temporary experiment it removes afterwards, the web seed, a side-by-side comparison of a shader and a native program, and the native seeds:
 
 ```bash
 scripts/check.sh --smoke

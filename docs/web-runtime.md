@@ -1,0 +1,50 @@
+# Web sketches
+
+An algorithm with `runtime = "web"` is a JavaScript module the app runs in the interface's web view, drawing on a canvas that fills the output pane. It suits quick 2D sketches and visualisations of an algorithm's state; for full-speed GPU work use the `shader` runtime or a native program.
+
+```toml
+title = "Height-Field Ripples"
+language = "javascript"
+runtime = "web"
+output = "canvas"
+files = ["main.js", "waves.js"]   # the first .js or .mjs file is the entry module
+```
+
+**New algorithm → JavaScript canvas sketch** (or `simlab-new algorithm <experiment> <title> --template js-canvas`) makes one that runs as created.
+
+## The module
+
+The entry module exports any of these; the app calls them:
+
+| Export | When |
+|--------|------|
+| `setup(lab)` | Once, before the first frame. May be `async` (load data first). |
+| `draw(lab)` | Every display frame while running. |
+| `resize(lab)` | After the canvas changed size (the pane was resized). |
+| `pointer(event, lab)` | For each pointer event: `{ kind, x, y, buttons, delta }`, `kind` one of `down`, `move`, `up`, `leave`, `wheel`; `x`, `y` in canvas pixels. |
+
+It must export `draw` or `setup`. Other listed files can be imported by relative path (`import { HeightField } from "./waves.js"`), and fetched (`await fetch("./data.json")`); files the manifest does not list cannot.
+
+## `lab`
+
+| Field | |
+|-------|---|
+| `canvas` | The `OffscreenCanvas`, sized to the pane in device pixels. |
+| `ctx` | A 2D context, made on first use. For WebGL or WebGPU, call `lab.canvas.getContext(...)` in `setup` instead (a canvas has one kind of context). |
+| `width`, `height` | The canvas size in pixels. |
+| `pixelRatio` | Device pixels per CSS pixel (2 on a Retina display); multiply line widths by it. |
+| `time`, `delta`, `frame` | Seconds since start, seconds since the last frame, frames drawn. Time stops while paused. |
+| `params` | The parameters' current values by name, as the manifest's `[[params]]` declare them. |
+| `pointer` | `{ x, y, down, inside }`, updated before `pointer(...)` is called. |
+
+## Where it runs, and what that means
+
+The module runs in a dedicated worker, not in the page: a slow or looping sketch cannot freeze the interface, Pause and Restart always work (Restart starts a fresh worker), and the sketch has no access to the page or the app's own commands. Workers have no DOM: draw on `lab.canvas`, and use `OffscreenCanvas` for scratch images.
+
+- **Logs:** `console.log`, `info`, `warn`, `error` go to the app's console (at most 200 lines a second).
+- **Errors:** an exception (or a module that does not load) stops the sketch and shows `file:line:column: message` over the pane and in the console. Save a fix and it runs again.
+- **Editing:** saving a listed file re-runs the sketch in a fresh worker with the current parameter values.
+- **Snapshots and thumbnails** capture the canvas. **Recording** is for GPU output and is not available for web sketches.
+- **Frame time** in the status bar is the time `draw` took.
+
+JavaScript only for now; TypeScript would need a compile step the runtime does not have.

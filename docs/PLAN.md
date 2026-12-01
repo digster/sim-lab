@@ -201,7 +201,7 @@ Library versions get checked against current documentation when scaffolding star
 
 **M3. Lab ergonomics.** Done (2026-12-01); edits re-run on save from any editor (a folder watcher), and a shader edit that fails keeps the last good version running. Parameters panel generated from the manifest. Edit code and re-run. Frame-time readout. Snapshot and recording. Search and tags. A scaffold command for new experiments and algorithms.
 
-**M4. Reach.** The `web` runtime for quick JavaScript sketches. Side-by-side comparison of two algorithms.
+**M4. Reach.** Done (2026-12-01); sketches run in a worker on an OffscreenCanvas, and a comparison runs each algorithm in its own output slot (native layer, surface, program), so a shader can sit beside a native program. Recording is for GPU output only. The `web` runtime for quick JavaScript sketches. Side-by-side comparison of two algorithms.
 
 ## 10. Testing
 
