@@ -1,7 +1,8 @@
 //! Where snapshots and recordings go, and what they are called.
 //!
-//! `SIMLAB_CAPTURES`, else `~/Pictures/Sim Lab/`. Names read like macOS's
-//! own screenshots: `Gerstner Waves 2026-12-01 at 14.03.27.png`.
+//! `SIMLAB_CAPTURES`, else `~/Pictures/Sim Lab/` (the smoke check uses its
+//! own output folder). Names read like macOS's own screenshots:
+//! `Gerstner Waves 2026-12-01 at 14.03.27.png`.
 
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -10,6 +11,9 @@ use std::time::SystemTime;
 pub fn dir() -> PathBuf {
     if let Some(path) = std::env::var_os("SIMLAB_CAPTURES") {
         return PathBuf::from(path);
+    }
+    if crate::smoke::enabled() {
+        return crate::smoke::output_dir().join("captures");
     }
     let home = std::env::var_os("HOME").map_or_else(|| PathBuf::from("."), PathBuf::from);
     home.join("Pictures").join("Sim Lab")

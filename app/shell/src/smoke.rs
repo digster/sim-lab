@@ -7,7 +7,13 @@
 //!    (WebKit's own snapshot of the page, with its transparent hole, is
 //!    layered over the captured output at the layer's AppKit frame);
 //! 3. a drag in the pane reaches the compositor (the camera orbits);
-//! 4. leaving the screen hides the layer.
+//! 4. leaving the screen hides the layer;
+//! 5. live editing, on a temporary experiment made with the scaffold (and
+//!    removed afterwards): an edit on disk re-runs the shader, a broken
+//!    edit keeps the last good version, a save through `save_source`
+//!    re-runs it; recording makes an MP4 and a snapshot a PNG (in
+//!    `<SIMLAB_SMOKE_DIR>/captures`, never `~/Pictures`);
+//! 6. the native seeds build, run and follow forwarded drags.
 //!
 //! No Screen Recording permission is needed: every image comes from the app
 //! itself. Results and images go to `SIMLAB_SMOKE_DIR` (default
@@ -31,7 +37,7 @@ use tauri::{AppHandle, Manager};
 use crate::compositor::Command;
 use crate::events::RunState;
 use crate::native_layer::{LayerReport, with_layer};
-use crate::state::AppState;
+use crate::state::{AppState, sdk_root};
 
 const EXPERIMENT: &str = "Water Rendering";
 const ALGORITHM: &str = "Gerstner Waves";
@@ -44,6 +50,13 @@ const NATIVE: &[(&str, Duration)] = &[
 
 pub fn enabled() -> bool {
     std::env::var_os("SIMLAB_SMOKE").is_some()
+}
+
+/// Where results and images go.
+pub fn output_dir() -> PathBuf {
+    std::env::var_os("SIMLAB_SMOKE_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("smoke-output"))
 }
 
 #[derive(Debug, Serialize)]
@@ -83,10 +96,10 @@ pub fn spawn(app: AppHandle) {
     std::thread::Builder::new()
         .name("smoke".into())
         .spawn(move || {
-            let dir = std::env::var_os("SIMLAB_SMOKE_DIR")
-                .map(PathBuf::from)
-                .unwrap_or_else(|| PathBuf::from("smoke-output"));
+            let dir = output_dir();
             let _ = std::fs::create_dir_all(&dir);
+            // Captures from an earlier run would satisfy this run's checks.
+            let _ = std::fs::remove_dir_all(crate::captures::dir());
             set_floating(&app, true);
             let mut report = run(&app, &dir);
             set_floating(&app, false);
@@ -169,6 +182,13 @@ fn click(app: &AppHandle, label: &str) {
     if let Some(window) = app.get_webview_window("main") {
         let label = label.replace('"', "\\\"");
         let _ = window.eval(format!("document.querySelector('[aria-label=\"{label}\"]')?.click()"));
+    }
+}
+
+/// Runs a command through the page, as the interface does.
+fn invoke(app: &AppHandle, command: &str, args: &serde_json::Value) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.eval(format!("window.__TAURI_INTERNALS__.invoke({command:?}, {args})"));
     }
 }
 
@@ -365,6 +385,27 @@ fn run(app: &AppHandle, dir: &Path) -> Report {
         );
     }
 
+    // 3b. Recording a mesh shader: the recording draws at its own (even)
+    //     size between display frames, with its own depth buffer.
+    if let Some(compositor) = state.compositor.get()
+        && simlab_core::runner::find_program("ffmpeg").is_some()
+    {
+        let path = dir.join("smoke-gerstner.mp4");
+        let started = compositor.start_recording(path.clone());
+        std::thread::sleep(Duration::from_millis(1000));
+        let finished = compositor.stop_recording();
+        let frame = decode_frame(&path, 0.5);
+        let lively = frame.as_ref().is_some_and(|f| brightness_spread(f) > 60);
+        if let Some(frame) = &frame {
+            report.keep(dir, "smoke-gerstner-recording.png", frame);
+        }
+        report.check(
+            "recording a mesh shader",
+            started.is_ok() && finished.as_ref().is_ok_and(|s| (50..=80).contains(&s.frames)) && lively,
+            format!("{started:?}; {:?}", finished.map(|s| (s.frames, s.duration))),
+        );
+    }
+
     // 4. Leaving the screen hides the layer.
     click_text(app, "Experiments");
     let hidden = wait_until(Duration::from_secs(3), || {
@@ -376,7 +417,10 @@ fn run(app: &AppHandle, dir: &Path) -> Report {
         "pane rect cleared, view hidden",
     );
 
-    // 5. Native programs: built, running in their own process, animating,
+    // 5. Live editing, recording and snapshots.
+    check_editing(app, &mut report);
+
+    // 6. Native programs: built, running in their own process, animating,
     //    and steered by pointer input forwarded over stdin.
     for (name, build_time) in NATIVE {
         check_native(app, dir, &mut report, name, *build_time);
@@ -457,4 +501,241 @@ fn check_native(app: &AppHandle, dir: &Path, report: &mut Report, name: &str, bu
             "paused captures before and after a 150 pt drag",
         );
     }
+}
+
+/// The frame `seconds` into a video, decoded with ffmpeg.
+fn decode_frame(video: &Path, seconds: f32) -> Option<Image> {
+    let ffmpeg = simlab_core::runner::find_program("ffmpeg")?;
+    let png = video.with_extension("frame.png");
+    std::process::Command::new(ffmpeg)
+        .args(["-v", "error", "-y", "-ss", &seconds.to_string(), "-i"])
+        .arg(video)
+        .args(["-frames:v", "1"])
+        .arg(&png)
+        .status()
+        .ok()?;
+    let image = Image::load_png(&png).ok();
+    let _ = std::fs::remove_file(&png);
+    image
+}
+
+/// Brightest minus darkest pixel (sum of channels): a flat image is ~0.
+fn brightness_spread(image: &Image) -> u32 {
+    let lum: Vec<u32> = image
+        .rgba
+        .chunks(4)
+        .map(|p| u32::from(p[0]) + u32::from(p[1]) + u32::from(p[2]))
+        .collect();
+    lum.iter().max().unwrap_or(&0) - lum.iter().min().unwrap_or(&0)
+}
+
+/// Removes the temporary experiment however the check ends.
+struct TempExperiment(PathBuf);
+
+impl Drop for TempExperiment {
+    fn drop(&mut self) {
+        if let Err(error) = std::fs::remove_dir_all(&self.0) {
+            tracing::warn!(%error, dir = %self.0.display(), "could not remove the smoke check's experiment");
+        }
+    }
+}
+
+/// The colour at the centre of the output.
+fn centre(app: &AppHandle) -> Option<[u8; 4]> {
+    let image = capture_output(app)?;
+    image.pixel(image.width / 2, image.height / 2)
+}
+
+fn is_colour(px: Option<[u8; 4]>, rgb: [u8; 3]) -> bool {
+    px.is_some_and(|p| (0..3).all(|i| p[i].abs_diff(rgb[i]) <= 8))
+}
+
+/// Newest file with `extension` in the captures folder.
+fn newest_capture(extension: &str) -> Option<PathBuf> {
+    std::fs::read_dir(crate::captures::dir())
+        .ok()?
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|e| e == extension))
+        .max_by_key(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok())
+}
+
+/// Scaffolds a GLSL algorithm, edits it on disk and through `save_source`,
+/// then records and snapshots it.
+fn check_editing(app: &AppHandle, report: &mut Report) {
+    use simlab_core::scaffold::{Template, create_algorithm, create_experiment};
+
+    let state = app.state::<AppState>();
+    let root = state.experiments_root.clone();
+    // A run that was killed may have left its experiment behind.
+    let _ = std::fs::remove_dir_all(root.join("smoke-check"));
+    let created = create_experiment(&root, "Smoke Check", "Temporary; the smoke check removes it.", &[])
+        .and_then(|exp| create_algorithm(&root.join(&exp), "Live Edit", Template::GlslFullscreen, &sdk_root()));
+    let alg = match created {
+        Ok(alg) => alg,
+        Err(error) => {
+            report.check(
+                "the scaffold creates an experiment and algorithm",
+                false,
+                error.to_string(),
+            );
+            return;
+        }
+    };
+    let dir = root.join("smoke-check");
+    let _cleanup = TempExperiment(dir.clone());
+    let shader = dir.join(&alg).join("main.frag");
+    report.check(
+        "the scaffold creates an experiment and algorithm",
+        shader.is_file(),
+        shader.display().to_string(),
+    );
+
+    // The watcher shows it in the gallery without a Reload.
+    std::thread::sleep(Duration::from_millis(800));
+    click(app, "Open Smoke Check");
+    std::thread::sleep(Duration::from_millis(600));
+    click(app, "Open Live Edit");
+    let running = || {
+        state
+            .last_status
+            .lock()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|s| s.state == RunState::Running && s.fps > 30.0)
+    };
+    let started = wait_until(Duration::from_secs(10), running);
+    report.check(
+        "a scaffolded shader opens from the gallery and runs",
+        started,
+        format!("{:?}", state.last_status.lock().unwrap()),
+    );
+    if !started {
+        return;
+    }
+
+    let request = || state.request.load(std::sync::atomic::Ordering::SeqCst);
+    let solid = |rgb: [f32; 3]| {
+        format!(
+            "void main() {{ fragColor = vec4({:.1}, {:.1}, {:.1}, 1.0); }}\n",
+            rgb[0], rgb[1], rgb[2]
+        )
+    };
+
+    // An edit on disk, as another editor would make it, re-runs the shader.
+    let before = request();
+    let _ = std::fs::write(&shader, solid([1.0, 0.0, 0.0]));
+    let red = wait_until(Duration::from_secs(5), || {
+        request() > before && is_colour(centre(app), [255, 0, 0])
+    });
+    report.check(
+        "an edit on disk re-runs the shader",
+        red,
+        format!("centre {:?}", centre(app)),
+    );
+
+    // A broken edit: re-run, but the red version keeps running.
+    let before = request();
+    let _ = std::fs::write(&shader, "void main() { fragColor = vec4(0.0) }\n");
+    let rerun = wait_until(Duration::from_secs(5), || request() > before);
+    // A load announces its state at once (without a frame rate); the next
+    // periodic status, within half a second, measures it.
+    let kept = rerun
+        && wait_until(Duration::from_secs(2), || {
+            running() && is_colour(centre(app), [255, 0, 0])
+        });
+    report.check(
+        "a broken edit keeps the last version that compiled running",
+        kept,
+        format!(
+            "re-run {rerun}, centre {:?}, {:?}",
+            centre(app),
+            state.last_status.lock().unwrap()
+        ),
+    );
+
+    // A save through the interface's command fixes it. Orange, so a
+    // swapped red and blue anywhere below would show.
+    const ORANGE: [u8; 3] = [255, 128, 0];
+    let before = request();
+    invoke(
+        app,
+        "save_source",
+        &serde_json::json!({
+            "experiment": "smoke-check",
+            "algorithm": alg,
+            "file": "main.frag",
+            "content": solid([1.0, 0.5, 0.0]),
+        }),
+    );
+    let fixed = wait_until(Duration::from_secs(5), || {
+        request() > before && is_colour(centre(app), ORANGE)
+    });
+    report.check(
+        "saving through save_source re-runs the shader",
+        fixed,
+        format!("centre {:?}", centre(app)),
+    );
+
+    // Recording: two seconds through the interface's buttons.
+    if simlab_core::runner::find_program("ffmpeg").is_none() {
+        report.check("recording", true, "ffmpeg is not installed; skipped");
+    } else {
+        click(app, "Record video");
+        std::thread::sleep(Duration::from_millis(2000));
+        let fps_while_recording = state.last_status.lock().unwrap().as_ref().map_or(0.0, |s| s.fps);
+        click(app, "Stop recording");
+        let video = wait_until(Duration::from_secs(15), || newest_capture("mp4").is_some())
+            .then(|| newest_capture("mp4"))
+            .flatten();
+        let probe = video.as_ref().and_then(|path| {
+            let ffprobe = simlab_core::runner::find_program("ffprobe")?;
+            let out = std::process::Command::new(ffprobe)
+                .args(["-v", "error", "-select_streams", "v:0", "-count_frames"])
+                .args(["-show_entries", "stream=nb_read_frames,width,height", "-of", "csv=p=0"])
+                .arg(path)
+                .output()
+                .ok()?;
+            Some(String::from_utf8_lossy(&out.stdout).trim().to_owned())
+        });
+        // About two seconds at 60 fps (the click round trips add a little).
+        let frames = probe
+            .as_deref()
+            .and_then(|p| p.rsplit(',').next())
+            .and_then(|n| n.parse::<u32>().ok())
+            .unwrap_or(0);
+        // A decoded frame shows the shader's colour (YUV round trip: a few
+        // levels of error).
+        let decoded = video
+            .as_deref()
+            .and_then(|path| decode_frame(path, 1.0))
+            .and_then(|image| image.pixel(image.width / 2, image.height / 2));
+        let colour_ok = decoded.is_some_and(|p| (0..3).all(|i| p[i].abs_diff(ORANGE[i]) <= 12));
+        report.check(
+            "recording writes an MP4 at 60 fps without slowing the display",
+            (100..=200).contains(&frames) && fps_while_recording > 30.0 && colour_ok,
+            format!(
+                "{video:?}: {probe:?} (width,height,frames); {fps_while_recording:.0} fps while recording; \
+                 decoded centre {decoded:?}"
+            ),
+        );
+    }
+
+    // A snapshot through the interface's button.
+    click(app, "Save snapshot");
+    let png = wait_until(Duration::from_secs(5), || newest_capture("png").is_some())
+        .then(|| newest_capture("png"))
+        .flatten();
+    let image = png.as_deref().and_then(|p| Image::load_png(p).ok());
+    let snapshot_ok = image
+        .as_ref()
+        .is_some_and(|i| is_colour(i.pixel(i.width / 2, i.height / 2), ORANGE));
+    report.check(
+        "a snapshot saves the output as a PNG",
+        snapshot_ok,
+        format!("{png:?}, {:?}", image.as_ref().map(|i| (i.width, i.height))),
+    );
+
+    click_text(app, "Experiments");
+    std::thread::sleep(Duration::from_millis(300));
 }
