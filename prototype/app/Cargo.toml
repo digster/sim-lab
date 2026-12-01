@@ -1,0 +1,25 @@
+[package]
+name = "p0-app"
+version = "0.0.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2.8.0", features = [] }
+
+[dependencies]
+p0-shared = { path = "../shared" }
+tauri = { version = "2.13.0", features = [] }
+wgpu.workspace = true
+pollster.workspace = true
+bytemuck.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+objc2.workspace = true
+objc2-foundation.workspace = true
+objc2-quartz-core.workspace = true
+objc2-app-kit.workspace = true

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sim Lab · P0</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="bar">
+        <span class="brand">Sim Lab</span>
+        <span class="crumb">P0 · native output pane</span>
+        <div class="segmented" role="radiogroup" aria-label="Output source">
+          <button type="button" role="radio" data-source="shader" aria-checked="true">In-app shader</button>
+          <button type="button" role="radio" data-source="process" aria-checked="false">Separate process</button>
+        </div>
+      </header>
+
+      <aside class="code" aria-label="Code">
+        <div class="tabs"><span class="tab is-active" id="code-tab">compositor.wgsl</span></div>
+        <pre id="code"></pre>
+      </aside>
+
+      <!-- The output pane. Everything around #pane is painted opaque by the
+           pane's own box-shadow (clipped by .output); #pane itself paints
+           nothing, so the native Metal layer underneath shows through. -->
+      <main class="output">
+        <div id="pane" class="pane" aria-label="Output (native GPU surface)"></div>
+      </main>
+
+      <footer class="console" aria-label="Console">
+        <div class="console-head">Console</div>
+        <div id="console" class="console-body" aria-live="polite"></div>
+      </footer>
+    </div>
+    <script src="app.js"></script>
+  </body>
+</html>
