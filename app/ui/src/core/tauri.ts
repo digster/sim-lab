@@ -35,7 +35,8 @@ export function createTauriCore(): CoreApi {
       `lab://localhost/thumbnail/${encodeURIComponent(experiment)}/${encodeURIComponent(
         thumbnail.algorithmId,
       )}?v=${encodeURIComponent(thumbnail.version)}`,
-    openAlgorithm: (experiment, algorithm) => invoke("open_algorithm", { experiment, algorithm }),
+    openAlgorithm: (experiment, algorithm, options = {}) =>
+      invoke("open_algorithm", { experiment, algorithm, values: options.values, rerun: options.rerun }),
     closeAlgorithm: () => invoke("close_algorithm"),
     setPaneRect: (rect) => send("pane_rect", { rect }),
     sendPointer: (event) => send("pointer", { event }),
@@ -43,7 +44,19 @@ export function createTauriCore(): CoreApi {
     setPaused: (paused) => invoke("set_paused", { paused }),
     restart: () => invoke("restart"),
     captureThumbnail: () => invoke("capture_thumbnail"),
+    saveSource: (experiment, algorithm, file, content) =>
+      invoke("save_source", { experiment, algorithm, file, content }),
+    listTemplates: () => invoke("list_templates"),
+    createExperiment: (title, description, tags) => invoke("create_experiment", { title, description, tags }),
+    createAlgorithm: (experiment, title, template) =>
+      invoke("create_algorithm", { experiment, title, template }),
+    saveSnapshot: () => invoke("save_snapshot"),
+    startRecording: () => invoke("start_recording"),
+    stopRecording: () => invoke("stop_recording"),
+    revealCapture: (path) => invoke("reveal_capture", { path }),
     onConsole: (handler) => subscribe("console", handler),
     onStatus: (handler) => subscribe("status", handler),
+    onLibraryChanged: (handler) => subscribe("library-changed", handler),
+    onRecording: (handler) => subscribe("recording", handler),
   };
 }

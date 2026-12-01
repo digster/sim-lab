@@ -55,3 +55,36 @@ export function formatParam(spec: ParamSpec, value: ParamValue | undefined): str
 export function defaultParams(specs: ParamSpec[]): Record<string, ParamValue> {
   return Object.fromEntries(specs.map((s) => [s.name, s.default]));
 }
+
+/**
+ * Values for `specs` after the algorithm's manifest changed: what was set
+ * before stays (same name, same kind of value), new parameters get their
+ * defaults, removed ones are dropped.
+ */
+export function keepParams(
+  specs: ParamSpec[],
+  previous: Record<string, ParamValue>,
+): Record<string, ParamValue> {
+  return Object.fromEntries(
+    specs.map((s) => {
+      const old = previous[s.name];
+      const same = old !== undefined && typeof old === typeof s.default;
+      return [s.name, same ? old : s.default];
+    }),
+  );
+}
+
+/** Seconds as `m:ss`, for the recording timer. */
+export function formatDuration(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** Folder-name ids, as the core's scaffold makes them from titles. */
+export function slugify(title: string): string {
+  return title
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}

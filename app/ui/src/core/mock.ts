@@ -2,16 +2,25 @@
 // and for the Playwright tests. It mirrors the real core's behaviour at the
 // level the interface can see: the same data shapes, console lines and
 // status events, and errors for broken manifests. It records every call on
-// `window.__simlabMock` so tests can check what the interface sent.
+// `window.__simlabMock` so tests can check what the interface sent, and
+// lets tests change a file "on disk" (`touch`) the way another editor would.
+//
+// A shader whose code contains `#error` fails to compile, which is how tests
+// exercise compile errors.
 
+import { slugify } from "../lib/format";
 import type { CoreApi, ParamValues } from "./api";
 import type { AlgorithmDetail } from "./bindings/AlgorithmDetail";
 import type { AlgorithmSummary } from "./bindings/AlgorithmSummary";
 import type { ConsoleLine } from "./bindings/ConsoleLine";
 import type { ExperimentSummary } from "./bindings/ExperimentSummary";
+import type { LibraryChanged } from "./bindings/LibraryChanged";
 import type { OutputStatus } from "./bindings/OutputStatus";
 import type { ParamSpec } from "./bindings/ParamSpec";
+import type { RecordingEvent } from "./bindings/RecordingEvent";
 import type { SourceFile } from "./bindings/SourceFile";
+import type { Template } from "./bindings/Template";
+import type { TemplateInfo } from "./bindings/TemplateInfo";
 
 interface MockAlgorithm {
   summary: Omit<AlgorithmSummary, "experimentId">;
@@ -27,6 +36,99 @@ interface MockExperiment {
 export interface MockRecord {
   calls: { name: string; args: unknown[] }[];
   paneRect: unknown;
+  /** Changes a file as another editor would; the watcher reports it. */
+  touch?: (experiment: string, algorithm: string, file: string, content: string) => void;
+}
+
+/** The core's templates (`simlab_core::scaffold::Template`). */
+export const TEMPLATES: TemplateInfo[] = [
+  {
+    id: "glsl-fullscreen",
+    label: "GLSL fragment shader",
+    language: "glsl",
+    description: "A full-screen shader, ShaderToy style. Runs on the app's GPU surface.",
+  },
+  {
+    id: "wgsl-fullscreen",
+    label: "WGSL fragment shader",
+    language: "wgsl",
+    description: "A full-screen WGSL shader. Runs on the app's GPU surface.",
+  },
+  {
+    id: "glsl-mesh",
+    label: "GLSL mesh (vertex + fragment)",
+    language: "glsl",
+    description: "A grid mesh displaced in a vertex shader, seen through an orbit camera.",
+  },
+  {
+    id: "rust-native",
+    label: "Rust program (GPU)",
+    language: "rust",
+    description: "Its own process with its own wgpu device, drawing into a surface shared with the app.",
+  },
+  {
+    id: "python-frames",
+    label: "Python program (CPU frames)",
+    language: "python",
+    description: "Its own process (uv), sending NumPy frames to the app.",
+  },
+];
+
+/** What a new algorithm from each template looks like in the mock. */
+function fromTemplate(id: string, title: string, template: Template): MockAlgorithm {
+  const speed: ParamSpec = {
+    type: "float",
+    name: "speed",
+    label: "Speed",
+    min: 0,
+    max: 4,
+    default: 1,
+    step: 0.05,
+  };
+  switch (template) {
+    case "glsl-fullscreen":
+      return alg(id, title, "glsl", "shader", "surface", [file("main.frag", "glsl", SINES_FRAG)], [speed]);
+    case "wgsl-fullscreen":
+      return alg(
+        id,
+        title,
+        "wgsl",
+        "shader",
+        "surface",
+        [file("main.wgsl", "wgsl", "@fragment fn fs_main() {}\n")],
+        [speed],
+      );
+    case "glsl-mesh":
+      return alg(
+        id,
+        title,
+        "glsl",
+        "shader",
+        "surface",
+        [file("surface.vert", "glsl", GERSTNER_VERT), file("surface.frag", "glsl", GERSTNER_FRAG)],
+        [speed],
+      );
+    case "rust-native":
+      return alg(
+        id,
+        title,
+        "rust",
+        "native",
+        "surface",
+        [file("src/main.rs", "rust", "fn main() {}\n"), file("Cargo.toml", "toml", "[package]\n")],
+        [speed],
+      );
+    case "python-frames":
+      return alg(
+        id,
+        title,
+        "python",
+        "native",
+        "frames",
+        [file("main.py", "python", FFT_MAIN), file("pyproject.toml", "toml", "[project]\n")],
+        [speed],
+      );
+  }
 }
 
 declare global {
@@ -235,8 +337,11 @@ export function createMockCore(): CoreApi {
   if (typeof window !== "undefined") window.__simlabMock = record;
   const consoleHandlers = new Set<(line: ConsoleLine) => void>();
   const statusHandlers = new Set<(status: OutputStatus) => void>();
+  const libraryHandlers = new Set<(change: LibraryChanged) => void>();
+  const recordingHandlers = new Set<(event: RecordingEvent) => void>();
   let open: MockAlgorithm | undefined;
   let statusTimer: ReturnType<typeof setInterval> | undefined;
+  let recordingSince: number | undefined;
 
   const call = (name: string, ...args: unknown[]) => record.calls.push({ name, args });
   const log = (level: ConsoleLine["level"], source: string, text: string) => {
@@ -266,8 +371,32 @@ export function createMockCore(): CoreApi {
   };
   const overview = () => ({
     root: "~/sim-lab/experiments (mock)",
-    experiments: experiments.map((e) => e.summary),
+    experiments: experiments.map((e) => ({ ...e.summary, algorithmCount: e.algorithms.length })),
+    algorithms: experiments.flatMap((e) =>
+      e.algorithms.map((a) => ({ ...a.summary, experimentId: e.summary.id })),
+    ),
   });
+  const running = (fps: number) => {
+    status("running", fps);
+    statusTimer = setInterval(() => status("running", fps), 500);
+  };
+  /** Writes a file and reports it after the watcher's quiet period. */
+  const writeFile = (experiment: string, algorithm: string, name: string, content: string) => {
+    const a = findAlgorithm(experiment, algorithm);
+    const f = a.files.find((x) => x.name === name);
+    if (!f) throw `${name} is not one of the algorithm's files`;
+    f.content = content;
+    setTimeout(() => {
+      const change: LibraryChanged = {
+        paths: [`${experiment}/${algorithm}/${name}`],
+        affected: [{ experiment, algorithm }],
+      };
+      for (const h of libraryHandlers) h(change);
+    }, 250);
+  };
+  record.touch = writeFile;
+  const capturePath = (extension: string) =>
+    `/Users/you/Pictures/Sim Lab/${open?.summary.title ?? "Sim Lab"} 2026-12-01 at 10.00.00.${extension}`;
 
   return {
     native: false,
@@ -282,11 +411,17 @@ export function createMockCore(): CoreApi {
     },
     getAlgorithm: async (experiment, algorithm): Promise<AlgorithmDetail> => {
       const a = findAlgorithm(experiment, algorithm);
-      return { summary: { ...a.summary, experimentId: experiment }, files: a.files, params: a.params };
+      // Copies, so a later edit is a new object (as a real reload would be).
+      return {
+        summary: { ...a.summary, experimentId: experiment },
+        files: a.files.map((f) => ({ ...f })),
+        params: a.params,
+      };
     },
     thumbnailUrl: (_experiment, thumbnail) => THUMBS[thumbnail.algorithmId] ?? "",
-    openAlgorithm: async (experiment, algorithm) => {
-      call("openAlgorithm", experiment, algorithm);
+    openAlgorithm: async (experiment, algorithm, options = {}) => {
+      call("openAlgorithm", experiment, algorithm, options);
+      const previous = open;
       open = findAlgorithm(experiment, algorithm);
       clearInterval(statusTimer);
       if (!open.summary.runnable) {
@@ -309,8 +444,7 @@ export function createMockCore(): CoreApi {
         log("info", "build", "finished in 0.2 s");
         log("info", "program", "$ uv run --quiet python main.py");
         log("info", "program", `${open.summary.title.toLowerCase()}: running`);
-        status("running", 30);
-        statusTimer = setInterval(() => status("running", 30), 500);
+        running(30);
         return { running: true, camera: false };
       }
       if (open.summary.runtime !== "shader") {
@@ -319,11 +453,25 @@ export function createMockCore(): CoreApi {
         status("idle");
         return { running: false, message, camera: false };
       }
-      const names = open.files.filter((f) => f.language === "glsl").map((f) => f.name);
+      const shaders = open.files.filter((f) => f.language === "glsl" || f.language === "wgsl");
+      const names = shaders.map((f) => f.name);
+      const camera = names.some((n) => n.endsWith(".vert"));
+      const broken = shaders.find((f) => f.content?.includes("#error"));
+      if (broken) {
+        const error = `${broken.name}:1:1: #error directive`;
+        // Like the core: a re-run that fails keeps the last good version.
+        if (options.rerun && previous === open) {
+          log("error", "shader", `${error} (still showing the last version that compiled)`);
+          running(60);
+          return { running: true, message: `Shader did not compile: ${error}`, camera };
+        }
+        log("error", "shader", error);
+        status("error");
+        return { running: false, message: `Shader did not compile: ${error}`, camera: false };
+      }
       log("info", "shader", `${open.summary.title}: compiled ${names.join(", ")} in 12 ms`);
-      status("running", 60);
-      statusTimer = setInterval(() => status("running", 60), 500);
-      return { running: true, camera: names.some((n) => n.endsWith(".vert")) };
+      running(60);
+      return { running: true, camera };
     },
     closeAlgorithm: async () => {
       call("closeAlgorithm");
@@ -333,6 +481,12 @@ export function createMockCore(): CoreApi {
     setPaneRect: (rect) => {
       call("setPaneRect", rect);
       record.paneRect = rect;
+      // Like the core: a recording ends when its pane goes away.
+      if (rect === null && recordingSince !== undefined) {
+        const seconds = (Date.now() - recordingSince) / 1000;
+        recordingSince = undefined;
+        for (const h of recordingHandlers) h({ state: "saved", path: capturePath("mp4"), seconds });
+      }
     },
     sendPointer: (input) => call("sendPointer", input),
     setParams: async (values: ParamValues) => {
@@ -343,10 +497,7 @@ export function createMockCore(): CoreApi {
       call("setPaused", paused);
       clearInterval(statusTimer);
       if (paused) status("paused");
-      else {
-        status("running", 60);
-        statusTimer = setInterval(() => status("running", 60), 500);
-      }
+      else running(60);
     },
     restart: async () => {
       call("restart");
@@ -357,6 +508,59 @@ export function createMockCore(): CoreApi {
       log("info", "app", `thumbnail saved for ${open.summary.title}`);
       return { algorithmId: open.summary.id, version: String(Date.now()) };
     },
+    saveSource: async (experiment, algorithm, name, content) => {
+      call("saveSource", experiment, algorithm, name, content);
+      writeFile(experiment, algorithm, name, content);
+    },
+    listTemplates: async () => TEMPLATES,
+    createExperiment: async (title, description, tags) => {
+      call("createExperiment", title, description, tags);
+      const id = slugify(title);
+      if (!id) throw "a title is required";
+      if (experiments.some((e) => e.summary.id === id)) throw `"${id}" already exists`;
+      experiments.push({
+        summary: { id, title: title.trim(), description, tags, algorithmCount: 0, issues: [] },
+        algorithms: [],
+      });
+      return id;
+    },
+    createAlgorithm: async (experiment, title, template) => {
+      call("createAlgorithm", experiment, title, template);
+      const e = findExperiment(experiment);
+      const id = slugify(title);
+      if (!id) throw "a title is required";
+      if (e.algorithms.some((a) => a.summary.id === id)) throw `"${id}" already exists`;
+      e.algorithms.push(fromTemplate(id, title.trim(), template));
+      return id;
+    },
+    saveSnapshot: async () => {
+      call("saveSnapshot");
+      if (!open) throw "no frame to capture; is the output running?";
+      const path = capturePath("png");
+      log("info", "app", `snapshot saved to ${path}`);
+      return path;
+    },
+    startRecording: async () => {
+      call("startRecording");
+      if (!open) throw "nothing to record; is the output running?";
+      if (recordingSince !== undefined) throw "already recording";
+      recordingSince = Date.now();
+      log("info", "app", "recording at 1280x800, 60 fps");
+      for (const h of recordingHandlers) h({ state: "started", width: 1280, height: 800 });
+    },
+    stopRecording: async () => {
+      call("stopRecording");
+      if (recordingSince === undefined) throw "not recording";
+      const seconds = (Date.now() - recordingSince) / 1000;
+      recordingSince = undefined;
+      const path = capturePath("mp4");
+      log("info", "app", `recording saved to ${path} (${seconds.toFixed(1)} s)`);
+      for (const h of recordingHandlers) h({ state: "saved", path, seconds });
+      return path;
+    },
+    revealCapture: async (path) => {
+      call("revealCapture", path);
+    },
     onConsole: (handler) => {
       consoleHandlers.add(handler);
       return () => consoleHandlers.delete(handler);
@@ -364,6 +568,14 @@ export function createMockCore(): CoreApi {
     onStatus: (handler) => {
       statusHandlers.add(handler);
       return () => statusHandlers.delete(handler);
+    },
+    onLibraryChanged: (handler) => {
+      libraryHandlers.add(handler);
+      return () => libraryHandlers.delete(handler);
+    },
+    onRecording: (handler) => {
+      recordingHandlers.add(handler);
+      return () => recordingHandlers.delete(handler);
     },
   };
 }
