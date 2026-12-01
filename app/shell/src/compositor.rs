@@ -6,8 +6,13 @@
 //! - a native program's output (shared surfaces, CPU frames or a still
 //!   image), drawn only when the program delivers something new.
 //!
+//! It serves one output per slot (`state::SLOTS`: the algorithm screen's
+//! pane and a comparison's second pane), each with its own native layer,
+//! surface, content, clock and status, all on the one GPU device. Commands
+//! arrive tagged with their slot.
+//!
 //! Commands that belong to one open carry its request number (see
-//! `AppState::request`); stale ones are dropped. With nothing to draw it
+//! `Slot::request`); stale ones are dropped. With nothing to draw it
 //! waits on the channel instead of spinning.
 //!
 //! While recording, each drawn frame is drawn a second time into an
@@ -144,7 +149,7 @@ pub enum Command {
 
 #[derive(Clone)]
 pub struct CompositorHandle {
-    tx: Sender<Command>,
+    tx: Sender<(usize, Command)>,
 }
 
 /// Why a load did not start.
@@ -158,8 +163,9 @@ pub enum LoadError {
 }
 
 impl CompositorHandle {
-    pub fn send(&self, command: Command) {
-        if self.tx.send(command).is_err() {
+    /// Sends `command` to the output in `slot`.
+    pub fn send(&self, slot: usize, command: Command) {
+        if self.tx.send((slot, command)).is_err() {
             tracing::warn!("compositor has stopped; command dropped");
         }
     }
@@ -169,6 +175,7 @@ impl CompositorHandle {
     #[allow(clippy::too_many_arguments)]
     pub fn load_shader(
         &self,
+        slot: usize,
         request: u64,
         sources: Vec<SourceText>,
         params: Vec<ParamSpec>,
@@ -177,15 +184,18 @@ impl CompositorHandle {
         rerun: bool,
     ) -> Result<bool, LoadError> {
         let (reply, rx) = mpsc::sync_channel(1);
-        self.send(Command::LoadShader {
-            request,
-            sources,
-            params,
-            options,
-            values,
-            rerun,
-            reply,
-        });
+        self.send(
+            slot,
+            Command::LoadShader {
+                request,
+                sources,
+                params,
+                options,
+                values,
+                rerun,
+                reply,
+            },
+        );
         rx.recv_timeout(Duration::from_secs(30)).unwrap_or_else(|_| {
             Err(LoadError::Compile(CompileError {
                 file: None,
@@ -196,24 +206,25 @@ impl CompositorHandle {
         })
     }
 
-    pub fn capture(&self) -> Option<Image> {
+    /// The output in `slot`, rendered off-screen at its pane's size.
+    pub fn capture(&self, slot: usize) -> Option<Image> {
         let (reply, rx) = mpsc::sync_channel(1);
-        self.send(Command::Capture(reply));
+        self.send(slot, Command::Capture(reply));
         rx.recv_timeout(Duration::from_secs(5)).ok().flatten()
     }
 
-    /// Starts recording to `path`; returns the video's size.
-    pub fn start_recording(&self, path: PathBuf) -> Result<(u32, u32), String> {
+    /// Starts recording `slot` to `path`; returns the video's size.
+    pub fn start_recording(&self, slot: usize, path: PathBuf) -> Result<(u32, u32), String> {
         let (reply, rx) = mpsc::sync_channel(1);
-        self.send(Command::StartRecording { path, reply });
+        self.send(slot, Command::StartRecording { path, reply });
         rx.recv_timeout(Duration::from_secs(10))
             .unwrap_or_else(|_| Err("the output pane did not answer".into()))
     }
 
-    /// Stops recording and waits for the video to be written.
-    pub fn stop_recording(&self) -> Result<RecordingSummary, String> {
+    /// Stops recording `slot` and waits for the video to be written.
+    pub fn stop_recording(&self, slot: usize) -> Result<RecordingSummary, String> {
         let (reply, rx) = mpsc::sync_channel(1);
-        self.send(Command::StopRecording { reply });
+        self.send(slot, Command::StopRecording { reply });
         rx.recv_timeout(Duration::from_secs(120))
             .unwrap_or_else(|_| Err("the encoder did not finish".into()))
     }
@@ -290,12 +301,14 @@ impl Clock {
     }
 }
 
-pub fn spawn(app: AppHandle, layer: LayerHandle, current_request: Arc<AtomicU64>) -> CompositorHandle {
+/// Starts the compositor thread for `layers` (one per slot), each paired
+/// with its slot's request counter.
+pub fn spawn(app: AppHandle, layers: Vec<(LayerHandle, Arc<AtomicU64>)>) -> CompositorHandle {
     let (tx, rx) = mpsc::channel();
     std::thread::Builder::new()
         .name("compositor".into())
         .spawn(move || {
-            if let Err(error) = run(&app, &layer, &rx, current_request) {
+            if let Err(error) = run(&app, layers, &rx) {
                 events::console(&app, Level::Error, "app", format!("output stopped: {error}"));
             }
         })
@@ -303,10 +316,16 @@ pub fn spawn(app: AppHandle, layer: LayerHandle, current_request: Arc<AtomicU64>
     CompositorHandle { tx }
 }
 
+/// One slot's output: its layer and surface, what it shows, and how.
 struct Compositor<'a> {
     app: &'a AppHandle,
-    gpu: Gpu,
-    blit: BlitPass,
+    gpu: &'a Gpu,
+    blit: &'a BlitPass,
+    slot: usize,
+    layer: LayerHandle,
+    surface: wgpu::Surface<'static>,
+    /// The drawable size the surface is configured for.
+    configured: Option<(u32, u32)>,
     active: Active,
     paused: bool,
     /// Something changed that must be redrawn.
@@ -322,7 +341,7 @@ struct Compositor<'a> {
     building: bool,
     /// The native program stopped on its own: (message, failed).
     exited: Option<(String, bool)>,
-    /// The newest open/close request number (shared with `AppState`).
+    /// The slot's newest open/close request number (shared with `AppState`).
     current_request: Arc<AtomicU64>,
     stats: Stats,
     recording: Option<Recording>,
@@ -330,46 +349,71 @@ struct Compositor<'a> {
     external: bool,
 }
 
+/// What a turn of the loop did for one slot.
+enum Presented {
+    Drew,
+    /// Nothing drawn (no size yet, occluded window); try again after this.
+    Skipped(Duration),
+}
+
 fn run(
     app: &AppHandle,
-    layer: &LayerHandle,
-    rx: &Receiver<Command>,
-    current_request: Arc<AtomicU64>,
+    layers: Vec<(LayerHandle, Arc<AtomicU64>)>,
+    rx: &Receiver<(usize, Command)>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let instance = metal_instance();
-    // SAFETY: the pointer is a live CAMetalLayer; wgpu retains it.
-    let surface =
-        unsafe { instance.create_surface_unsafe(wgpu::SurfaceTargetUnsafe::CoreAnimationLayer(layer.as_ptr()))? };
-    let gpu = Gpu::new(instance, Some(&surface), "simlab compositor")?;
+    let mut surfaces = Vec::with_capacity(layers.len());
+    for (layer, _) in &layers {
+        // SAFETY: the pointer is a live CAMetalLayer; wgpu retains it.
+        surfaces.push(unsafe {
+            instance.create_surface_unsafe(wgpu::SurfaceTargetUnsafe::CoreAnimationLayer(layer.as_ptr()))?
+        });
+    }
+    let gpu = Gpu::new(instance, surfaces.first(), "simlab compositor")?;
     let blit = BlitPass::new(&gpu.device, COLOR_FORMAT);
-    let mut c = Compositor {
-        app,
-        gpu,
-        blit,
-        active: Active::None,
-        paused: false,
-        dirty: true,
-        visible: None,
-        clock: Clock::new(),
-        pointer: Pointer::default(),
-        last_drag: None,
-        failed: false,
-        building: false,
-        exited: None,
-        current_request,
-        stats: Stats::new(),
-        recording: None,
-        external: false,
+    let mut slots: Vec<Compositor<'_>> = layers
+        .into_iter()
+        .zip(surfaces)
+        .enumerate()
+        .map(|(slot, ((layer, current_request), surface))| Compositor {
+            app,
+            gpu: &gpu,
+            blit: &blit,
+            slot,
+            layer,
+            surface,
+            configured: None,
+            active: Active::None,
+            paused: false,
+            dirty: true,
+            visible: None,
+            clock: Clock::new(),
+            pointer: Pointer::default(),
+            last_drag: None,
+            failed: false,
+            building: false,
+            exited: None,
+            current_request,
+            stats: Stats::new(),
+            recording: None,
+            external: false,
+        })
+        .collect();
+    let route = |slots: &mut Vec<Compositor<'_>>, (slot, command): (usize, Command)| match slots.get_mut(slot) {
+        Some(c) => c.handle(command),
+        None => tracing::warn!(slot, "command for a slot that does not exist"),
     };
-    let mut configured: Option<(u32, u32)> = None;
 
     loop {
-        // 1. Commands. Block when there is nothing to draw.
-        if !c.wants_frame() {
+        // 1. Commands. Block when no slot has anything to draw.
+        if !slots.iter().any(Compositor::wants_frame) {
             match rx.recv_timeout(Duration::from_millis(250)) {
-                Ok(command) => c.handle(command, layer),
+                Ok(message) => route(&mut slots, message),
                 Err(RecvTimeoutError::Timeout) => {
-                    c.report(layer.pixel_size());
+                    for c in &mut slots {
+                        let size = c.layer.pixel_size();
+                        c.report(size);
+                    }
                     continue;
                 }
                 Err(RecvTimeoutError::Disconnected) => return Ok(()),
@@ -377,60 +421,75 @@ fn run(
         }
         loop {
             match rx.try_recv() {
-                Ok(command) => c.handle(command, layer),
+                Ok(message) => route(&mut slots, message),
                 Err(mpsc::TryRecvError::Empty) => break,
                 Err(mpsc::TryRecvError::Disconnected) => return Ok(()),
             }
         }
-        c.deliver_recorded_frames(false);
-        if !c.wants_frame() {
-            continue;
-        }
 
-        // 2. Match the drawable to the layer.
-        let size = layer.pixel_size();
-        if size.0 == 0 || size.1 == 0 {
-            std::thread::sleep(Duration::from_millis(16));
-            continue;
-        }
-        if configured != Some(size) {
-            surface.configure(&c.gpu.device, &surface_config(size));
-            configured = Some(size);
-            c.dirty = true;
-        }
-
-        // 3. A drawable, or skip (occluded windows get none).
-        let frame = match surface.get_current_texture() {
-            CurrentSurfaceTexture::Success(f) | CurrentSurfaceTexture::Suboptimal(f) => f,
-            CurrentSurfaceTexture::Timeout | CurrentSurfaceTexture::Occluded => {
-                std::thread::sleep(Duration::from_millis(50));
-                continue;
+        // 2. Each slot with something to show draws and presents it.
+        let mut drew = false;
+        let mut retry = Duration::from_millis(50);
+        for c in &mut slots {
+            c.deliver_recorded_frames(false);
+            if c.wants_frame() {
+                match c.present() {
+                    Presented::Drew => drew = true,
+                    Presented::Skipped(after) => retry = retry.min(after),
+                }
             }
-            other => {
-                tracing::debug!(?other, "reconfiguring surface");
-                configured = None;
-                continue;
-            }
-        };
-
-        // 4. Draw and present.
-        let started = Instant::now();
-        let view = frame.texture.create_view(&Default::default());
-        let mut encoder = c.gpu.device.create_command_encoder(&Default::default());
-        c.encode(&mut encoder, &view, size);
-        c.gpu.queue.submit([encoder.finish()]);
-        c.gpu.queue.present(frame);
-        c.dirty = false;
-        c.record_frame();
-        c.stats.presented(started.elapsed());
-        if matches!(c.active, Active::Shader(_)) {
-            c.stats.content_frame();
         }
-        c.report(size);
+        // Nothing could be drawn: wait instead of spinning.
+        if !drew && slots.iter().any(Compositor::wants_frame) {
+            std::thread::sleep(retry);
+        }
     }
 }
 
 impl Compositor<'_> {
+    /// Draws the current content into the layer's next drawable.
+    fn present(&mut self) -> Presented {
+        // Match the drawable to the layer.
+        let size = self.layer.pixel_size();
+        if size.0 == 0 || size.1 == 0 {
+            return Presented::Skipped(Duration::from_millis(16));
+        }
+        if self.configured != Some(size) {
+            self.surface.configure(&self.gpu.device, &surface_config(size));
+            self.configured = Some(size);
+            self.dirty = true;
+        }
+
+        // A drawable, or skip (occluded windows get none).
+        let frame = match self.surface.get_current_texture() {
+            CurrentSurfaceTexture::Success(f) | CurrentSurfaceTexture::Suboptimal(f) => f,
+            CurrentSurfaceTexture::Timeout | CurrentSurfaceTexture::Occluded => {
+                return Presented::Skipped(Duration::from_millis(50));
+            }
+            other => {
+                tracing::debug!(?other, slot = self.slot, "reconfiguring surface");
+                self.configured = None;
+                return Presented::Skipped(Duration::ZERO);
+            }
+        };
+
+        // Draw and present.
+        let started = Instant::now();
+        let view = frame.texture.create_view(&Default::default());
+        let mut encoder = self.gpu.device.create_command_encoder(&Default::default());
+        self.encode(&mut encoder, &view, size);
+        self.gpu.queue.submit([encoder.finish()]);
+        self.gpu.queue.present(frame);
+        self.dirty = false;
+        self.record_frame();
+        self.stats.presented(started.elapsed());
+        if matches!(self.active, Active::Shader(_)) {
+            self.stats.content_frame();
+        }
+        self.report(size);
+        Presented::Drew
+    }
+
     /// Shaders draw every display frame while running; everything else only
     /// when something changed.
     fn wants_frame(&self) -> bool {
@@ -458,7 +517,7 @@ impl Compositor<'_> {
             return;
         }
         let (state, message) = (self.state(), self.message());
-        if let Some(status) = self.stats.report(state, size, message) {
+        if let Some(status) = self.stats.report(self.slot, state, size, message) {
             events::status(self.app, status);
         }
     }
@@ -509,11 +568,11 @@ impl Compositor<'_> {
     /// Sends the run state right away (idle panes send no periodic status).
     fn announce(&self) {
         if !self.external {
-            events::status(self.app, OutputStatus::state(self.state(), self.message()));
+            events::status(self.app, OutputStatus::state(self.slot, self.state(), self.message()));
         }
     }
 
-    fn handle(&mut self, command: Command, layer: &LayerHandle) {
+    fn handle(&mut self, command: Command) {
         let announce = matches!(
             command,
             Command::SetPaused(_)
@@ -523,7 +582,7 @@ impl Compositor<'_> {
                 | Command::ShowProgram { .. }
                 | Command::ProgramExited { .. }
         );
-        self.handle_inner(command, layer);
+        self.handle_inner(command);
         if announce {
             self.announce();
         }
@@ -541,7 +600,7 @@ impl Compositor<'_> {
         self.dirty = true;
     }
 
-    fn handle_inner(&mut self, command: Command, layer: &LayerHandle) {
+    fn handle_inner(&mut self, command: Command) {
         match command {
             Command::LoadShader { request, reply, .. } if !self.is_current(request) => {
                 let _ = reply.send(Err(LoadError::Superseded));
@@ -657,10 +716,10 @@ impl Compositor<'_> {
                 }
             }
             Command::Capture(reply) => {
-                let _ = reply.send(self.capture(layer.pixel_size()));
+                let _ = reply.send(self.capture(self.layer.pixel_size()));
             }
             Command::StartRecording { path, reply } => {
-                let _ = reply.send(self.start_recording(&path, layer.pixel_size()));
+                let _ = reply.send(self.start_recording(&path, self.layer.pixel_size()));
             }
             Command::StopRecording { reply } => {
                 if self.recording.is_none() {
@@ -694,7 +753,13 @@ impl Compositor<'_> {
                     textures.push(texture);
                 }
                 Err(error) => {
-                    events::console(self.app, Level::Error, "app", format!("shared surface: {error}"));
+                    events::console_for(
+                        self.app,
+                        self.slot,
+                        Level::Error,
+                        "app",
+                        format!("shared surface: {error}"),
+                    );
                     return;
                 }
             }
@@ -870,7 +935,13 @@ impl Compositor<'_> {
         match target.read(&self.gpu.device, &self.gpu.queue) {
             Ok(image) => Some(image),
             Err(error) => {
-                events::console(self.app, Level::Error, "app", format!("capture failed: {error}"));
+                events::console_for(
+                    self.app,
+                    self.slot,
+                    Level::Error,
+                    "app",
+                    format!("capture failed: {error}"),
+                );
                 None
             }
         }
@@ -978,7 +1049,13 @@ impl Stats {
         self.content += 1;
     }
 
-    fn report(&mut self, state: RunState, size: (u32, u32), message: Option<String>) -> Option<OutputStatus> {
+    fn report(
+        &mut self,
+        slot: usize,
+        state: RunState,
+        size: (u32, u32),
+        message: Option<String>,
+    ) -> Option<OutputStatus> {
         let elapsed = self.since.elapsed();
         if elapsed < Duration::from_millis(500) {
             return None;
@@ -994,6 +1071,7 @@ impl Stats {
             width: size.0,
             height: size.1,
             message,
+            slot,
         };
         *self = Self::new();
         Some(status)

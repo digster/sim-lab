@@ -1,4 +1,9 @@
 //! State shared by the commands, the compositor and the protocol handler.
+//!
+//! Output state lives in [`Slot`]s: slot 0 is the algorithm screen's output
+//! pane, slot 1 the second pane of a side-by-side comparison. Each slot has
+//! its own native layer, compositor content, request numbering, program and
+//! shared surfaces.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
@@ -39,20 +44,20 @@ impl PaneRect {
     }
 }
 
-/// Which algorithm the output pane is running.
+/// Which algorithm an output pane is running.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpenAlgorithm {
     pub experiment: String,
     pub algorithm: String,
 }
 
-pub struct AppState {
-    pub experiments_root: PathBuf,
-    /// The scanned library; `Err` holds why it could not be read.
-    pub library: RwLock<Result<Library, String>>,
+/// Output panes: the algorithm screen's, and a comparison's second one.
+pub const SLOTS: usize = 2;
+
+/// One output pane's state.
+pub struct Slot {
     pub pane: Mutex<Option<PaneRect>>,
     pub open: Mutex<Option<OpenAlgorithm>>,
-    pub compositor: OnceLock<CompositorHandle>,
     /// Numbers every open/close request. Opens run on worker threads, so a
     /// slow compile could finish after a newer request; the compositor only
     /// acts on the request whose number is current.
@@ -63,8 +68,47 @@ pub struct AppState {
     pub program: Mutex<Option<ProgramHost>>,
     /// The shared surfaces the rendezvous hands to the program.
     pub grant: Arc<Mutex<Option<SurfaceGrant>>>,
-    /// The rendezvous's bootstrap name, once it is registered.
+    /// This slot's rendezvous bootstrap name, once it is registered.
     pub rendezvous_service: OnceLock<String>,
+}
+
+impl Slot {
+    fn new() -> Self {
+        Self {
+            pane: Mutex::new(None),
+            open: Mutex::new(None),
+            request: Arc::new(AtomicU64::new(0)),
+            last_status: Mutex::new(None),
+            program: Mutex::new(None),
+            grant: Arc::new(Mutex::new(None)),
+            rendezvous_service: OnceLock::new(),
+        }
+    }
+
+    /// Takes the next request number, making all earlier ones stale.
+    pub fn next_request(&self) -> u64 {
+        self.request.fetch_add(1, Ordering::SeqCst) + 1
+    }
+
+    /// Whether `request` is still this slot's newest.
+    pub fn is_current(&self, request: u64) -> bool {
+        self.request.load(Ordering::SeqCst) == request
+    }
+
+    /// Stops the running program, if any, without blocking the caller.
+    pub fn stop_program(&self) {
+        if let Some(host) = self.program.lock().unwrap().take() {
+            std::thread::spawn(move || drop(host));
+        }
+    }
+}
+
+pub struct AppState {
+    pub experiments_root: PathBuf,
+    /// The scanned library; `Err` holds why it could not be read.
+    pub library: RwLock<Result<Library, String>>,
+    pub compositor: OnceLock<CompositorHandle>,
+    pub slots: [Slot; SLOTS],
     /// Watches the experiments folder while the app runs.
     pub watcher: Mutex<Option<LibraryWatcher>>,
     generation: AtomicU32,
@@ -76,34 +120,21 @@ impl AppState {
         Self {
             experiments_root,
             library: RwLock::new(library),
-            pane: Mutex::new(None),
-            open: Mutex::new(None),
             compositor: OnceLock::new(),
-            request: Arc::new(AtomicU64::new(0)),
-            last_status: Mutex::new(None),
-            program: Mutex::new(None),
-            grant: Arc::new(Mutex::new(None)),
-            rendezvous_service: OnceLock::new(),
+            slots: std::array::from_fn(|_| Slot::new()),
             watcher: Mutex::new(None),
             generation: AtomicU32::new(0),
         }
     }
 
-    /// Takes the next request number, making all earlier ones stale.
-    pub fn next_request(&self) -> u64 {
-        self.request.fetch_add(1, Ordering::SeqCst) + 1
+    /// The slot with this index; out-of-range indices are the main pane.
+    pub fn slot(&self, slot: usize) -> &Slot {
+        self.slots.get(slot).unwrap_or(&self.slots[0])
     }
 
-    /// Numbers shared-surface generations, app-wide.
+    /// Numbers shared-surface generations, app-wide (both slots).
     pub fn next_generation(&self) -> u32 {
         crate::program::next_generation(&self.generation)
-    }
-
-    /// Stops the running program, if any, without blocking the caller.
-    pub fn stop_program(&self) {
-        if let Some(host) = self.program.lock().unwrap().take() {
-            std::thread::spawn(move || drop(host));
-        }
     }
 
     /// Re-reads the experiments folder.
@@ -138,11 +169,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn requests_are_numbered_in_order() {
+    fn requests_are_numbered_in_order_per_slot() {
         let state = AppState::new(PathBuf::from("/nope"));
-        assert_eq!(state.next_request(), 1);
-        assert_eq!(state.next_request(), 2);
-        assert_eq!(state.request.load(Ordering::SeqCst), 2);
+        assert_eq!(state.slot(0).next_request(), 1);
+        assert_eq!(state.slot(0).next_request(), 2);
+        assert!(state.slot(0).is_current(2) && !state.slot(0).is_current(1));
+        // The comparison pane counts on its own.
+        assert_eq!(state.slot(1).next_request(), 1);
+        assert_eq!(state.slot(0).request.load(Ordering::SeqCst), 2);
     }
 
     #[test]

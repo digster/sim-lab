@@ -12,4 +12,8 @@ source: string, text: string,
 /**
  * Milliseconds since the Unix epoch.
  */
-time: number, };
+time: number, 
+/**
+ * The output pane it belongs to (1: a comparison's second pane).
+ */
+slot: number, };

@@ -43,21 +43,30 @@ fn init_tracing() {
         .init();
 }
 
-/// Registers the bootstrap name native programs fetch shared surfaces from,
-/// and answers requests with the current grant for the app's lifetime.
+/// Registers the bootstrap names native programs fetch shared surfaces
+/// from, one per output slot (a comparison runs two programs, each with its
+/// own surfaces), and answers requests with that slot's current grant for
+/// the app's lifetime.
 fn start_rendezvous(app: &tauri::AppHandle) {
     let state = app.state::<AppState>();
-    let name = simlab::rendezvous::service_name_for_pid(std::process::id());
-    match simlab::rendezvous::RendezvousServer::check_in(&name) {
-        Ok(server) => {
-            let _ = state.rendezvous_service.set(name);
-            let grant = state.grant.clone();
-            std::thread::Builder::new()
-                .name("rendezvous".into())
-                .spawn(move || server.serve(|| grant.lock().unwrap().clone(), |_| {}))
-                .expect("spawn rendezvous thread");
+    let base = simlab::rendezvous::service_name_for_pid(std::process::id());
+    for (index, slot) in state.slots.iter().enumerate() {
+        let name = if index == 0 {
+            base.clone()
+        } else {
+            format!("{base}.{index}")
+        };
+        match simlab::rendezvous::RendezvousServer::check_in(&name) {
+            Ok(server) => {
+                let _ = slot.rendezvous_service.set(name);
+                let grant = slot.grant.clone();
+                std::thread::Builder::new()
+                    .name(format!("rendezvous-{index}"))
+                    .spawn(move || server.serve(|| grant.lock().unwrap().clone(), |_| {}))
+                    .expect("spawn rendezvous thread");
+            }
+            Err(error) => tracing::error!(%error, slot = index, "native programs cannot share surfaces"),
         }
-        Err(error) => tracing::error!(%error, "native programs cannot share surfaces"),
     }
 }
 
@@ -138,10 +147,15 @@ fn main() {
             // Put the Metal layer under the web view, then start drawing.
             window.with_webview(move |webview| {
                 let mtm = MainThreadMarker::new().expect("with_webview runs on the main thread");
-                match NativeLayer::install(webview.inner(), mtm) {
-                    Ok(layer) => {
+                match NativeLayer::install(webview.inner(), mtm, state::SLOTS) {
+                    Ok(layers) => {
                         let state = handle.state::<AppState>();
-                        let compositor = compositor::spawn(handle.clone(), layer, state.request.clone());
+                        let slots = layers
+                            .into_iter()
+                            .zip(&state.slots)
+                            .map(|(layer, slot)| (layer, slot.request.clone()))
+                            .collect();
+                        let compositor = compositor::spawn(handle.clone(), slots);
                         let _ = state.compositor.set(compositor);
                     }
                     Err(error) => tracing::error!(%error, "could not install the native output layer"),

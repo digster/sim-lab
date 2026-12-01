@@ -15,9 +15,12 @@
 //!   adds that inset; see [`NativeLayer::viewport_origin`].
 //! - *parent* / *window*: AppKit coordinates, reached with `convertRect`.
 //!
-//! All AppKit calls here must run on the main thread. The view is kept in a
-//! main-thread-local slot ([`with_layer`]) rather than in shared state, because
-//! AppKit views are not `Send`.
+//! There is one such view per output slot (the algorithm screen's pane and
+//! a comparison's second pane); they never overlap.
+//!
+//! All AppKit calls here must run on the main thread. The views are kept in
+//! a main-thread-local list ([`with_slot_layer`]) rather than in shared
+//! state, because AppKit views are not `Send`.
 
 use std::cell::RefCell;
 use std::ffi::c_void;
@@ -55,13 +58,18 @@ pub enum LayerError {
 }
 
 thread_local! {
-    /// The installed layer. Only ever touched on the main thread.
-    static LAYER: RefCell<Option<NativeLayer>> = const { RefCell::new(None) };
+    /// The installed layers, by slot. Only ever touched on the main thread.
+    static LAYERS: RefCell<Vec<NativeLayer>> = const { RefCell::new(Vec::new()) };
 }
 
-/// Runs `f` with the installed layer, if any. Main thread only.
+/// Runs `f` with the main pane's layer, if installed. Main thread only.
 pub fn with_layer<R>(f: impl FnOnce(&NativeLayer) -> R) -> Option<R> {
-    LAYER.with(|slot| slot.borrow().as_ref().map(f))
+    with_slot_layer(0, f)
+}
+
+/// Runs `f` with `slot`'s layer, if installed. Main thread only.
+pub fn with_slot_layer<R>(slot: usize, f: impl FnOnce(&NativeLayer) -> R) -> Option<R> {
+    LAYERS.with(|layers| layers.borrow().get(slot).map(f))
 }
 
 pub struct NativeLayer {
@@ -116,16 +124,30 @@ pub struct LayerReport {
 }
 
 impl NativeLayer {
-    /// Inserts the Metal-backed view under `webview` (a `WKWebView*` from
-    /// Tauri) and stores it in the main-thread slot.
-    pub fn install(webview: *mut c_void, mtm: MainThreadMarker) -> Result<LayerHandle, LayerError> {
+    /// Inserts `count` Metal-backed views under `webview` (a `WKWebView*`
+    /// from Tauri), one per output slot, and stores them in the main-thread
+    /// list.
+    pub fn install(webview: *mut c_void, mtm: MainThreadMarker, count: usize) -> Result<Vec<LayerHandle>, LayerError> {
         // SAFETY: Tauri hands us a live WKWebView, which is an NSView.
         let webview: Retained<NSView> =
             unsafe { Retained::retain(webview.cast::<NSView>()) }.ok_or(LayerError::NoParent)?;
         // SAFETY: plain property read on the main thread.
         let parent = unsafe { webview.superview() }.ok_or(LayerError::NoParent)?;
         let window = webview.window().ok_or(LayerError::NoWindow)?;
+        let mut handles = Vec::with_capacity(count);
+        for _ in 0..count {
+            handles.push(Self::install_one(&webview, &parent, &window, mtm));
+        }
+        tracing::info!(count, "native Metal layers installed under the web view");
+        Ok(handles)
+    }
 
+    fn install_one(
+        webview: &Retained<NSView>,
+        parent: &NSView,
+        window: &NSWindow,
+        mtm: MainThreadMarker,
+    ) -> LayerHandle {
         let layer = CAMetalLayer::new();
         layer.setContentsScale(window.backingScaleFactor());
 
@@ -142,14 +164,17 @@ impl NativeLayer {
         );
         // Hidden until a screen with an output pane reports its rect.
         view.setHidden(true);
-        parent.addSubview_positioned_relativeTo(&view, NSWindowOrderingMode::Below, Some(&webview));
+        parent.addSubview_positioned_relativeTo(&view, NSWindowOrderingMode::Below, Some(webview));
 
-        tracing::info!("native Metal layer installed under the web view");
         let handle = LayerHandle(layer.clone());
-        LAYER.with(|slot| {
-            *slot.borrow_mut() = Some(NativeLayer { view, layer, webview });
+        LAYERS.with(|layers| {
+            layers.borrow_mut().push(NativeLayer {
+                view,
+                layer,
+                webview: webview.clone(),
+            });
         });
-        Ok(handle)
+        handle
     }
 
     /// Where the page viewport's top-left corner sits inside the web view,

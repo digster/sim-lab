@@ -207,7 +207,7 @@ fn layer_report(app: &AppHandle) -> Option<LayerReport> {
 }
 
 fn capture_output(app: &AppHandle) -> Option<Image> {
-    app.state::<AppState>().compositor.get()?.capture()
+    app.state::<AppState>().compositor.get()?.capture(0)
 }
 
 fn capture_page(app: &AppHandle) -> Option<Image> {
@@ -306,17 +306,18 @@ fn run(app: &AppHandle, dir: &Path) -> Report {
     // 1. Running at display rate.
     let running = wait_until(Duration::from_secs(15), || {
         state
+            .slot(0)
             .last_status
             .lock()
             .unwrap()
             .as_ref()
             .is_some_and(|s| s.state == RunState::Running && s.fps > 30.0)
     });
-    let status = state.last_status.lock().unwrap().clone();
+    let status = state.slot(0).last_status.lock().unwrap().clone();
     report.check(
         "Gerstner Waves runs at display rate",
         running,
-        format!("{status:?}; open = {:?}", state.open.lock().unwrap()),
+        format!("{status:?}; open = {:?}", state.slot(0).open.lock().unwrap()),
     );
     if !running {
         return report;
@@ -325,7 +326,7 @@ fn run(app: &AppHandle, dir: &Path) -> Report {
 
     // 2a. Geometry.
     let layer = layer_report(app);
-    let pane = *state.pane.lock().unwrap();
+    let pane = *state.slot(0).pane.lock().unwrap();
     let geometry = match (&layer, pane) {
         (Some(l), Some(p)) => {
             let [x, y, w, h] = l.frame_in_page;
@@ -363,7 +364,7 @@ fn run(app: &AppHandle, dir: &Path) -> Report {
 
     // 3. A drag orbits the camera: freeze time, capture, drag, capture.
     if let (Some(compositor), Some(layer)) = (state.compositor.get(), &layer) {
-        compositor.send(Command::SetPaused(true));
+        compositor.send(0, Command::SetPaused(true));
         std::thread::sleep(Duration::from_millis(150));
         let before = capture_output(app);
         let (cx, cy) = (layer.frame_in_page[2] / 2.0, layer.frame_in_page[3] / 2.0);
@@ -375,7 +376,7 @@ fn run(app: &AppHandle, dir: &Path) -> Report {
         mouse(app, NSEventType::LeftMouseUp, cx + 120.0, cy);
         std::thread::sleep(Duration::from_millis(250));
         let after = capture_output(app);
-        compositor.send(Command::SetPaused(false));
+        compositor.send(0, Command::SetPaused(false));
         let moved = matches!((&before, &after), (Some(a), Some(b)) if a != b);
         if let Some(after) = &after {
             report.keep(dir, "smoke-after-drag.png", after);
@@ -393,9 +394,9 @@ fn run(app: &AppHandle, dir: &Path) -> Report {
         && simlab_core::runner::find_program("ffmpeg").is_some()
     {
         let path = dir.join("smoke-gerstner.mp4");
-        let started = compositor.start_recording(path.clone());
+        let started = compositor.start_recording(0, path.clone());
         std::thread::sleep(Duration::from_millis(1000));
-        let finished = compositor.stop_recording();
+        let finished = compositor.stop_recording(0);
         let frame = decode_frame(&path, 0.5);
         let lively = frame.as_ref().is_some_and(|f| brightness_spread(f) > 60);
         if let Some(frame) = &frame {
@@ -411,7 +412,7 @@ fn run(app: &AppHandle, dir: &Path) -> Report {
     // 4. Leaving the screen hides the layer.
     click_text(app, "Experiments");
     let hidden = wait_until(Duration::from_secs(3), || {
-        state.pane.lock().unwrap().is_none() && layer_report(app).is_some_and(|l| l.hidden)
+        state.slot(0).pane.lock().unwrap().is_none() && layer_report(app).is_some_and(|l| l.hidden)
     });
     report.check(
         "leaving the algorithm screen hides the native layer",
@@ -445,13 +446,14 @@ fn check_native(app: &AppHandle, dir: &Path, report: &mut Report, name: &str, bu
 
     let running = wait_until(build_time, || {
         state
+            .slot(0)
             .last_status
             .lock()
             .unwrap()
             .as_ref()
             .is_some_and(|s| s.state == RunState::Running && s.fps > 10.0)
     });
-    let status = state.last_status.lock().unwrap().clone();
+    let status = state.slot(0).last_status.lock().unwrap().clone();
     report.check(&format!("{name} builds and runs"), running, format!("{status:?}"));
     if !running {
         return;
@@ -481,10 +483,10 @@ fn check_native(app: &AppHandle, dir: &Path, report: &mut Report, name: &str, bu
 
     // Steering: pause (forwarded to the program), drag, and the frame changes.
     if let (Some(compositor), Some(layer)) = (state.compositor.get(), layer_report(app)) {
-        if let Some(host) = state.program.lock().unwrap().as_ref() {
+        if let Some(host) = state.slot(0).program.lock().unwrap().as_ref() {
             host.pause(true);
         }
-        compositor.send(Command::SetPaused(true));
+        compositor.send(0, Command::SetPaused(true));
         std::thread::sleep(Duration::from_millis(300));
         let before = capture_output(app);
         let (cx, cy) = (layer.frame_in_page[2] / 2.0, layer.frame_in_page[3] / 2.0);
@@ -496,10 +498,10 @@ fn check_native(app: &AppHandle, dir: &Path, report: &mut Report, name: &str, bu
         mouse(app, NSEventType::LeftMouseUp, cx + 150.0, cy);
         std::thread::sleep(Duration::from_millis(400));
         let after = capture_output(app);
-        if let Some(host) = state.program.lock().unwrap().as_ref() {
+        if let Some(host) = state.slot(0).program.lock().unwrap().as_ref() {
             host.pause(false);
         }
-        compositor.send(Command::SetPaused(false));
+        compositor.send(0, Command::SetPaused(false));
         report.check(
             &format!("{name} follows a drag forwarded to its process"),
             matches!((&before, &after), (Some(a), Some(b)) if a != b),
@@ -560,6 +562,7 @@ fn check_web(app: &AppHandle, report: &mut Report) {
     // to the core, which keeps it as the last status.
     let running = wait_until(Duration::from_secs(10), || {
         state
+            .slot(0)
             .last_status
             .lock()
             .unwrap()
@@ -569,7 +572,7 @@ fn check_web(app: &AppHandle, report: &mut Report) {
     report.check(
         "Height-Field Ripples (web) runs in its worker",
         running,
-        format!("{:?}", state.last_status.lock().unwrap()),
+        format!("{:?}", state.slot(0).last_status.lock().unwrap()),
     );
     if !running {
         return;
@@ -675,6 +678,7 @@ fn check_editing(app: &AppHandle, report: &mut Report) {
     click(app, "Open Live Edit");
     let running = || {
         state
+            .slot(0)
             .last_status
             .lock()
             .unwrap()
@@ -685,13 +689,13 @@ fn check_editing(app: &AppHandle, report: &mut Report) {
     report.check(
         "a scaffolded shader opens from the gallery and runs",
         started,
-        format!("{:?}", state.last_status.lock().unwrap()),
+        format!("{:?}", state.slot(0).last_status.lock().unwrap()),
     );
     if !started {
         return;
     }
 
-    let request = || state.request.load(std::sync::atomic::Ordering::SeqCst);
+    let request = || state.slot(0).request.load(std::sync::atomic::Ordering::SeqCst);
     let solid = |rgb: [f32; 3]| {
         format!(
             "void main() {{ fragColor = vec4({:.1}, {:.1}, {:.1}, 1.0); }}\n",
@@ -727,7 +731,7 @@ fn check_editing(app: &AppHandle, report: &mut Report) {
         format!(
             "re-run {rerun}, centre {:?}, {:?}",
             centre(app),
-            state.last_status.lock().unwrap()
+            state.slot(0).last_status.lock().unwrap()
         ),
     );
 
@@ -765,7 +769,13 @@ fn check_editing(app: &AppHandle, report: &mut Report) {
         let video = new_capture("mp4", Duration::from_secs(5), || {
             click(app, "Record video");
             std::thread::sleep(Duration::from_millis(2000));
-            fps_while_recording = state.last_status.lock().unwrap().as_ref().map_or(0.0, |s| s.fps);
+            fps_while_recording = state
+                .slot(0)
+                .last_status
+                .lock()
+                .unwrap()
+                .as_ref()
+                .map_or(0.0, |s| s.fps);
             click(app, "Stop recording");
         });
         let mut probe = None;

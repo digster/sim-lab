@@ -37,6 +37,8 @@ pub struct ConsoleLine {
     /// Milliseconds since the Unix epoch.
     #[ts(type = "number")]
     pub time: u64,
+    /// The output pane it belongs to (1: a comparison's second pane).
+    pub slot: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -69,11 +71,14 @@ pub struct OutputStatus {
     /// ("exited with code 1", "build failed").
     #[ts(optional)]
     pub message: Option<String>,
+    /// The output pane it describes (1: a comparison's second pane).
+    #[serde(default)]
+    pub slot: usize,
 }
 
 impl OutputStatus {
     /// A status with no measurements, for state changes.
-    pub fn state(state: RunState, message: Option<String>) -> Self {
+    pub fn state(slot: usize, state: RunState, message: Option<String>) -> Self {
         Self {
             state,
             fps: 0.0,
@@ -81,6 +86,7 @@ impl OutputStatus {
             width: 0,
             height: 0,
             message,
+            slot,
         }
     }
 }
@@ -92,19 +98,25 @@ fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
-/// Logs a line and sends it to the interface's console.
+/// Logs a line and sends it to the interface's console, for the main pane.
 pub fn console(app: &AppHandle, level: Level, source: &str, text: impl Into<String>) {
+    console_for(app, 0, level, source, text);
+}
+
+/// [`console`] for the output pane `slot`.
+pub fn console_for(app: &AppHandle, slot: usize, level: Level, source: &str, text: impl Into<String>) {
     let text = text.into();
     match level {
-        Level::Info => tracing::info!(source, "{text}"),
-        Level::Warn => tracing::warn!(source, "{text}"),
-        Level::Error => tracing::error!(source, "{text}"),
+        Level::Info => tracing::info!(source, slot, "{text}"),
+        Level::Warn => tracing::warn!(source, slot, "{text}"),
+        Level::Error => tracing::error!(source, slot, "{text}"),
     }
     let line = ConsoleLine {
         level,
         source: source.to_owned(),
         text,
         time: now_ms(),
+        slot,
     };
     if let Err(error) = app.emit(CONSOLE_EVENT, line) {
         tracing::warn!(%error, "could not emit console line");
@@ -112,7 +124,7 @@ pub fn console(app: &AppHandle, level: Level, source: &str, text: impl Into<Stri
 }
 
 pub fn status(app: &AppHandle, status: OutputStatus) {
-    *app.state::<AppState>().last_status.lock().unwrap() = Some(status.clone());
+    *app.state::<AppState>().slot(status.slot).last_status.lock().unwrap() = Some(status.clone());
     let _ = app.emit(STATUS_EVENT, status);
 }
 

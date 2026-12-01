@@ -1,4 +1,4 @@
-//! Hosts one native program for the output pane.
+//! Hosts one native program for an output pane (slot).
 //!
 //! [`ProgramHost::start`] runs the build (output to the console), prepares
 //! the output the manifest asks for, and starts the program with the
@@ -45,6 +45,7 @@ const MAX_LINES_PER_SECOND: u32 = 200;
 const FALLBACK_SIZE: (u32, u32) = (1280, 800);
 
 pub struct ProgramHost {
+    slot: usize,
     request: u64,
     app: AppHandle,
     title: String,
@@ -72,14 +73,14 @@ fn compositor(app: &AppHandle) -> Option<CompositorHandle> {
     app.state::<AppState>().compositor.get().cloned()
 }
 
-fn send(app: &AppHandle, command: Command) {
+fn send(app: &AppHandle, slot: usize, command: Command) {
     if let Some(c) = compositor(app) {
-        c.send(command);
+        c.send(slot, command);
     }
 }
 
-fn is_current(app: &AppHandle, request: u64) -> bool {
-    app.state::<AppState>().request.load(Ordering::SeqCst) == request
+fn is_current(app: &AppHandle, slot: usize, request: u64) -> bool {
+    app.state::<AppState>().slot(slot).is_current(request)
 }
 
 /// Build output: cargo and friends print progress on stderr, so the level
@@ -136,8 +137,10 @@ fn unique_temp(name: &str, request: u64) -> PathBuf {
 impl ProgramHost {
     /// Builds and starts the program. Blocks for the build; call it from a
     /// worker thread.
+    #[allow(clippy::too_many_arguments)]
     pub fn start(
         app: &AppHandle,
+        slot: usize,
         request: u64,
         title: &str,
         dir: &Path,
@@ -146,25 +149,27 @@ impl ProgramHost {
         pane: Option<(u32, u32)>,
     ) -> Result<Self, StartError> {
         let state = app.state::<AppState>();
+        let out = state.slot(slot);
 
         // 1. Build.
         if let Some(build) = manifest.build.as_deref().filter(|b| !b.trim().is_empty()) {
-            send(app, Command::Building { request });
-            events::console(app, Level::Info, "build", format!("$ {build}"));
+            send(app, slot, Command::Building { request });
+            events::console_for(app, slot, Level::Info, "build", format!("$ {build}"));
             let console_app = app.clone();
             let started = Instant::now();
             let exit = run_to_completion(&CommandSpec::new(build, dir), BUILD_TIMEOUT, move |_, line| {
-                events::console(&console_app, build_level(&line), "build", line);
+                events::console_for(&console_app, slot, build_level(&line), "build", line);
             })
             .map_err(|e| StartError::Failed(e.to_string()))?;
-            if !is_current(app, request) {
+            if !is_current(app, slot, request) {
                 return Err(StartError::Superseded);
             }
             if !exit.success() {
                 let message = format!("build failed: {exit}");
-                events::console(app, Level::Error, "build", &message);
+                events::console_for(app, slot, Level::Error, "build", &message);
                 send(
                     app,
+                    slot,
                     Command::ProgramExited {
                         request,
                         message: message.clone(),
@@ -173,8 +178,9 @@ impl ProgramHost {
                 );
                 return Err(StartError::Failed(message));
             }
-            events::console(
+            events::console_for(
                 app,
+                slot,
                 Level::Info,
                 "build",
                 format!("finished in {:.1} s", started.elapsed().as_secs_f32()),
@@ -195,22 +201,23 @@ impl ProgramHost {
         let polling = Arc::new(AtomicBool::new(true));
         match manifest.output {
             Output::Surface => {
-                let service = state
+                let service = out
                     .rendezvous_service
                     .get()
                     .cloned()
                     .ok_or_else(|| StartError::Failed("the surface rendezvous is not running".into()))?;
                 let grant = SurfaceGrant::new(size.0, size.1, state.next_generation())
                     .map_err(|e| StartError::Failed(format!("could not allocate shared surfaces: {e}")))?;
-                *state.grant.lock().unwrap() = Some(grant.clone());
+                *out.grant.lock().unwrap() = Some(grant.clone());
                 send(
                     app,
+                    slot,
                     Command::ShowProgram {
                         request,
                         output: ProgramOutput::Surface,
                     },
                 );
-                send(app, Command::AddGrant { request, grant });
+                send(app, slot, Command::AddGrant { request, grant });
                 spec = spec.env("SIMLAB_SURFACE_SERVICE", service);
             }
             Output::Frames => {
@@ -218,6 +225,7 @@ impl ProgramHost {
                 let _ = std::fs::remove_file(&path);
                 send(
                     app,
+                    slot,
                     Command::ShowProgram {
                         request,
                         output: ProgramOutput::Frames(path.clone()),
@@ -233,13 +241,14 @@ impl ProgramHost {
                     .map_err(|e| StartError::Failed(format!("could not create the output folder: {e}")))?;
                 send(
                     app,
+                    slot,
                     Command::ShowProgram {
                         request,
                         output: ProgramOutput::Image,
                     },
                 );
                 spec = spec.env("SIMLAB_OUT", path.display().to_string());
-                spawn_image_poller(app.clone(), request, path.clone(), polling.clone());
+                spawn_image_poller(app.clone(), slot, request, path.clone(), polling.clone());
                 out_dir = Some(path);
             }
             Output::Video | Output::Canvas => {
@@ -250,10 +259,11 @@ impl ProgramHost {
             }
         }
         if manifest.output == Output::Surface {
-            resize_tx = Some(spawn_resizer(app.clone(), request));
+            resize_tx = Some(spawn_resizer(app.clone(), slot, request));
         }
 
         let host = Self {
+            slot,
             request,
             app: app.clone(),
             title: title.to_owned(),
@@ -266,7 +276,7 @@ impl ProgramHost {
             resize_tx,
             polling,
         };
-        if !is_current(app, request) {
+        if !is_current(app, slot, request) {
             return Err(StartError::Superseded);
         }
         host.spawn().map_err(StartError::Failed)?;
@@ -275,7 +285,7 @@ impl ProgramHost {
 
     /// Starts (or restarts) the program process.
     fn spawn(&self) -> Result<(), String> {
-        let (app, request, title) = (self.app.clone(), self.request, self.title.clone());
+        let (app, slot, request, title) = (self.app.clone(), self.slot, self.request, self.title.clone());
         let mut budget = LineBudget::new();
         let line_app = app.clone();
         let on_line = move |stream: Stream, line: String| {
@@ -284,6 +294,7 @@ impl ProgramHost {
             {
                 send(
                     &line_app,
+                    slot,
                     Command::ProgramFrame {
                         request,
                         generation,
@@ -294,10 +305,10 @@ impl ProgramHost {
             }
             let (show, note) = budget.admit();
             if let Some(note) = note {
-                events::console(&line_app, Level::Warn, "program", note);
+                events::console_for(&line_app, slot, Level::Warn, "program", note);
             }
             if show {
-                events::console(&line_app, Level::Info, "program", line);
+                events::console_for(&line_app, slot, Level::Info, "program", line);
             }
         };
         let stopping = self.stopping.clone();
@@ -307,14 +318,16 @@ impl ProgramHost {
             }
             let failed = !exit.success();
             let message = format!("{title} {exit}");
-            events::console(
+            events::console_for(
                 &app,
+                slot,
                 if failed { Level::Error } else { Level::Info },
                 "program",
                 &message,
             );
             send(
                 &app,
+                slot,
                 Command::ProgramExited {
                     request,
                     message,
@@ -322,7 +335,13 @@ impl ProgramHost {
                 },
             );
         };
-        events::console(&self.app, Level::Info, "program", format!("$ {}", self.run.command));
+        events::console_for(
+            &self.app,
+            self.slot,
+            Level::Info,
+            "program",
+            format!("$ {}", self.run.command),
+        );
         let process = Process::spawn(&self.run, on_line, on_exit).map_err(|e| e.to_string())?;
         *self.process.lock().unwrap() = Some(process);
         Ok(())
@@ -364,6 +383,7 @@ impl ProgramHost {
             Output::Surface => self
                 .app
                 .state::<AppState>()
+                .slot(self.slot)
                 .grant
                 .lock()
                 .unwrap()
@@ -408,7 +428,7 @@ impl ProgramHost {
     pub fn restart(&self) -> Result<(), String> {
         self.stop_process();
         self.stopping.store(false, Ordering::SeqCst);
-        send(&self.app, Command::Restart);
+        send(&self.app, self.slot, Command::Restart);
         self.spawn()
     }
 
@@ -431,7 +451,7 @@ impl ProgramHost {
             let _ = std::fs::remove_dir_all(dir);
         }
         if self.output == Output::Surface {
-            *self.app.state::<AppState>().grant.lock().unwrap() = None;
+            *self.app.state::<AppState>().slot(self.slot).grant.lock().unwrap() = None;
         }
     }
 }
@@ -453,7 +473,7 @@ pub fn map_pointer((x, y): (f32, f32), pane: (f32, f32), target: (u32, u32), fit
 }
 
 /// Reallocates the shared surfaces after the pane stops resizing.
-fn spawn_resizer(app: AppHandle, request: u64) -> mpsc::Sender<(u32, u32)> {
+fn spawn_resizer(app: AppHandle, slot: usize, request: u64) -> mpsc::Sender<(u32, u32)> {
     let (tx, rx) = mpsc::channel::<(u32, u32)>();
     std::thread::Builder::new()
         .name("surface-resizer".into())
@@ -466,18 +486,18 @@ fn spawn_resizer(app: AppHandle, request: u64) -> mpsc::Sender<(u32, u32)> {
                         Err(mpsc::RecvTimeoutError::Disconnected) => return,
                     }
                 }
-                if !is_current(&app, request) {
+                if !is_current(&app, slot, request) {
                     return;
                 }
                 let state = app.state::<AppState>();
-                if size.0 == 0 || size.1 == 0 || state.grant.lock().unwrap().as_ref().is_some_and(|g| g.size() == size)
-                {
+                let out = state.slot(slot);
+                if size.0 == 0 || size.1 == 0 || out.grant.lock().unwrap().as_ref().is_some_and(|g| g.size() == size) {
                     continue;
                 }
                 let grant = match SurfaceGrant::new(size.0, size.1, state.next_generation()) {
                     Ok(g) => g,
                     Err(error) => {
-                        events::console(&app, Level::Error, "app", format!("resized surfaces: {error}"));
+                        events::console_for(&app, slot, Level::Error, "app", format!("resized surfaces: {error}"));
                         continue;
                     }
                 };
@@ -486,9 +506,9 @@ fn spawn_resizer(app: AppHandle, request: u64) -> mpsc::Sender<(u32, u32)> {
                     width: size.0,
                     height: size.1,
                 };
-                *state.grant.lock().unwrap() = Some(grant.clone());
-                send(&app, Command::AddGrant { request, grant });
-                if let Some(host) = state.program.lock().unwrap().as_ref() {
+                *out.grant.lock().unwrap() = Some(grant.clone());
+                send(&app, slot, Command::AddGrant { request, grant });
+                if let Some(host) = out.program.lock().unwrap().as_ref() {
                     host.send(&message);
                 }
             }
@@ -498,12 +518,12 @@ fn spawn_resizer(app: AppHandle, request: u64) -> mpsc::Sender<(u32, u32)> {
 }
 
 /// Shows the newest PNG in `dir` whenever it changes.
-fn spawn_image_poller(app: AppHandle, request: u64, dir: PathBuf, running: Arc<AtomicBool>) {
+fn spawn_image_poller(app: AppHandle, slot: usize, request: u64, dir: PathBuf, running: Arc<AtomicBool>) {
     std::thread::Builder::new()
         .name("image-poller".into())
         .spawn(move || {
             let mut shown: Option<(PathBuf, SystemTime)> = None;
-            while running.load(Ordering::SeqCst) && is_current(&app, request) {
+            while running.load(Ordering::SeqCst) && is_current(&app, slot, request) {
                 let newest = std::fs::read_dir(&dir).ok().and_then(|entries| {
                     entries
                         .filter_map(Result::ok)
@@ -515,7 +535,7 @@ fn spawn_image_poller(app: AppHandle, request: u64, dir: PathBuf, running: Arc<A
                 if let Some(newest) = newest.filter(|n| shown.as_ref() != Some(n)) {
                     // A file still being written may not decode yet; retry next round.
                     if let Ok(image) = Image::load_png(&newest.0) {
-                        send(&app, Command::ShowImage { request, image });
+                        send(&app, slot, Command::ShowImage { request, image });
                         shown = Some(newest);
                     }
                 }

@@ -14,4 +14,8 @@ frameMs: number, width: number, height: number,
  * Why the state is what it is, when that needs saying
  * ("exited with code 1", "build failed").
  */
-message?: string, };
+message?: string, 
+/**
+ * The output pane it describes (1: a comparison's second pane).
+ */
+slot: number, };

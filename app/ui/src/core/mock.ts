@@ -407,7 +407,7 @@ export function createMockCore(): CoreApi {
 
   const call = (name: string, ...args: unknown[]) => record.calls.push({ name, args });
   const log = (level: ConsoleLine["level"], source: string, text: string) => {
-    const line: ConsoleLine = { level, source, text, time: Date.now() };
+    const line: ConsoleLine = { level, source, text, time: Date.now(), slot: 0 };
     for (const h of consoleHandlers) h(line);
   };
   const status = (state: OutputStatus["state"], fps = 0) => {
@@ -418,6 +418,7 @@ export function createMockCore(): CoreApi {
       width: 1280,
       height: 800,
       message: undefined,
+      slot: 0,
     };
     for (const h of statusHandlers) h(s);
   };

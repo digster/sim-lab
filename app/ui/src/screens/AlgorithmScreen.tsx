@@ -334,7 +334,7 @@ export function AlgorithmScreen({
       setTimeout(() => setSaved(false), 1500);
       experiment.reload();
     } catch (error) {
-      addLine({ level: "error", source: "app", text: String(error), time: Date.now() });
+      addLine({ level: "error", source: "app", text: String(error), time: Date.now(), slot: 0 });
     }
   };
 
@@ -401,7 +401,7 @@ export function AlgorithmScreen({
   }, [focus, nav]);
 
   // The sketch reports through the core like every other output.
-  const idle = { fps: 0, frameMs: 0, width: 0, height: 0 };
+  const idle = { fps: 0, frameMs: 0, width: 0, height: 0, slot: 0 };
   const webEvents: RunnerEvents = {
     ready: () => core.webStatus({ state: "running", ...idle }),
     log: (level, text) => core.webConsole(level, text),

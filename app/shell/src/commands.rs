@@ -14,7 +14,7 @@ use crate::compositor::{Command, LoadError, PointerInput};
 use crate::events::{self, Level};
 use crate::native_layer;
 use crate::program::{ProgramHost, StartError};
-use crate::state::{AppState, OpenAlgorithm, PaneRect, sdk_root};
+use crate::state::{AppState, OpenAlgorithm, PaneRect, SLOTS, sdk_root};
 use crate::{captures, thumbnail};
 
 /// Errors cross to the interface as plain messages.
@@ -67,6 +67,17 @@ pub struct OpenResult {
     /// For a `web` algorithm: the module its sketch starts from.
     #[ts(optional)]
     pub entry: Option<String>,
+}
+
+/// The output slot a command names: the main pane by default, `1` for a
+/// comparison's second pane.
+fn slot_index(slot: Option<usize>) -> Result<usize> {
+    let slot = slot.unwrap_or(0);
+    if slot < SLOTS {
+        Ok(slot)
+    } else {
+        Err(CommandError::Failed(format!("no output slot {slot}")))
+    }
 }
 
 fn with_library<T>(state: &AppState, f: impl FnOnce(&simlab_core::Library) -> Result<T>) -> Result<T> {
@@ -125,7 +136,8 @@ pub fn get_algorithm(state: State<'_, AppState>, experiment: String, algorithm: 
 /// `values` are parameter values to start with (coerced to the specs;
 /// defaults for the rest). `rerun` says the algorithm's code changed while
 /// it was open: a shader keeps its clock and camera, and keeps running if
-/// the new code does not compile.
+/// the new code does not compile. `slot` picks the output pane (1: the
+/// second pane of a comparison).
 #[tauri::command]
 pub async fn open_algorithm(
     app: AppHandle,
@@ -133,10 +145,13 @@ pub async fn open_algorithm(
     algorithm: String,
     values: Option<ParamValues>,
     rerun: Option<bool>,
+    slot: Option<usize>,
 ) -> Result<OpenResult> {
+    let slot = slot_index(slot)?;
     tauri::async_runtime::spawn_blocking(move || {
         open_blocking(
             &app,
+            slot,
             experiment,
             algorithm,
             values.unwrap_or_default(),
@@ -149,15 +164,17 @@ pub async fn open_algorithm(
 
 fn open_blocking(
     app: &AppHandle,
+    slot: usize,
     experiment: String,
     algorithm: String,
     values: ParamValues,
     rerun: bool,
 ) -> Result<OpenResult> {
     let state = app.state::<AppState>();
-    let request = state.next_request();
+    let out = state.slot(slot);
+    let request = out.next_request();
     // Whatever ran before stops now (in the background).
-    state.stop_program();
+    out.stop_program();
     // Read what is needed, then let go of the library lock.
     let (manifest, dir, runnable, title, missing_tools) = with_library(&state, |lib| {
         let alg = lib
@@ -171,7 +188,7 @@ fn open_blocking(
             alg.missing_tools.clone(),
         ))
     })?;
-    *state.open.lock().unwrap() = Some(OpenAlgorithm {
+    *out.open.lock().unwrap() = Some(OpenAlgorithm {
         experiment: experiment.clone(),
         algorithm: algorithm.clone(),
     });
@@ -181,9 +198,9 @@ fn open_blocking(
         .ok_or_else(|| CommandError::Failed("the output pane is not ready".into()))?;
 
     let Some(manifest) = manifest.filter(|_| runnable) else {
-        compositor.send(Command::Clear { request });
+        compositor.send(slot, Command::Clear { request });
         let message = "This algorithm's manifest has errors; fix them to run it.".to_owned();
-        events::console(app, Level::Error, "app", format!("{title}: {message}"));
+        events::console_for(app, slot, Level::Error, "app", format!("{title}: {message}"));
         return Ok(OpenResult {
             running: false,
             message: Some(message),
@@ -207,13 +224,14 @@ fn open_blocking(
             let options = manifest.shader.clone().unwrap_or_else(ShaderOptions::default);
             let values = resolve(&manifest.params, &values);
             let started = std::time::Instant::now();
-            match compositor.load_shader(request, sources, manifest.params.clone(), options, values, rerun) {
+            match compositor.load_shader(slot, request, sources, manifest.params.clone(), options, values, rerun) {
                 Ok(mesh) => {
                     // Mesh shaders always orbit; full-screen shaders that set up
                     // a camera in [shader] (ray marchers) orbit too.
                     let camera = mesh || manifest.shader.is_some();
-                    events::console(
+                    events::console_for(
                         app,
+                        slot,
                         Level::Info,
                         "shader",
                         format!(
@@ -237,7 +255,7 @@ fn open_blocking(
                     entry: None,
                 }),
                 Err(LoadError::Compile(error)) => {
-                    events::console(app, Level::Error, "shader", error.to_string());
+                    events::console_for(app, slot, Level::Error, "shader", error.to_string());
                     Ok(OpenResult {
                         running: false,
                         message: Some(format!("Shader did not compile: {error}")),
@@ -246,8 +264,9 @@ fn open_blocking(
                     })
                 }
                 Err(LoadError::Kept(error)) => {
-                    events::console(
+                    events::console_for(
                         app,
+                        slot,
                         Level::Error,
                         "shader",
                         format!("{error} (still showing the last version that compiled)"),
@@ -263,9 +282,9 @@ fn open_blocking(
         }
         Runtime::Native => {
             if let Some(tool) = missing_tools.first() {
-                compositor.send(Command::Clear { request });
+                compositor.send(slot, Command::Clear { request });
                 let message = format!("`{tool}` is not installed (or not on your login shell's PATH).");
-                events::console(app, Level::Error, "app", format!("{title}: {message}"));
+                events::console_for(app, slot, Level::Error, "app", format!("{title}: {message}"));
                 return Ok(OpenResult {
                     running: false,
                     message: Some(message),
@@ -274,12 +293,12 @@ fn open_blocking(
                 });
             }
             let values = resolve(&manifest.params, &values);
-            let pane = state.pane.lock().unwrap().map(|r| r.pixel_size());
-            match ProgramHost::start(app, request, &title, &dir, &manifest, &values, pane) {
+            let pane = out.pane.lock().unwrap().map(|r| r.pixel_size());
+            match ProgramHost::start(app, slot, request, &title, &dir, &manifest, &values, pane) {
                 Ok(host) => {
                     // Only keep it if no newer open or close arrived meanwhile.
-                    if state.request.load(std::sync::atomic::Ordering::SeqCst) == request {
-                        *state.program.lock().unwrap() = Some(host);
+                    if out.is_current(request) {
+                        *out.program.lock().unwrap() = Some(host);
                     }
                     Ok(OpenResult {
                         running: true,
@@ -306,9 +325,10 @@ fn open_blocking(
         // pane); the compositor steps aside.
         Runtime::Web => {
             let entry = simlab_core::manifest::web_entry(&manifest.files).map(str::to_owned);
-            compositor.send(Command::ShowExternal { request });
-            events::console(
+            compositor.send(slot, Command::ShowExternal { request });
+            events::console_for(
                 app,
+                slot,
                 Level::Info,
                 "app",
                 format!("{title}: starting {}", entry.as_deref().unwrap_or("?")),
@@ -324,21 +344,25 @@ fn open_blocking(
 }
 
 #[tauri::command]
-pub fn close_algorithm(state: State<'_, AppState>) {
-    *state.open.lock().unwrap() = None;
-    let request = state.next_request();
-    state.stop_program();
+pub fn close_algorithm(state: State<'_, AppState>, slot: Option<usize>) {
+    let Ok(slot) = slot_index(slot) else { return };
+    let out = state.slot(slot);
+    *out.open.lock().unwrap() = None;
+    let request = out.next_request();
+    out.stop_program();
     if let Some(c) = state.compositor.get() {
-        c.send(Command::Clear { request });
+        c.send(slot, Command::Clear { request });
     }
 }
 
-/// The interface laid out the output pane at `rect`, or removed it (`None`).
+/// The interface laid out an output pane at `rect`, or removed it (`None`).
 #[tauri::command]
-pub fn pane_rect(app: AppHandle, state: State<'_, AppState>, rect: Option<PaneRect>) {
-    *state.pane.lock().unwrap() = rect;
+pub fn pane_rect(app: AppHandle, state: State<'_, AppState>, rect: Option<PaneRect>, slot: Option<usize>) {
+    let Ok(slot) = slot_index(slot) else { return };
+    let out = state.slot(slot);
+    *out.pane.lock().unwrap() = rect;
     let _ = app.run_on_main_thread(move || {
-        native_layer::with_layer(|layer| match rect {
+        native_layer::with_slot_layer(slot, |layer| match rect {
             Some(rect) => {
                 layer.set_frame(&rect);
                 layer.set_visible(true);
@@ -347,9 +371,9 @@ pub fn pane_rect(app: AppHandle, state: State<'_, AppState>, rect: Option<PaneRe
         });
     });
     if let Some(c) = state.compositor.get() {
-        c.send(Command::Visible(rect.map(|r| r.scale as f32)));
+        c.send(slot, Command::Visible(rect.map(|r| r.scale as f32)));
     }
-    if let (Some(rect), Some(host)) = (rect, state.program.lock().unwrap().as_ref()) {
+    if let (Some(rect), Some(host)) = (rect, out.program.lock().unwrap().as_ref()) {
         host.resize(rect.pixel_size());
     }
 }
@@ -366,18 +390,22 @@ pub async fn layer_report(app: AppHandle) -> Option<native_layer::LayerReport> {
 }
 
 #[tauri::command]
-pub fn pointer(state: State<'_, AppState>, event: PointerInput) {
-    if let Some(host) = state.program.lock().unwrap().as_ref() {
-        host.pointer(&event, *state.pane.lock().unwrap());
+pub fn pointer(state: State<'_, AppState>, event: PointerInput, slot: Option<usize>) {
+    let Ok(slot) = slot_index(slot) else { return };
+    let out = state.slot(slot);
+    if let Some(host) = out.program.lock().unwrap().as_ref() {
+        host.pointer(&event, *out.pane.lock().unwrap());
     } else if let Some(c) = state.compositor.get() {
-        c.send(Command::Pointer(event));
+        c.send(slot, Command::Pointer(event));
     }
 }
 
 /// New parameter values for the open algorithm (coerced to its specs).
 #[tauri::command]
-pub fn set_params(state: State<'_, AppState>, values: ParamValues) -> Result<ParamValues> {
-    let open = state.open.lock().unwrap().clone();
+pub fn set_params(state: State<'_, AppState>, values: ParamValues, slot: Option<usize>) -> Result<ParamValues> {
+    let slot = slot_index(slot)?;
+    let out = state.slot(slot);
+    let open = out.open.lock().unwrap().clone();
     let Some(open) = open else { return Ok(values) };
     let specs = with_library(&state, |lib| {
         Ok(lib
@@ -387,35 +415,37 @@ pub fn set_params(state: State<'_, AppState>, values: ParamValues) -> Result<Par
             .unwrap_or_default())
     })?;
     let resolved = resolve(&specs, &values);
-    if let Some(host) = state.program.lock().unwrap().as_ref() {
+    if let Some(host) = out.program.lock().unwrap().as_ref() {
         host.params(&resolved);
     } else if let Some(c) = state.compositor.get() {
-        c.send(Command::SetParams(resolved.clone()));
+        c.send(slot, Command::SetParams(resolved.clone()));
     }
     Ok(resolved)
 }
 
 #[tauri::command]
-pub fn set_paused(state: State<'_, AppState>, paused: bool) {
-    if let Some(host) = state.program.lock().unwrap().as_ref() {
+pub fn set_paused(state: State<'_, AppState>, paused: bool, slot: Option<usize>) {
+    let Ok(slot) = slot_index(slot) else { return };
+    if let Some(host) = state.slot(slot).program.lock().unwrap().as_ref() {
         host.pause(paused);
     }
     if let Some(c) = state.compositor.get() {
-        c.send(Command::SetPaused(paused));
+        c.send(slot, Command::SetPaused(paused));
     }
 }
 
 /// Restarts the output: a shader's clock, or a native program's process.
 #[tauri::command]
-pub async fn restart(app: AppHandle) -> Result<()> {
+pub async fn restart(app: AppHandle, slot: Option<usize>) -> Result<()> {
+    let slot = slot_index(slot)?;
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
-        let program = state.program.lock().unwrap();
+        let program = state.slot(slot).program.lock().unwrap();
         match program.as_ref() {
             Some(host) => host.restart().map_err(CommandError::Failed),
             None => {
                 if let Some(c) = state.compositor.get() {
-                    c.send(Command::Restart);
+                    c.send(slot, Command::Restart);
                 }
                 Ok(())
             }
@@ -434,14 +464,15 @@ fn png_body(request: &tauri::ipc::Request<'_>) -> Option<Vec<u8>> {
     }
 }
 
-/// The frame to save: the PNG the interface sent, else the compositor's.
+/// The frame to save: the PNG the interface sent, else the main pane's.
+/// (Thumbnails, snapshots and recordings are of the main pane.)
 fn frame_from(state: &AppState, png: Option<Vec<u8>>) -> Result<Image> {
     match png {
         Some(bytes) => Image::from_png(&bytes).map_err(|e| CommandError::Failed(format!("not a PNG: {e}"))),
         None => state
             .compositor
             .get()
-            .and_then(|c| c.capture())
+            .and_then(|c| c.capture(0))
             .ok_or_else(|| CommandError::Failed("no frame to capture; is the output running?".into())),
     }
 }
@@ -459,6 +490,7 @@ pub async fn capture_thumbnail(app: AppHandle, request: tauri::ipc::Request<'_>)
 fn capture_blocking(app: &AppHandle, png: Option<Vec<u8>>) -> Result<ThumbnailRef> {
     let state = app.state::<AppState>();
     let open = state
+        .slot(0)
         .open
         .lock()
         .unwrap()
@@ -559,7 +591,7 @@ pub fn create_algorithm(
 
 /// The open algorithm's title, for naming captures.
 fn open_title(state: &AppState) -> String {
-    let open = state.open.lock().unwrap().clone();
+    let open = state.slot(0).open.lock().unwrap().clone();
     open.and_then(|open| {
         with_library(state, |lib| {
             Ok(lib
@@ -604,7 +636,7 @@ pub async fn start_recording(app: AppHandle) -> Result<()> {
             .get()
             .ok_or_else(|| CommandError::Failed("the output pane is not ready".into()))?;
         let path = captures::new_path(&open_title(&state), "mp4").map_err(|e| CommandError::Failed(e.to_string()))?;
-        let (width, height) = compositor.start_recording(path).map_err(CommandError::Failed)?;
+        let (width, height) = compositor.start_recording(0, path).map_err(CommandError::Failed)?;
         events::console(
             &app,
             Level::Info,
@@ -626,7 +658,7 @@ pub async fn stop_recording(app: AppHandle) -> Result<String> {
             .compositor
             .get()
             .ok_or_else(|| CommandError::Failed("the output pane is not ready".into()))?;
-        let summary = compositor.stop_recording().map_err(CommandError::Failed)?;
+        let summary = compositor.stop_recording(0).map_err(CommandError::Failed)?;
         Ok(summary.path.display().to_string())
     })
     .await
@@ -642,8 +674,9 @@ pub fn web_status(app: AppHandle, status: events::OutputStatus) {
 
 /// A line a web sketch logged (or its error).
 #[tauri::command]
-pub fn web_console(app: AppHandle, level: Level, text: String) {
-    events::console(&app, level, "sketch", text);
+pub fn web_console(app: AppHandle, level: Level, text: String, slot: Option<usize>) {
+    let Ok(slot) = slot_index(slot) else { return };
+    events::console_for(&app, slot, level, "sketch", text);
 }
 
 /// Shows a snapshot or recording in Finder.
