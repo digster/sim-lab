@@ -1,6 +1,6 @@
 # Sim Lab: plan
 
-**Status:** P0, M0 and M1 are built (see section 9). The section 12 decisions were taken by default, following the recommendations; the owner can still change them.
+**Status:** P0, M0, M1 and M2 are built (see section 9). The section 12 decisions were taken by default, following the recommendations; the owner can still change them.
 
 **Commentable copy of this plan:** https://claude.ai/artifact/2vKTA7F4eANMAzoaYrrZ1q (private to the repo owner). Feedback arrives there; keep this file in step with it.
 
@@ -197,7 +197,7 @@ Library versions get checked against current documentation when scaffolding star
 
 **M1. Browse and view.** Done (2026-12-01); parameters panel and thumbnail capture pulled forward from M3. The three screens. Read-only code pane with file tabs. The `shader` runtime on the native surface. Thumbnails from a file or the capture button. Seed experiment: Water Rendering with Sum of Sines and Gerstner Waves. The lab is usable at the end of this milestone.
 
-**M2. Native programs.** Build, run and stop. The shared GPU surface for Rust, C and C++ renderers. Shared-memory frames and still images for Python and other programs. Console. Camera input. Seed algorithms: a game-style water renderer in Rust, FFT Ocean in Python.
+**M2. Native programs.** Done (2026-12-01); helpers for Rust, Python and C/C++, double-buffered shared surfaces. Video output is not built yet. Build, run and stop. The shared GPU surface for Rust, C and C++ renderers. Shared-memory frames and still images for Python and other programs. Console. Camera input. Seed algorithms: a game-style water renderer in Rust, FFT Ocean in Python.
 
 **M3. Lab ergonomics.** Parameters panel generated from the manifest. Edit code and re-run. Frame-time readout. Snapshot and recording. Search and tags. A scaffold command for new experiments and algorithms.
 

@@ -4,11 +4,12 @@ A Mac desktop lab for trying out algorithms, materials, graphics effects and sim
 
 ## Status
 
-Milestones M0 (foundation) and M1 (browse and view) of [the plan](docs/PLAN.md) are built: the three screens, a read-only code pane, the `shader` runtime on a native Metal surface, parameters, thumbnails, and the Water Rendering seed experiment. Native programs (M2), lab ergonomics (M3) and the web runtime (M4) are next.
+Milestones M0 to M2 of [the plan](docs/PLAN.md) are built: the three screens, a read-only code pane, the `shader` runtime on a native Metal surface, native programs in any language (GPU programs sharing the app's surface, CPU programs sending frames, still images), parameters, thumbnails, and four Water Rendering seeds (WGSL, GLSL, Rust, Python). Lab ergonomics (M3) and the web runtime (M4) are next.
 
 - Plan: [docs/PLAN.md](docs/PLAN.md)
 - Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 - Writing shader algorithms: [docs/shader-runtime.md](docs/shader-runtime.md)
+- Writing native programs (Rust, C/C++, Python, anything): [docs/native-programs.md](docs/native-programs.md)
 - Pitfalls found so far: [LEARNINGS.md](LEARNINGS.md)
 - The P0 prototype that proved the native output pane: [prototype/README.md](prototype/README.md)
 
@@ -18,6 +19,7 @@ Milestones M0 (foundation) and M1 (browse and view) of [the plan](docs/PLAN.md) 
 - Rust 1.92 or newer, via rustup
 - Node 24 and pnpm 10
 - Google Chrome, for the end-to-end interface tests
+- For the native seeds: uv (Python) and the Rust toolchain; algorithms whose tools are missing say so on their card
 
 ## Run it
 
@@ -61,7 +63,7 @@ Manifests are validated strictly: unknown keys, missing files, bad parameter ran
 
 ## Tests
 
-Everything at once (Rust format, lint and tests; interface lint, types, unit and end-to-end tests):
+Everything at once (Rust format, lint and tests; Python SDK tests; interface lint, types, unit and end-to-end tests):
 
 ```bash
 scripts/check.sh
@@ -93,7 +95,9 @@ cargo run -p simlab-render --example thumbnails -- --force
 | `app/render` | `simlab-render`: the shader runtime, blits and captures; runs off-screen in tests. |
 | `app/shell` | `simlab-app`: the Tauri desktop app, native output layer, compositor, commands. |
 | `app/ui` | The interface: React, TypeScript, Vite, Tailwind, CodeMirror. |
-| `sdk/rust` | `simlab-sdk` (`simlab`): helper for native programs (shared GPU surface, protocol). |
+| `sdk/rust` | `simlab-sdk` (`simlab`): helper for native Rust programs; the app uses its surface, rendezvous, protocol and frame-file code too. |
+| `sdk/python` | `simlab` for Python programs (params, events, frames), managed with uv. |
+| `sdk/c` | `simlab.h` for C and C++ programs (shared surfaces, frames). |
 | `experiments` | The library. |
 | `prototype` | P0, the throwaway prototype of the native output pane. |
 

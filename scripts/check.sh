@@ -10,6 +10,9 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 
+echo "== Python SDK"
+(cd sdk/python && uv run --quiet pytest -q)
+
 echo "== Interface: lint, types, unit tests, end-to-end"
 pnpm --dir app/ui install --frozen-lockfile
 pnpm --dir app/ui lint

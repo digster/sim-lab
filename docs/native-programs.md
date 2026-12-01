@@ -1,6 +1,6 @@
 # Native programs
 
-An algorithm with `runtime = "native"` is any program with a command line, run as its own process. The app builds it, runs it, shows its output in the pane and its logs in the console, and stops it when you leave. Helpers implement this contract for Rust (`sdk/rust`, crate `simlab-sdk`, imported as `simlab`) and Python (`sdk/python`); anything else can speak it directly.
+An algorithm with `runtime = "native"` is any program with a command line, run as its own process. The app builds it, runs it, shows its output in the pane and its logs in the console, and stops it when you leave. Helpers implement this contract for Rust (`sdk/rust`, crate `simlab-sdk`, imported as `simlab`), Python (`sdk/python`, package `simlab`) and C/C++ (`sdk/c/simlab.h`); anything else can speak it directly.
 
 ## Manifest
 
@@ -56,7 +56,7 @@ Pointer coordinates are pixels of your output (surface or frame) with a top-left
 
 The app shares **two** IOSurfaces of the pane's size (a generation). Fetch them through the Mach bootstrap service named in `SIMLAB_SURFACE_SERVICE`, render a frame into one buffer, wait for the GPU to finish, then print `{"type":"frame","generation":G,"buffer":B}` and render the next frame into the other buffer. The app only ever shows finished buffers, so there is no tearing. When the pane changes size the app sends a `surface` message with a new generation: fetch the new pair.
 
-In Rust, `simlab::Program::connect()` and `shared_target()` do all of this; see the doc example in `sdk/rust/src/program.rs` and the Game-Style Water seed. Surfaces are BGRA8; write display-ready (sRGB-encoded) colours.
+In Rust, `simlab::Program::connect()` and `shared_target()` do all of this; see the doc example in `sdk/rust/src/program.rs` and the Game-Style Water seed. In C or C++, `simlab_request_surfaces()` returns the two `IOSurfaceRef`s to wrap as Metal textures, and `simlab_frame_ready()` announces a frame. Surfaces are BGRA8; write display-ready (sRGB-encoded) colours.
 
 ### `frames`: CPU programs
 

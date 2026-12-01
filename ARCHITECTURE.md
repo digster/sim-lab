@@ -1,6 +1,6 @@
 # Architecture
 
-The plan and its reasoning are in [docs/PLAN.md](docs/PLAN.md). This file describes what is built: milestones M0 and M1.
+The plan and its reasoning are in [docs/PLAN.md](docs/PLAN.md). This file describes what is built: milestones M0 to M2.
 
 ## Big picture
 
@@ -32,6 +32,18 @@ The plan and its reasoning are in [docs/PLAN.md](docs/PLAN.md). This file descri
 The page leaves the output pane transparent (`html.native` and the pane's box-shadow trick in `OutputPane.tsx`). A layer-hosting `NSView` with a `CAMetalLayer` is inserted into wry's parent view, ordered below the `WKWebView` (`native_layer.rs`). The interface reports the pane's rectangle (`pane_rect`) on every layout change and `null` when it unmounts, which hides the view.
 
 Coordinates: the page reports CSS pixels from the viewport's top-left. Tauri's default title bar makes the web view full size, and WebKit starts the page below the title bar (`obscuredContentInsets`), so `NativeLayer::page_rect_to_webview` adds that inset before converting to AppKit coordinates. See LEARNINGS.md.
+
+## Native programs
+
+`program.rs` hosts one program at a time: it runs the build (`simlab_core::runner`, own process group, login-shell `PATH`, 10-minute limit), prepares the output, and starts the program with the contract in [docs/native-programs.md](docs/native-programs.md).
+
+| Output | Mechanism | App side |
+|--------|-----------|----------|
+| `surface` | Two IOSurfaces per generation, handed over by the Mach rendezvous the app registers at startup (`start_rendezvous` in `main.rs`, grant in `AppState::grant`). The program announces finished buffers on stdout. | `Active::Shared`: wraps each generation's surfaces as textures, shows the last finished buffer; a debounced resizer allocates a new generation when the pane changes size. |
+| `frames` | A frame file (32-byte header, two RGBA8 buffers) in the temp folder. | `Active::Frames`: reads the announced buffer with `pread` and uploads it. |
+| `image` | PNGs in a temp folder. | A poller shows the newest. |
+
+Stdout lines are either protocol messages (to the compositor) or log lines (to the console, budgeted at 200 lines a second). Parameters, pause and pointer input (mapped into the program's pixels) go over stdin. Stopping closes stdin, then SIGTERM and SIGKILL to the process group, off the main thread. Helpers: `sdk/rust` (`Program`, `SharedTarget`), `sdk/python`, `sdk/c`.
 
 ## Threads
 
@@ -77,7 +89,9 @@ Rust types the interface sees derive `ts_rs::TS`. `cargo test` writes them to `a
 | Shell unit tests | `app/shell` | Thumbnails, `lab://` parsing, request numbering |
 | Interface unit tests | `app/ui/src/**/*.test.ts(x)` | Navigation, formatting, controls |
 | End-to-end | `app/ui/e2e` | Screens and flows in Chrome against the mock core |
-| Smoke check | `SIMLAB_SMOKE=1` | The real app: display-rate output, pane alignment by geometry and pixels, input, hiding |
+| Runner tests | `app/core/src/runner.rs` | Build output, time limits, crashes, stdin, killing the whole process tree |
+| SDK tests | `sdk/rust/tests`, `sdk/python/tests` | Rendezvous with two surfaces; frame files across Rust, Python and C |
+| Smoke check | `SIMLAB_SMOKE=1` | The real app: display-rate output, pane alignment by geometry and pixels, input, hiding; then the Rust and Python seeds build, animate and follow forwarded drags |
 
 ## The P0 prototype (`prototype/`)
 

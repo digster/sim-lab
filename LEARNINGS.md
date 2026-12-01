@@ -48,6 +48,22 @@ Vite 8 refuses to start a second dev server for the same project ("Found another
 
 `Mat4::look_at_rh` and `Mat4::perspective_rh` are gone. Use `glam::camera::rh::view::look_at_mat4` and a projection from `glam::camera::rh::proj::<api>`. wgpu's clip space (Y up, depth 0..1) is glam's `directx` convention, not `vulkan` (Y down).
 
+## Apps started from Finder have a minimal PATH
+
+A GUI app inherits `/usr/bin:/bin:/usr/sbin:/sbin`, not your shell's `PATH`, so `cargo`, `uv` and Homebrew tools look missing. The runner reads the login shell's `PATH` once (`$SHELL -l -c 'printf %s "$PATH"'`) and adds the usual tool folders (`simlab_core::runner::login_path`).
+
+## Sampling the depth buffer while testing against it
+
+A pass can test against a depth texture and sample it in the shader at the same time if the depth attachment is read-only (`depth_ops: None`). Game-Style Water draws its water that way, reading scene depth for water thickness.
+
+## Show only finished frames from another process
+
+With one shared surface, the app can sample while the program is still drawing (tearing). The fix is two surfaces per generation and a "buffer N is finished" message after the program waits for its GPU work; the app shows only finished buffers.
+
+## Orthographic views put the sun glint everywhere
+
+With one view direction for every pixel (a top-down render), a sun in the mirror direction makes every facet of the right tilt glint, so the whole frame sparkles. Put the sun behind the viewer, or use a perspective view so glints stay in a band.
+
 ## TypeScript integers from Rust
 
 ts-rs maps `i64`/`u64` to `bigint`, but JSON carries plain numbers. Annotate such fields `#[ts(type = "number")]`.
