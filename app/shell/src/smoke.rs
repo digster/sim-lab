@@ -1070,6 +1070,23 @@ fn check_editing(app: &AppHandle, report: &mut Report) {
                     &serde_json::json!({ "experiment": "smoke-check", "algorithm": typed, "file": "main.ts", "content": content }),
                 )
             };
+            // A second file, imported: its error is reported at its own line.
+            let folder = dir.join(&typed);
+            let _ = std::fs::write(
+                folder.join("helper.ts"),
+                "export function boom(x: number): number {\n  return (globalThis as any).nothing.here + x;\n}\n",
+            );
+            let manifest = std::fs::read_to_string(folder.join("algorithm.toml")).unwrap_or_default();
+            let _ = std::fs::write(
+                folder.join("algorithm.toml"),
+                manifest.replace(r#"files = ["main.ts"]"#, r#"files = ["main.ts", "helper.ts"]"#),
+            );
+            std::thread::sleep(Duration::from_millis(600));
+            save(
+                "import { boom } from \"./helper.ts\";\n\nexport function draw(lab: Lab): void {\n  boom(lab.width);\n}\n",
+            );
+            let imported = wait_until(Duration::from_secs(5), || failed_with(app, "helper.ts:2:"));
+            let imported_status = format!("{:?}", state.slot(0).last_status.lock().unwrap());
             // Line 5 throws; the generated JavaScript has it elsewhere.
             save(
                 "type Point = { x: number };\nconst origin: Point = { x: 0 };\n\nexport function draw(lab: Lab): void {\n  (lab as any).boom(origin.x);\n}\n",
@@ -1079,10 +1096,11 @@ fn check_editing(app: &AppHandle, report: &mut Report) {
             save("export function draw(lab: Lab): void {\n  let x: number = ;\n}\n");
             let syntax = wait_until(Duration::from_secs(5), || failed_with(app, "main.ts:2:"));
             report.check(
-                "TypeScript sketches run; errors point at their .ts lines",
-                runs && runtime && syntax,
+                "TypeScript sketches run and import each other; errors point at their .ts lines",
+                runs && imported && runtime && syntax,
                 format!(
-                    "ran {runs}; runtime error {runtime} ({runtime_status}); syntax error {syntax} ({:?})",
+                    "ran {runs}; imported file's error {imported} ({imported_status}); runtime error {runtime} \
+                     ({runtime_status}); syntax error {syntax} ({:?})",
                     state.slot(0).last_status.lock().unwrap()
                 ),
             );
