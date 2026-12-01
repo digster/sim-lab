@@ -509,7 +509,8 @@ pub fn is_identifier(name: &str) -> bool {
 }
 
 /// True for a relative path that cannot climb out of its folder.
-fn is_inside(file: &str) -> bool {
+/// A relative path that stays inside the folder (no `..`, no root).
+pub(crate) fn is_inside(file: &str) -> bool {
     let path = Path::new(file);
     !file.is_empty()
         && path

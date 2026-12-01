@@ -7,7 +7,9 @@
 //! - [`params`]: parameter values, defaults and coercion.
 //! - [`runner`]: building and running native programs, stopping them, and
 //!   finding their toolchains.
-//! - [`source`]: reading source files for the code pane.
+//! - [`source`]: reading and saving source files for the code pane.
+//! - [`scaffold`]: new experiments and algorithms from templates.
+//! - [`watch`]: noticing changes in the experiments folder.
 //!
 //! Types the interface uses derive `ts_rs::TS`; `cargo test` writes their
 //! TypeScript versions to `app/ui/src/core/bindings/`.
@@ -17,7 +19,9 @@ pub mod library;
 pub mod manifest;
 pub mod params;
 pub mod runner;
+pub mod scaffold;
 pub mod source;
+pub mod watch;
 
 pub use issue::{Issue, Severity};
 pub use library::{Algorithm, Experiment, Library, LibraryError};

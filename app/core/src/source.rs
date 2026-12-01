@@ -1,5 +1,6 @@
-//! Reading an algorithm's source files for the code pane.
+//! Reading and saving an algorithm's source files for the code pane.
 
+use std::io::Write;
 use std::path::Path;
 
 use serde::Serialize;
@@ -78,6 +79,52 @@ pub fn read_source(dir: &Path, name: &str) -> SourceFile {
     }
 }
 
+#[derive(Debug, thiserror::Error)]
+pub enum SaveError {
+    #[error("{0} is not one of the algorithm's files")]
+    NotListed(String),
+    #[error("too large to save ({0} KiB; limit {limit} KiB)", limit = MAX_SOURCE_BYTES / 1024)]
+    TooLarge(u64),
+    #[error("could not save {name}: {source}")]
+    Io {
+        name: String,
+        #[source]
+        source: std::io::Error,
+    },
+}
+
+/// Saves `content` to `name` in `dir`. Only files in `listed` (the
+/// manifest's `files`, which validation keeps inside the folder) can be
+/// written, so the interface cannot be used to write anywhere else.
+///
+/// The text goes to a temporary file next to the target first and is then
+/// renamed over it, so a watcher or a build never sees half a file.
+pub fn write_source(dir: &Path, listed: &[String], name: &str, content: &str) -> Result<(), SaveError> {
+    // A listed file can still point outside if its manifest has that error;
+    // check again rather than trust validation ran.
+    if !listed.iter().any(|f| f == name) || !crate::manifest::is_inside(name) {
+        return Err(SaveError::NotListed(name.to_owned()));
+    }
+    if content.len() as u64 > MAX_SOURCE_BYTES {
+        return Err(SaveError::TooLarge(content.len() as u64 / 1024));
+    }
+    let io = |source| SaveError::Io {
+        name: name.to_owned(),
+        source,
+    };
+    let path = dir.join(name);
+    let parent = path.parent().unwrap_or(dir);
+    let mut temp = tempfile::NamedTempFile::new_in(parent).map_err(io)?;
+    temp.write_all(content.as_bytes()).map_err(io)?;
+    // Keep the original's permissions (an executable script stays one).
+    if let Ok(meta) = std::fs::metadata(&path) {
+        temp.as_file().set_permissions(meta.permissions()).map_err(io)?;
+    }
+    temp.persist(&path).map_err(|e| io(e.error))?;
+    tracing::info!(file = %path.display(), bytes = content.len(), "source saved");
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -105,6 +152,55 @@ mod tests {
             Some("not a text file")
         );
         assert!(read_source(dir.path(), "missing.rs").error.is_some());
+    }
+
+    #[test]
+    fn saves_only_listed_files() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("src")).unwrap();
+        let listed = vec!["src/main.rs".to_owned()];
+
+        write_source(dir.path(), &listed, "src/main.rs", "fn main() {}\n").unwrap();
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("src/main.rs")).unwrap(),
+            "fn main() {}\n"
+        );
+        // Saving again replaces the file.
+        write_source(dir.path(), &listed, "src/main.rs", "").unwrap();
+        assert_eq!(std::fs::read_to_string(dir.path().join("src/main.rs")).unwrap(), "");
+
+        assert!(matches!(
+            write_source(dir.path(), &listed, "../escape.rs", "x"),
+            Err(SaveError::NotListed(_))
+        ));
+        let escaping = vec!["../escape.rs".to_owned()];
+        assert!(matches!(
+            write_source(dir.path(), &escaping, "../escape.rs", "x"),
+            Err(SaveError::NotListed(_))
+        ));
+        assert!(matches!(
+            write_source(dir.path(), &listed, "algorithm.toml", "x"),
+            Err(SaveError::NotListed(_))
+        ));
+        let big = "a".repeat(MAX_SOURCE_BYTES as usize + 1);
+        assert!(matches!(
+            write_source(dir.path(), &listed, "src/main.rs", &big),
+            Err(SaveError::TooLarge(_))
+        ));
+        // No temporary files are left behind.
+        assert_eq!(std::fs::read_dir(dir.path().join("src")).unwrap().count(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn saving_keeps_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let script = dir.path().join("run.sh");
+        std::fs::write(&script, "#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+        write_source(dir.path(), &["run.sh".to_owned()], "run.sh", "#!/bin/sh\necho hi\n").unwrap();
+        assert_eq!(std::fs::metadata(&script).unwrap().permissions().mode() & 0o777, 0o755);
     }
 
     #[test]
