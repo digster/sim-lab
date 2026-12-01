@@ -240,8 +240,10 @@ mod tests {
             sink.lock().unwrap().push(paths);
         })
         .unwrap();
-        // FSEvents starts delivering a moment after the stream is created.
-        std::thread::sleep(Duration::from_millis(300));
+        // FSEvents starts delivering a moment after the stream is created,
+        // and may still report the setup's own files; start from a clean slate.
+        std::thread::sleep(Duration::from_millis(700));
+        seen.lock().unwrap().clear();
 
         let main = root.path().join("water/waves/src/main.rs");
         for i in 0..5 {

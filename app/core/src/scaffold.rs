@@ -30,6 +30,7 @@ pub enum Template {
     GlslMesh,
     RustNative,
     PythonFrames,
+    JsCanvas,
 }
 
 /// A template as the "New algorithm" dialog lists it.
@@ -43,12 +44,13 @@ pub struct TemplateInfo {
 }
 
 impl Template {
-    pub const ALL: [Template; 5] = [
+    pub const ALL: [Template; 6] = [
         Template::GlslFullscreen,
         Template::WgslFullscreen,
         Template::GlslMesh,
         Template::RustNative,
         Template::PythonFrames,
+        Template::JsCanvas,
     ];
 
     pub fn info(self) -> TemplateInfo {
@@ -77,6 +79,11 @@ impl Template {
                 "Python program (CPU frames)",
                 "python",
                 "Its own process (uv), sending NumPy frames to the app.",
+            ),
+            Template::JsCanvas => (
+                "JavaScript canvas sketch",
+                "javascript",
+                "A quick 2D sketch on a canvas, run in the web view (in a worker).",
             ),
         };
         TemplateInfo {
@@ -237,6 +244,15 @@ pub fn create_algorithm(
                     .replace("{sdk}", &sdk),
             ),
             ("main.py".into(), templates::PYTHON_MAIN.into()),
+        ],
+        Template::JsCanvas => vec![
+            (
+                ALGORITHM_MANIFEST.into(),
+                format!(
+                    "title = {title_q}\nlanguage = \"javascript\"\nruntime = \"web\"\noutput = \"canvas\"\nfiles = [\"main.js\"]\n{speed}"
+                ),
+            ),
+            ("main.js".into(), templates::JS_MAIN.into()),
         ],
     };
     for (name, text) in files {
@@ -432,6 +448,30 @@ fn main() {
         target.present(&gpu.device);
         std::thread::sleep(Duration::from_millis(16));
     }
+}
+"#;
+
+    pub const JS_MAIN: &str = r#"// A web sketch: an ES module run in a worker, drawing on a canvas the
+// size of the output pane (see docs/web-runtime.md). `lab` holds the
+// canvas, its 2D context (`lab.ctx`), time, pointer and parameters.
+
+export function draw(lab) {
+  const { ctx, width, height, time, pointer, params } = lab;
+  const t = time * params.speed;
+  const gradient = ctx.createLinearGradient(0, 0, width, height);
+  gradient.addColorStop(0, `hsl(${(t * 40) % 360} 70% 45%)`);
+  gradient.addColorStop(1, `hsl(${(t * 40 + 120) % 360} 70% 35%)`);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, width, height);
+
+  // A ring that follows the pointer while it is over the pane.
+  if (pointer.inside) {
+    ctx.strokeStyle = "white";
+    ctx.lineWidth = 3 * lab.pixelRatio;
+    ctx.beginPath();
+    ctx.arc(pointer.x, pointer.y, 24 * lab.pixelRatio, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 }
 "#;
 

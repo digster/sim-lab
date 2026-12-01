@@ -248,6 +248,15 @@ pub struct AlgorithmManifest {
     pub thumbnail: Option<String>,
 }
 
+/// The module a `web` algorithm starts from: its first `.js` or `.mjs`
+/// file. Other listed files can be imported from it.
+pub fn web_entry(files: &[String]) -> Option<&str> {
+    files
+        .iter()
+        .map(String::as_str)
+        .find(|f| matches!(Path::new(f).extension().and_then(|e| e.to_str()), Some("js" | "mjs")))
+}
+
 /// Shader files the `shader` runtime understands, by extension.
 pub fn shader_stage(file: &str) -> Option<ShaderStage> {
     match Path::new(file).extension().and_then(|e| e.to_str()) {
@@ -381,6 +390,12 @@ impl AlgorithmManifest {
             Runtime::Native if self.run.as_deref().is_none_or(|r| r.trim().is_empty()) => {
                 issues.push(Issue::error("run", "a native algorithm needs a run command"));
             }
+            Runtime::Web if web_entry(&self.files).is_none() => {
+                issues.push(Issue::error(
+                    "files",
+                    "a web algorithm needs a JavaScript module (.js or .mjs) to start from",
+                ));
+            }
             Runtime::Shader => {
                 let stages: Vec<_> = self.files.iter().filter_map(|f| shader_stage(f)).collect();
                 let has_fragment = stages
@@ -510,7 +525,7 @@ pub fn is_identifier(name: &str) -> bool {
 
 /// True for a relative path that cannot climb out of its folder.
 /// A relative path that stays inside the folder (no `..`, no root).
-pub(crate) fn is_inside(file: &str) -> bool {
+pub fn is_inside(file: &str) -> bool {
     let path = Path::new(file);
     !file.is_empty()
         && path
@@ -594,6 +609,21 @@ default = 0.5
             errs.iter()
                 .any(|e| e.contains("../secret.frag") && e.contains("inside the folder")),
             "{errs:?}"
+        );
+    }
+
+    #[test]
+    fn web_needs_a_javascript_module() {
+        let text = "title = \"W\"\nlanguage = \"javascript\"\nruntime = \"web\"\noutput = \"canvas\"\nfiles = [\"notes.md\"]\n";
+        let m = AlgorithmManifest::parse(text).unwrap();
+        let errs = errors(&m.validate(dir_with(&["notes.md"]).path()));
+        assert_eq!(
+            errs,
+            vec!["files: a web algorithm needs a JavaScript module (.js or .mjs) to start from"]
+        );
+        assert_eq!(
+            web_entry(&["notes.md".into(), "src/main.js".into(), "b.mjs".into()]),
+            Some("src/main.js")
         );
     }
 
