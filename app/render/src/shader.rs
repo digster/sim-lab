@@ -5,7 +5,9 @@
 //!   stage covering the target (ShaderToy-style).
 //! - **mesh**: a vertex stage is present (`.vert`, or `vs_main` in WGSL). The
 //!   runtime draws a grid plane (`[shader] grid`, `size`) with a depth
-//!   buffer, seen through an orbit camera.
+//!   buffer, seen through an orbit camera. An optional background stage
+//!   (`[shader] background = "sky.frag"`, or `fs_background` in WGSL) is
+//!   drawn full screen behind the mesh.
 //!
 //! Compilation goes through naga directly, so errors carry the file, line
 //! and column inside the user's file (the prelude's lines are subtracted).
@@ -121,6 +123,8 @@ struct Stage {
 struct Stages {
     vertex: Option<Stage>,
     fragment: Stage,
+    /// Mesh mode only: full-screen fragment stage drawn behind the mesh.
+    background: Option<Stage>,
 }
 
 fn validate(module: &naga::Module, file: &str, prelude: &Prelude) -> Result<(), CompileError> {
@@ -156,7 +160,7 @@ fn parse_glsl(file: &SourceText, stage: GlslStage, layout: &ParamsLayout) -> Res
 }
 
 /// Parses the algorithm's files into stages (see the module docs).
-fn parse_stages(sources: &[SourceText], layout: &ParamsLayout) -> Result<Stages, CompileError> {
+fn parse_stages(sources: &[SourceText], layout: &ParamsLayout, options: &ShaderOptions) -> Result<Stages, CompileError> {
     let by_ext = |ext: &str| sources.iter().find(|s| s.name.ends_with(ext));
 
     if let Some(file) = by_ext(".wgsl") {
@@ -179,6 +183,11 @@ fn parse_stages(sources: &[SourceText], layout: &ParamsLayout) -> Result<Stages,
             entry: "vs_main",
             label: file.name.clone(),
         });
+        let background = (vertex.is_some() && has("fs_background", naga::ShaderStage::Fragment)).then(|| Stage {
+            module: module.clone(),
+            entry: "fs_background",
+            label: file.name.clone(),
+        });
         return Ok(Stages {
             vertex,
             fragment: Stage {
@@ -186,15 +195,33 @@ fn parse_stages(sources: &[SourceText], layout: &ParamsLayout) -> Result<Stages,
                 entry: "fs_main",
                 label: file.name.clone(),
             },
+            background,
         });
     }
 
-    let fragment = by_ext(".frag").ok_or_else(|| CompileError::plain("no fragment shader (.frag or .wgsl)"))?;
+    // GLSL: the background file (if any) is not the surface's fragment stage.
+    let background_name = options.background.as_deref();
+    let fragment = sources
+        .iter()
+        .find(|s| s.name.ends_with(".frag") && Some(s.name.as_str()) != background_name)
+        .ok_or_else(|| CompileError::plain("no fragment shader (.frag or .wgsl)"))?;
+    let vertex = by_ext(".vert")
+        .map(|v| parse_glsl(v, GlslStage::Vertex, layout))
+        .transpose()?;
+    let background = match background_name {
+        Some(name) if vertex.is_some() => {
+            let file = sources
+                .iter()
+                .find(|s| s.name == name)
+                .ok_or_else(|| CompileError::plain(format!("background shader \"{name}\" not found")))?;
+            Some(parse_glsl(file, GlslStage::Fragment, layout)?)
+        }
+        _ => None,
+    };
     Ok(Stages {
-        vertex: by_ext(".vert")
-            .map(|v| parse_glsl(v, GlslStage::Vertex, layout))
-            .transpose()?,
+        vertex,
         fragment: parse_glsl(fragment, GlslStage::Fragment, layout)?,
+        background,
     })
 }
 
@@ -206,6 +233,7 @@ struct DepthTarget {
 /// A compiled shader algorithm, ready to draw.
 pub struct ShaderAlgorithm {
     pipeline: wgpu::RenderPipeline,
+    background: Option<wgpu::RenderPipeline>,
     frame_buffer: wgpu::Buffer,
     params_buffer: wgpu::Buffer,
     bind_group: wgpu::BindGroup,
@@ -225,7 +253,7 @@ impl ShaderAlgorithm {
         options: &ShaderOptions,
     ) -> Result<Self, CompileError> {
         let layout = ParamsLayout::new(params);
-        let stages = parse_stages(sources, &layout)?;
+        let stages = parse_stages(sources, &layout, options)?;
         let mesh_mode = stages.vertex.is_some();
 
         // Everything wgpu might reject is created inside one error scope.
@@ -321,6 +349,43 @@ impl ShaderAlgorithm {
             cache: None,
         });
 
+        // Background: the runtime's full-screen vertex stage plus the user's
+        // fragment stage; it ignores depth so the mesh always covers it.
+        let background = stages.background.as_ref().map(|stage| {
+            let background_module = module(stage);
+            let fullscreen = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("simlab fullscreen vertex"),
+                source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(prelude::FULLSCREEN_VERTEX)),
+            });
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("simlab background"),
+                layout: Some(&pipeline_layout),
+                vertex: wgpu::VertexState {
+                    module: &fullscreen,
+                    entry_point: Some("vs_fullscreen"),
+                    buffers: &[],
+                    compilation_options: Default::default(),
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &background_module,
+                    entry_point: Some(stage.entry),
+                    targets: &[Some(color_format.into())],
+                    compilation_options: Default::default(),
+                }),
+                primitive: wgpu::PrimitiveState::default(),
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: DEPTH_FORMAT,
+                    depth_write_enabled: Some(false),
+                    depth_compare: Some(wgpu::CompareFunction::Always),
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
+                multisample: Default::default(),
+                multiview_mask: None,
+                cache: None,
+            })
+        });
+
         if let Some(error) = pollster::block_on(scope.pop()) {
             return Err(CompileError::plain(error_chain(&error)));
         }
@@ -329,6 +394,7 @@ impl ShaderAlgorithm {
         let mesh = mesh_mode.then(|| GridMesh::new(device, options_or_default.grid, options_or_default.size));
         Ok(Self {
             pipeline,
+            background,
             frame_buffer,
             params_buffer,
             bind_group,
@@ -406,8 +472,12 @@ impl ShaderAlgorithm {
             depth_stencil_attachment: depth_attachment,
             ..Default::default()
         });
-        pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, &self.bind_group, &[]);
+        if let Some(background) = &self.background {
+            pass.set_pipeline(background);
+            pass.draw(0..3, 0..1);
+        }
+        pass.set_pipeline(&self.pipeline);
         match &self.mesh {
             Some(mesh) => mesh.draw(&mut pass),
             None => pass.draw(0..3, 0..1),

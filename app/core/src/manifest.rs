@@ -151,6 +151,12 @@ pub struct ShaderOptions {
     pub size: f32,
     #[serde(default)]
     pub camera: CameraOptions,
+    /// Mesh mode, GLSL: a fragment shader (listed in `files`) drawn full
+    /// screen behind the mesh, e.g. a sky. WGSL modules use an
+    /// `fs_background` entry point instead.
+    #[serde(default)]
+    #[ts(optional)]
+    pub background: Option<String>,
 }
 
 impl ShaderOptions {
@@ -168,6 +174,7 @@ impl Default for ShaderOptions {
             grid: Self::default_grid(),
             size: Self::default_size(),
             camera: CameraOptions::default(),
+            background: None,
         }
     }
 }
@@ -334,6 +341,13 @@ impl AlgorithmManifest {
         }
         if !(1.0..=170.0).contains(&camera.fov) {
             issues.push(Issue::error("shader.camera.fov", "must be between 1 and 170 degrees"));
+        }
+        if let Some(background) = &options.background {
+            if !self.files.contains(background) {
+                issues.push(Issue::error("shader.background", format!("\"{background}\" must also be listed in files")));
+            } else if shader_stage(background) != Some(ShaderStage::GlslFragment) {
+                issues.push(Issue::error("shader.background", "must be a .frag file (WGSL uses an fs_background entry point)"));
+            }
         }
     }
 
@@ -635,6 +649,18 @@ default = "blue"
         let m = AlgorithmManifest::parse(&bad).unwrap();
         let errs = errors(&m.validate(dir_with(&["water.vert", "water.frag"]).path()));
         assert_eq!(errs.len(), 2, "{errs:?}");
+    }
+
+    #[test]
+    fn background_must_be_a_listed_fragment_shader() {
+        let dir = dir_with(&["water.vert", "water.frag", "sky.frag"]);
+        let ok = GERSTNER.replace(r#"["water.vert", "water.frag"]"#, r#"["water.vert", "water.frag", "sky.frag"]"#)
+            + "\n[shader]\nbackground = \"sky.frag\"\n";
+        assert!(errors(&AlgorithmManifest::parse(&ok).unwrap().validate(dir.path())).is_empty());
+
+        let unlisted = format!("{GERSTNER}\n[shader]\nbackground = \"sky.frag\"\n");
+        let errs = errors(&AlgorithmManifest::parse(&unlisted).unwrap().validate(dir.path()));
+        assert!(errs[0].contains("must also be listed"), "{errs:?}");
     }
 
     #[test]

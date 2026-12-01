@@ -140,6 +140,29 @@ fn glsl_mesh_mode_draws_the_grid_through_the_camera() {
 }
 
 #[test]
+fn mesh_mode_background_fills_what_the_mesh_does_not_cover() {
+    let gpu = gpu();
+    let vert = "void main() { gl_Position = viewProjection * vec4(position, 1.0); }\n";
+    let frag = "void main() { fragColor = vec4(1.0, 0.0, 0.0, 1.0); }\n";
+    let sky = "void main() { fragColor = vec4(0.0, 0.0, 1.0, 1.0); }\n";
+    let options = ShaderOptions {
+        background: Some("sky.frag".into()),
+        ..Default::default()
+    };
+    let mut alg = ShaderAlgorithm::compile(
+        &gpu.device,
+        COLOR_FORMAT,
+        &[src("plane.vert", vert), src("plane.frag", frag), src("sky.frag", sky)],
+        &[],
+        &options,
+    )
+    .expect("compiles");
+    let img = render(&gpu, &mut alg, (64, 48), &ParamValues::new());
+    assert!(close(img.pixel(32, 0).unwrap(), [0, 0, 255]), "sky behind: {:?}", img.pixel(32, 0));
+    assert!(close(img.pixel(32, 30).unwrap(), [255, 0, 0]), "mesh in front: {:?}", img.pixel(32, 30));
+}
+
+#[test]
 fn blit_stretches_and_letterboxes() {
     let gpu = gpu();
     let blit = BlitPass::new(&gpu.device, COLOR_FORMAT);

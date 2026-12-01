@@ -82,6 +82,82 @@ impl Image {
         Self::from_png(&std::fs::read(path)?)
     }
 
+    pub fn filled(width: u32, height: u32, rgba: [u8; 4]) -> Self {
+        Self {
+            width,
+            height,
+            rgba: rgba.repeat((width * height) as usize),
+        }
+    }
+
+    fn put(&mut self, x: u32, y: u32, px: [u8; 4]) {
+        if x < self.width && y < self.height {
+            let i = ((y * self.width + x) * 4) as usize;
+            self.rgba[i..i + 4].copy_from_slice(&px);
+        }
+    }
+
+    /// Copies `src` into the `w` x `h` rectangle at (`x`, `y`), scaling by
+    /// nearest neighbour.
+    pub fn paste_scaled(&mut self, src: &Image, x: i64, y: i64, w: u32, h: u32) {
+        for dy in 0..h {
+            for dx in 0..w {
+                let (tx, ty) = (x + i64::from(dx), y + i64::from(dy));
+                if tx < 0 || ty < 0 {
+                    continue;
+                }
+                let sx = (u64::from(dx) * u64::from(src.width) / u64::from(w.max(1))) as u32;
+                let sy = (u64::from(dy) * u64::from(src.height) / u64::from(h.max(1))) as u32;
+                if let Some(px) = src.pixel(sx, sy) {
+                    self.put(tx as u32, ty as u32, px);
+                }
+            }
+        }
+    }
+
+    /// Draws `top` over this image at (`x`, `y`), source-over with straight
+    /// alpha (as WebKit snapshots use).
+    pub fn blend_over(&mut self, top: &Image, x: i64, y: i64) {
+        for ty in 0..top.height {
+            for tx in 0..top.width {
+                let (dx, dy) = (x + i64::from(tx), y + i64::from(ty));
+                if dx < 0 || dy < 0 {
+                    continue;
+                }
+                let (Some(src), Some(dst)) = (top.pixel(tx, ty), self.pixel(dx as u32, dy as u32)) else {
+                    continue;
+                };
+                let a = u32::from(src[3]);
+                let mix = |s: u8, d: u8| ((u32::from(s) * a + u32::from(d) * (255 - a) + 127) / 255) as u8;
+                self.put(dx as u32, dy as u32, [mix(src[0], dst[0]), mix(src[1], dst[1]), mix(src[2], dst[2]), 255]);
+            }
+        }
+    }
+
+    /// The transparent region around (`cx`, `cy`): walks out along the row
+    /// and column until alpha turns opaque. `[left, top, right, bottom]`,
+    /// right and bottom exclusive; `None` if (`cx`, `cy`) is opaque.
+    pub fn find_hole(&self, cx: u32, cy: u32) -> Option<[u32; 4]> {
+        let clear = |x: u32, y: u32| self.pixel(x, y).is_some_and(|p| p[3] < 128);
+        if !clear(cx, cy) {
+            return None;
+        }
+        let (mut left, mut right, mut top, mut bottom) = (cx, cx, cy, cy);
+        while left > 0 && clear(left - 1, cy) {
+            left -= 1;
+        }
+        while clear(right + 1, cy) {
+            right += 1;
+        }
+        while top > 0 && clear(cx, top - 1) {
+            top -= 1;
+        }
+        while clear(cx, bottom + 1) {
+            bottom += 1;
+        }
+        Some([left, top, right + 1, bottom + 1])
+    }
+
     /// Largest per-channel difference, or `None` if sizes differ. Used to
     /// compare renders with reference images.
     pub fn max_difference(&self, other: &Image) -> Option<u8> {
@@ -171,6 +247,30 @@ mod tests {
         assert_eq!(img.pixel(0, 0), Some([3, 2, 1, 4]));
         assert_eq!(img.pixel(1, 1), Some([15, 14, 13, 16]));
         assert_eq!(from_padded_rows(2, 2, 12, &data, false).pixel(0, 0), Some([1, 2, 3, 4]));
+    }
+
+    #[test]
+    fn compositing_helpers() {
+        let mut base = Image::filled(4, 2, [0, 0, 200, 255]);
+        let mut top = Image::filled(2, 1, [255, 255, 255, 255]);
+        top.put(1, 0, [9, 9, 9, 0]);
+        base.blend_over(&top, 1, 1);
+        assert_eq!(base.pixel(1, 1), Some([255, 255, 255, 255]));
+        assert_eq!(base.pixel(2, 1), Some([0, 0, 200, 255]), "transparent pixels leave the base");
+
+        let mut canvas = Image::filled(4, 4, [0, 0, 0, 255]);
+        canvas.paste_scaled(&Image::filled(1, 1, [7, 7, 7, 255]), 1, 1, 2, 2);
+        assert_eq!(canvas.pixel(2, 2), Some([7, 7, 7, 255]));
+        assert_eq!(canvas.pixel(3, 3), Some([0, 0, 0, 255]));
+
+        let mut page = Image::filled(10, 8, [1, 1, 1, 255]);
+        for y in 2..6 {
+            for x in 3..9 {
+                page.put(x, y, [0, 0, 0, 0]);
+            }
+        }
+        assert_eq!(page.find_hole(5, 3), Some([3, 2, 9, 6]));
+        assert_eq!(page.find_hole(0, 0), None);
     }
 
     #[test]

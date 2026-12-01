@@ -4,7 +4,7 @@
 //!   draw full screen or as a grid mesh).
 //! - [`blit`]: draw a texture (shared surface, frames, image) into the pane.
 //! - [`image`], [`offscreen`]: read results back for thumbnails, snapshots
-//!   and tests.
+//!   and tests; [`snapshot`] renders a library algorithm off-screen.
 //!
 //! Everything draws into targets of [`COLOR_FORMAT`], the format of the
 //! app's `CAMetalLayer` and of shared surfaces. Shaders write
@@ -18,6 +18,7 @@ pub mod offscreen;
 pub mod params;
 pub mod prelude;
 pub mod shader;
+pub mod snapshot;
 
 pub use blit::{BlitPass, BlitSource, Fit};
 pub use frame::{FrameInputs, OrbitCamera, Pointer};

@@ -14,4 +14,10 @@ grid: number,
 /**
  * Side length of the grid, in world units, centred on the origin.
  */
-size: number, camera: CameraOptions, };
+size: number, camera: CameraOptions, 
+/**
+ * Mesh mode, GLSL: a fragment shader (listed in `files`) drawn full
+ * screen behind the mesh, e.g. a sky. WGSL modules use an
+ * `fs_background` entry point instead.
+ */
+background?: string, };
