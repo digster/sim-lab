@@ -356,6 +356,10 @@ pub fn missing_tools(manifest: &AlgorithmManifest) -> Vec<String> {
             missing.push(program.to_owned());
         }
     }
+    // Video output is decoded with ffmpeg.
+    if manifest.output == crate::Output::Video && find_program("ffmpeg").is_none() {
+        missing.push("ffmpeg".to_owned());
+    }
     missing
 }
 

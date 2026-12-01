@@ -32,6 +32,7 @@ pub enum Template {
     GlslMesh,
     RustNative,
     PythonFrames,
+    PythonVideo,
     JsCanvas,
 }
 
@@ -46,12 +47,13 @@ pub struct TemplateInfo {
 }
 
 impl Template {
-    pub const ALL: [Template; 6] = [
+    pub const ALL: [Template; 7] = [
         Template::GlslFullscreen,
         Template::WgslFullscreen,
         Template::GlslMesh,
         Template::RustNative,
         Template::PythonFrames,
+        Template::PythonVideo,
         Template::JsCanvas,
     ];
 
@@ -81,6 +83,11 @@ impl Template {
                 "Python program (CPU frames)",
                 "python",
                 "Its own process (uv), sending NumPy frames to the app.",
+            ),
+            Template::PythonVideo => (
+                "Python program (video clip)",
+                "python",
+                "Renders a clip offline (uv, NumPy) that the app plays on a loop: for simulations too slow to watch live.",
             ),
             Template::JsCanvas => (
                 "JavaScript canvas sketch",
@@ -255,6 +262,21 @@ pub fn create_algorithm(
                     .replace("{sdk}", &sdk),
             ),
             ("main.py".into(), templates::PYTHON_MAIN.into()),
+        ],
+        Template::PythonVideo => vec![
+            (
+                ALGORITHM_MANIFEST.into(),
+                format!(
+                    "title = {title_q}\nlanguage = \"python\"\nruntime = \"native\"\noutput = \"video\"\nbuild = \"uv sync --quiet\"\nrun = \"uv run --quiet python main.py\"\nfiles = [\"main.py\", \"pyproject.toml\"]\n\n[[params]]\nname = \"seconds\"\nlabel = \"Clip length (s)\"\ntype = \"int\"\nmin = 1\nmax = 10\ndefault = 3\n"
+                ),
+            ),
+            (
+                "pyproject.toml".into(),
+                templates::PYTHON_PROJECT
+                    .replace("{package}", &id)
+                    .replace("{sdk}", &sdk),
+            ),
+            ("main.py".into(), templates::PYTHON_VIDEO_MAIN.into()),
         ],
         Template::JsCanvas => vec![
             (
@@ -545,6 +567,33 @@ export function draw(lab) {
     ctx.stroke();
   }
 }
+"#;
+
+    pub const PYTHON_VIDEO_MAIN: &str = r#""""A native Sim Lab program with video output (see docs/native-programs.md).
+
+For simulations too slow to watch live: compute every frame first, as long
+as that takes, write them into a clip, and Sim Lab plays it on a loop.
+Changing a parameter takes effect on Restart (it renders again).
+"""
+
+import numpy as np
+
+import simlab
+
+lab = simlab.connect()
+width, height, fps = 640, 360, 30
+total = fps * int(lab.param("seconds", 3))
+y, x = np.mgrid[0:height, 0:width] / np.array([height, width]).reshape(2, 1, 1)
+
+with lab.video(width, height, fps=fps) as clip:
+    for i in range(total):
+        # One full turn of the colour wheel per clip, so it loops seamlessly.
+        phase = 2 * np.pi * i / total
+        rgb = 0.5 + 0.5 * np.cos(phase + np.stack([x, y, x], axis=-1) * 3.0 + np.array([0.0, 2.0, 4.0]))
+        clip.write((rgb * 255).astype(np.uint8))
+        if i % fps == 0:
+            print(f"rendered {i} of {total} frames", flush=True)
+print("clip done; Sim Lab plays it on a loop", flush=True)
 "#;
 
     pub const PYTHON_PROJECT: &str = r#"[project]
