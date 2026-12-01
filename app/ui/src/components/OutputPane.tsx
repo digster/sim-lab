@@ -14,6 +14,8 @@ export function OutputPane({
   overlay,
   banner,
   notice,
+  onPointer,
+  children,
 }: {
   /** Centred over the pane: why nothing is running. */
   overlay?: ReactNode;
@@ -21,7 +23,13 @@ export function OutputPane({
   banner?: ReactNode;
   /** Top right, briefly: a snapshot or recording was saved. */
   notice?: ReactNode;
+  /** Pointer input goes here instead of the core (web sketches). */
+  onPointer?: (input: PointerInput) => void;
+  /** Drawn by the web view inside the pane (a web sketch's canvas). */
+  children?: ReactNode;
 }) {
+  const pointerTarget = useRef(onPointer);
+  pointerTarget.current = onPointer;
   const core = useCore();
   const pane = useRef<HTMLElement>(null);
 
@@ -68,13 +76,15 @@ export function OutputPane({
     const send = (kind: PointerInput["kind"], e: PointerEvent | WheelEvent, delta?: number) => {
       const r = el.getBoundingClientRect();
       const s = window.devicePixelRatio;
-      core.sendPointer({
+      const input: PointerInput = {
         kind,
         x: (e.clientX - r.left) * s,
         y: (e.clientY - r.top) * s,
         buttons: e.buttons,
         delta,
-      });
+      };
+      if (pointerTarget.current) pointerTarget.current(input);
+      else core.sendPointer(input);
     };
     const down = (e: PointerEvent) => {
       el.setPointerCapture(e.pointerId);
@@ -110,7 +120,7 @@ export function OutputPane({
         className="relative h-full w-full cursor-crosshair touch-none"
         style={{ boxShadow: "0 0 0 1px #3b4352, 0 0 0 200vmax var(--color-ground)" }}
       >
-        {!core.native && <BrowserPlaceholder />}
+        {children ?? (!core.native && <BrowserPlaceholder />)}
         {overlay && (
           <div className="absolute inset-0 flex items-center justify-center p-6">
             <div className="max-w-lg rounded-xl border border-line bg-card p-5 text-sm leading-6 shadow-xl">

@@ -52,8 +52,11 @@ export interface CoreApi {
   setParams(values: ParamValues): Promise<ParamValues>;
   setPaused(paused: boolean): Promise<void>;
   restart(): Promise<void>;
-  /** Saves the current output frame as the open algorithm's thumbnail. */
-  captureThumbnail(): Promise<ThumbnailRef>;
+  /**
+   * Saves the current output frame as the open algorithm's thumbnail, or
+   * `png` (a web sketch's frame, which only the interface can capture).
+   */
+  captureThumbnail(png?: Uint8Array): Promise<ThumbnailRef>;
 
   /**
    * Saves an edited file (one the manifest lists). The folder watcher then
@@ -66,13 +69,20 @@ export interface CoreApi {
   /** Creates an algorithm from a template; resolves with its id. */
   createAlgorithm(experiment: string, title: string, template: Template): Promise<string>;
 
-  /** Saves the output as a PNG; resolves with its path. */
-  saveSnapshot(): Promise<string>;
+  /** Saves the output (or `png`, from a web sketch) as a PNG; resolves with its path. */
+  saveSnapshot(png?: Uint8Array): Promise<string>;
   startRecording(): Promise<void>;
   /** Resolves with the video's path once it is written. */
   stopRecording(): Promise<string>;
   /** Shows a snapshot or recording in Finder. */
   revealCapture(path: string): Promise<void>;
+
+  /** URL a web sketch's worker imports one of its files from. */
+  webModuleUrl(experiment: string, algorithm: string, file: string): string;
+  /** A web sketch's status, measured in its worker (sent on as `status`). */
+  webStatus(status: OutputStatus): void;
+  /** A line a web sketch logged (sent on as a `console` line). */
+  webConsole(level: ConsoleLine["level"], text: string): void;
 
   onConsole(handler: (line: ConsoleLine) => void): Unsubscribe;
   onStatus(handler: (status: OutputStatus) => void): Unsubscribe;

@@ -17,6 +17,11 @@ export default defineConfig({
     target: "safari17",
     sourcemap: true,
   },
+  // Web sketches run in a module worker (src/web/sketch-worker.ts) that
+  // imports the sketch with a dynamic import().
+  worker: {
+    format: "es",
+  },
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],

@@ -6,6 +6,11 @@
 // its files and re-runs it with the current parameter values. A shader
 // re-run keeps its clock and camera, and if the new code does not compile
 // the last good version keeps running under an error banner.
+//
+// A `web` algorithm runs here rather than in the core: a WebSketch (a
+// worker drawing on a canvas in the pane) gets the parameters, pointer,
+// pause, restart and captures, and sends its status and logs to the core,
+// which reports them like any other output's.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CodePane } from "../components/CodePane";
@@ -26,6 +31,7 @@ import {
 } from "../components/icons";
 import { OutputPane } from "../components/OutputPane";
 import { ParamsPanel } from "../components/ParamsPanel";
+import { WebSketch } from "../components/WebSketch";
 import { useCore } from "../core";
 import type {
   ConsoleLine,
@@ -39,6 +45,7 @@ import type { AlgorithmSummary } from "../core/bindings/AlgorithmSummary";
 import { defaultParams, formatDuration, keepParams, languageName } from "../lib/format";
 import { useAsync } from "../lib/useAsync";
 import { useNavigation } from "../state/navigation";
+import type { RunnerEvents, WebRunner } from "../web/runner";
 
 const MAX_CONSOLE_LINES = 500;
 
@@ -209,6 +216,11 @@ export function AlgorithmScreen({
   const [notice, setNotice] = useState<Notice | null>(null);
   const [recordingSince, setRecordingSince] = useState<number | null>(null);
   const [now, setNow] = useState(Date.now());
+  // Web sketches: each run (open, re-run, restart) is a fresh worker.
+  const [runId, setRunId] = useState(0);
+  const runner = useRef<WebRunner | null>(null);
+  const [webError, setWebError] = useState<string | null>(null);
+  const [webPaused, setWebPaused] = useState(false);
 
   // Console and status for as long as this screen is up.
   useEffect(() => {
@@ -226,7 +238,13 @@ export function AlgorithmScreen({
     (options?: OpenOptions) => {
       const seq = ++openSeq.current;
       core.openAlgorithm(experimentId, algorithmId, options).then(
-        (result) => seq === openSeq.current && setOpen(result),
+        (result) => {
+          if (seq !== openSeq.current) return;
+          setOpen(result);
+          setRunId((n) => n + 1);
+          setWebError(null);
+          setWebPaused(false);
+        },
         (error: unknown) =>
           seq === openSeq.current && setOpen({ running: false, message: String(error), camera: false }),
       );
@@ -305,9 +323,13 @@ export function AlgorithmScreen({
     pushParams(next);
   };
 
+  const web = Boolean(open?.running && open.entry);
+  /** A web sketch's frame as PNG; undefined for core outputs. */
+  const sketchFrame = async () => (web && runner.current ? await runner.current.capture() : undefined);
+
   const capture = async () => {
     try {
-      await core.captureThumbnail();
+      await core.captureThumbnail(await sketchFrame());
       setSaved(true);
       setTimeout(() => setSaved(false), 1500);
       experiment.reload();
@@ -327,7 +349,7 @@ export function AlgorithmScreen({
   }, [notice]);
   const snapshot = async () => {
     try {
-      const path = await core.saveSnapshot();
+      const path = await core.saveSnapshot(await sketchFrame());
       show({ text: "Snapshot saved", path });
     } catch (error) {
       show({ text: String(error), error: true });
@@ -378,15 +400,44 @@ export function AlgorithmScreen({
     return () => window.removeEventListener("keydown", onKey);
   }, [focus, nav]);
 
+  // The sketch reports through the core like every other output.
+  const idle = { fps: 0, frameMs: 0, width: 0, height: 0 };
+  const webEvents: RunnerEvents = {
+    ready: () => core.webStatus({ state: "running", ...idle }),
+    log: (level, text) => core.webConsole(level, text),
+    error: (message) => {
+      setWebError(message);
+      core.webConsole("error", message);
+      core.webStatus({ state: "error", ...idle, message });
+    },
+    stats: (fps, frameMs, isPaused) =>
+      core.webStatus({ state: isPaused ? "paused" : "running", ...idle, fps, frameMs }),
+  };
+  const togglePause = () => {
+    if (web) {
+      const next = !webPaused;
+      setWebPaused(next);
+      core.webStatus({ state: next ? "paused" : "running", ...idle });
+    } else void core.setPaused(!paused);
+  };
+  const restart = () => {
+    if (web) {
+      setWebError(null);
+      setWebPaused(false);
+      setRunId((n) => n + 1);
+    } else void core.restart();
+  };
+
   const summary = detail.data?.summary;
-  const running = open?.running ?? false;
+  const running = (open?.running ?? false) && !webError;
   const paused = status?.state === "paused";
   const recording = recordingSince !== null;
+  const stoppedMessage = webError ?? (open && !open.running ? open.message : undefined);
   const overlay =
-    open && !open.running ? (
+    (open && !open.running) || webError ? (
       <div className="flex flex-col gap-2">
         <p className="font-semibold text-danger">This algorithm is not running</p>
-        <p className="whitespace-pre-wrap font-mono text-xs text-muted">{open.message}</p>
+        <p className="whitespace-pre-wrap font-mono text-xs text-muted">{stoppedMessage}</p>
         {summary && <IssueList issues={summary.issues.filter((i) => i.severity === "error")} />}
       </div>
     ) : undefined;
@@ -457,14 +508,10 @@ export function AlgorithmScreen({
               <span className="min-w-0 truncate text-xs text-muted">Drag to orbit · scroll to zoom</span>
             )}
             <div className="ml-auto flex shrink-0 gap-0.5">
-              <ToolButton
-                label={paused ? "Resume" : "Pause"}
-                onClick={() => void core.setPaused(!paused)}
-                disabled={!running}
-              >
+              <ToolButton label={paused ? "Resume" : "Pause"} onClick={togglePause} disabled={!running}>
                 {paused ? <PlayIcon /> : <PauseIcon />}
               </ToolButton>
-              <ToolButton label="Restart" onClick={() => void core.restart()} disabled={!running}>
+              <ToolButton label="Restart" onClick={restart} disabled={!running && !webError}>
                 <RestartIcon />
               </ToolButton>
               <ToolButton
@@ -483,9 +530,15 @@ export function AlgorithmScreen({
                 </span>
               )}
               <ToolButton
-                label={recording ? "Stop recording" : "Record video"}
+                label={
+                  recording
+                    ? "Stop recording"
+                    : web
+                      ? "Record video (GPU output only, not web sketches)"
+                      : "Record video"
+                }
                 onClick={toggleRecording}
-                disabled={!running && !recording}
+                disabled={(!running || web) && !recording}
                 pressed={recording}
               >
                 {recording ? <StopIcon className="text-danger" /> : <RecordIcon />}
@@ -498,7 +551,23 @@ export function AlgorithmScreen({
               </ToolButton>
             </div>
           </div>
-          <OutputPane overlay={overlay} banner={banner} notice={noticeView} />
+          <OutputPane
+            overlay={overlay}
+            banner={banner}
+            notice={noticeView}
+            onPointer={web ? (input) => runner.current?.pointer(input) : undefined}
+          >
+            {web && open?.entry && (
+              <WebSketch
+                key={runId}
+                entry={core.webModuleUrl(experimentId, algorithmId, open.entry)}
+                params={values}
+                paused={webPaused}
+                runner={runner}
+                events={webEvents}
+              />
+            )}
+          </OutputPane>
           <ParamsPanel specs={specs} values={values} onChange={changeParam} onReset={resetParams} />
           <ConsolePanel lines={lines} onClear={() => setLines([])} />
         </section>

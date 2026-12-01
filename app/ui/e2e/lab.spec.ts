@@ -201,3 +201,70 @@ test.describe("captures", () => {
     await expect(page.getByRole("button", { name: "Record video" })).toBeVisible();
   });
 });
+
+test.describe("web sketches", () => {
+  test("run in a worker, take pointer input and report status", async ({ page }) => {
+    await openAlgorithm(page, "Water Rendering", "Ripples");
+    const consoleLines = page.getByTestId("console-lines");
+    await expect(consoleLines).toContainText(/sketch ready \d+x\d+/);
+    await expect(page.getByText(/Live · \d+ fps/)).toBeVisible();
+    await expect(consoleLines).not.toContainText("[vite]");
+
+    const pane = page.getByTestId("output-pane");
+    const box = await pane.boundingBox();
+    if (!box) throw new Error("no pane");
+    await page.mouse.click(box.x + 50, box.y + 40);
+    const ratio = await page.evaluate(() => window.devicePixelRatio);
+    await expect(consoleLines).toContainText(`drop at ${50 * ratio},${40 * ratio}`);
+    // Pointer input stays in the page; the core is not involved.
+    expect(await callsNamed(page, "sendPointer")).toHaveLength(0);
+
+    // Recording is for GPU output.
+    await expect(page.getByRole("button", { name: /Record video/ })).toBeDisabled();
+  });
+
+  test("snapshots and thumbnails send the sketch's frame as PNG", async ({ page }) => {
+    await openAlgorithm(page, "Water Rendering", "Ripples");
+    await expect(page.getByText(/Live · \d+ fps/)).toBeVisible();
+    await page.getByRole("button", { name: "Save snapshot" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Snapshot saved" })).toBeVisible();
+    await page.getByRole("button", { name: "Use current frame as thumbnail" }).click();
+    await expect(page.getByRole("button", { name: "Thumbnail saved" })).toBeVisible();
+    for (const name of ["saveSnapshot", "captureThumbnail"]) {
+      const sent = (await callsNamed(page, name))[0]?.args[0] as { bytes: number; signature: string };
+      expect(sent.signature).toBe("PNG");
+      expect(sent.bytes).toBeGreaterThan(100);
+    }
+  });
+
+  test("an error stops the sketch with its location; Restart runs it again", async ({ page }) => {
+    await openAlgorithm(page, "Water Rendering", "Ripples");
+    await expect(page.getByTestId("console-lines")).toContainText("sketch ready");
+    await page.evaluate(() =>
+      window.__simlabMock?.touch?.(
+        "water-rendering",
+        "ripples",
+        "main.js",
+        "export function draw(lab) {\n  lab.notAFunction();\n}\n",
+      ),
+    );
+    const overlay = page.getByText("This algorithm is not running").locator("..");
+    await expect(overlay).toContainText(/main\.js:2:\d+: TypeError/);
+    await expect(page.getByText(/Error/).first()).toBeVisible();
+
+    // Fixed on disk: the re-run starts a fresh worker.
+    await page.evaluate(() =>
+      window.__simlabMock?.touch?.(
+        "water-rendering",
+        "ripples",
+        "main.js",
+        "export function setup() { console.log('fixed'); }\nexport function draw() {}\n",
+      ),
+    );
+    await expect(page.getByTestId("console-lines")).toContainText("fixed");
+    await expect(overlay).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Restart" }).click();
+    await expect(page.getByTestId("console-lines").getByText("fixed")).toHaveCount(2);
+  });
+});

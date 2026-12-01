@@ -72,6 +72,12 @@ export const TEMPLATES: TemplateInfo[] = [
     language: "python",
     description: "Its own process (uv), sending NumPy frames to the app.",
   },
+  {
+    id: "js-canvas",
+    label: "JavaScript canvas sketch",
+    language: "javascript",
+    description: "A quick 2D sketch on a canvas, run in the web view (in a worker).",
+  },
 ];
 
 /** What a new algorithm from each template looks like in the mock. */
@@ -126,6 +132,16 @@ function fromTemplate(id: string, title: string, template: Template): MockAlgori
         "native",
         "frames",
         [file("main.py", "python", FFT_MAIN), file("pyproject.toml", "toml", "[project]\n")],
+        [speed],
+      );
+    case "js-canvas":
+      return alg(
+        id,
+        title,
+        "javascript",
+        "web",
+        "canvas",
+        [file("main.js", "javascript", RIPPLES_MAIN)],
         [speed],
       );
   }
@@ -186,6 +202,36 @@ lab = simlab.connect()
 for frame in lab.frames():
     heights = np.fft.ifft2(spectrum(frame.time)).real
     frame.write(shade(heights))
+`;
+
+// A small deterministic sketch for the interface tests: rings where the
+// pointer goes down, logged as they are dropped.
+const RIPPLES_MAIN = `// Ripples (mock).
+const drops = [];
+
+export function setup(lab) {
+  console.log(\`sketch ready \${lab.width}x\${lab.height}\`);
+}
+
+export function pointer(event, lab) {
+  if (event.kind === "down") {
+    drops.push({ x: event.x, y: event.y, t: lab.time });
+    console.log(\`drop at \${Math.round(event.x)},\${Math.round(event.y)}\`);
+  }
+}
+
+export function draw(lab) {
+  const { ctx, width, height, time, params } = lab;
+  ctx.fillStyle = "#0b3d66";
+  ctx.fillRect(0, 0, width, height);
+  ctx.strokeStyle = "#7cc4ff";
+  ctx.lineWidth = 2 * lab.pixelRatio;
+  for (const d of drops) {
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, (time - d.t) * 120 * params.speed, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
 `;
 
 const toml = (body: string) => body.trim();
@@ -288,6 +334,16 @@ function fixtures(): MockExperiment[] {
     alg("fft-ocean", "FFT Ocean", "python", "native", "frames", [file("main.py", "python", FFT_MAIN)], [], {
       description: "A Phillips spectrum evolved with inverse FFTs.",
     }),
+    alg(
+      "ripples",
+      "Ripples",
+      "javascript",
+      "web",
+      "canvas",
+      [file("main.js", "javascript", RIPPLES_MAIN)],
+      [{ type: "float", name: "speed", label: "Speed", min: 0, max: 4, default: 1 }],
+      { description: "Rings on a canvas, drawn by a web sketch." },
+    ),
     alg("caustics", "Caustics", "cpp", "native", "image", [file("main.cpp", "cpp", "int main() {}\n")], [], {
       missingTools: ["cmake"],
     }),
@@ -342,6 +398,12 @@ export function createMockCore(): CoreApi {
   let open: MockAlgorithm | undefined;
   let statusTimer: ReturnType<typeof setInterval> | undefined;
   let recordingSince: number | undefined;
+  const modules = new Map<string, string>();
+  /** What tests need to know about a PNG sent with a capture. */
+  const pngInfo = (png?: Uint8Array) =>
+    png
+      ? { bytes: png.length, signature: Array.from(png.slice(1, 4), (b) => String.fromCharCode(b)).join("") }
+      : undefined;
 
   const call = (name: string, ...args: unknown[]) => record.calls.push({ name, args });
   const log = (level: ConsoleLine["level"], source: string, text: string) => {
@@ -447,6 +509,12 @@ export function createMockCore(): CoreApi {
         running(30);
         return { running: true, camera: false };
       }
+      if (open.summary.runtime === "web") {
+        // Like the core: the interface runs the sketch from its entry module.
+        const entry = open.files.find((f) => /\.m?js$/.test(f.name))?.name;
+        log("info", "app", `${open.summary.title}: starting ${entry}`);
+        return { running: true, camera: false, entry };
+      }
       if (open.summary.runtime !== "shader") {
         const message = `the ${open.summary.runtime} runtime is not available yet.`;
         log("warn", "app", `${open.summary.title}: ${message}`);
@@ -502,8 +570,8 @@ export function createMockCore(): CoreApi {
     restart: async () => {
       call("restart");
     },
-    captureThumbnail: async () => {
-      call("captureThumbnail");
+    captureThumbnail: async (png) => {
+      call("captureThumbnail", pngInfo(png));
       if (!open) throw "nothing is open";
       log("info", "app", `thumbnail saved for ${open.summary.title}`);
       return { algorithmId: open.summary.id, version: String(Date.now()) };
@@ -533,8 +601,8 @@ export function createMockCore(): CoreApi {
       e.algorithms.push(fromTemplate(id, title.trim(), template));
       return id;
     },
-    saveSnapshot: async () => {
-      call("saveSnapshot");
+    saveSnapshot: async (png) => {
+      call("saveSnapshot", pngInfo(png));
       if (!open) throw "no frame to capture; is the output running?";
       const path = capturePath("png");
       log("info", "app", `snapshot saved to ${path}`);
@@ -561,6 +629,20 @@ export function createMockCore(): CoreApi {
     revealCapture: async (path) => {
       call("revealCapture", path);
     },
+    webModuleUrl: (experiment, algorithm, name) => {
+      const content = findAlgorithm(experiment, algorithm).files.find((f) => f.name === name)?.content ?? "";
+      // One blob per content, so a re-run after an edit imports the new code.
+      let url = modules.get(content);
+      if (!url) {
+        url = URL.createObjectURL(new Blob([content], { type: "text/javascript" }));
+        modules.set(content, url);
+      }
+      return `${url}#${name}`;
+    },
+    webStatus: (s) => {
+      for (const h of statusHandlers) h(s);
+    },
+    webConsole: (level, text) => log(level, "sketch", text),
     onConsole: (handler) => {
       consoleHandlers.add(handler);
       return () => consoleHandlers.delete(handler);

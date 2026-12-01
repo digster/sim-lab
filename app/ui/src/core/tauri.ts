@@ -43,17 +43,25 @@ export function createTauriCore(): CoreApi {
     setParams: (values: ParamValues) => invoke("set_params", { values }),
     setPaused: (paused) => invoke("set_paused", { paused }),
     restart: () => invoke("restart"),
-    captureThumbnail: () => invoke("capture_thumbnail"),
+    // A PNG goes as the raw request body.
+    captureThumbnail: (png) => (png ? invoke("capture_thumbnail", png) : invoke("capture_thumbnail")),
     saveSource: (experiment, algorithm, file, content) =>
       invoke("save_source", { experiment, algorithm, file, content }),
     listTemplates: () => invoke("list_templates"),
     createExperiment: (title, description, tags) => invoke("create_experiment", { title, description, tags }),
     createAlgorithm: (experiment, title, template) =>
       invoke("create_algorithm", { experiment, title, template }),
-    saveSnapshot: () => invoke("save_snapshot"),
+    saveSnapshot: (png) => (png ? invoke("save_snapshot", png) : invoke("save_snapshot")),
     startRecording: () => invoke("start_recording"),
     stopRecording: () => invoke("stop_recording"),
     revealCapture: (path) => invoke("reveal_capture", { path }),
+    webModuleUrl: (experiment, algorithm, file) =>
+      `lab://localhost/web/${encodeURIComponent(experiment)}/${encodeURIComponent(algorithm)}/${file
+        .split("/")
+        .map(encodeURIComponent)
+        .join("/")}`,
+    webStatus: (status) => send("web_status", { status }),
+    webConsole: (level, text) => send("web_console", { level, text }),
     onConsole: (handler) => subscribe("console", handler),
     onStatus: (handler) => subscribe("status", handler),
     onLibraryChanged: (handler) => subscribe("library-changed", handler),
