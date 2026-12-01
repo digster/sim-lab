@@ -6,8 +6,8 @@
  *
  *   output = "surface"  simlab_request_surfaces() gives two IOSurfaces sized
  *                       to the pane. Wrap each in a Metal texture
- *                       ([device newTextureWithDescriptor:d iosurface:s plane:0],
- *                       BGRA8Unorm), render a frame into one, wait for the GPU,
+ *                       (simlab_metal.h: simlab_metal_textures()), render a
+ *                       frame into one, wait for the GPU,
  *                       then simlab_frame_ready(generation, buffer) and use the
  *                       other buffer next. On a "surface" control line,
  *                       request again.
