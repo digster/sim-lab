@@ -34,6 +34,7 @@ pub enum Template {
     PythonFrames,
     PythonVideo,
     JsCanvas,
+    TsCanvas,
 }
 
 /// A template as the "New algorithm" dialog lists it.
@@ -47,7 +48,7 @@ pub struct TemplateInfo {
 }
 
 impl Template {
-    pub const ALL: [Template; 7] = [
+    pub const ALL: [Template; 8] = [
         Template::GlslFullscreen,
         Template::WgslFullscreen,
         Template::GlslMesh,
@@ -55,6 +56,7 @@ impl Template {
         Template::PythonFrames,
         Template::PythonVideo,
         Template::JsCanvas,
+        Template::TsCanvas,
     ];
 
     pub fn info(self) -> TemplateInfo {
@@ -93,6 +95,11 @@ impl Template {
                 "JavaScript canvas sketch",
                 "javascript",
                 "A quick 2D sketch on a canvas, run in the web view (in a worker).",
+            ),
+            Template::TsCanvas => (
+                "TypeScript canvas sketch",
+                "typescript",
+                "The canvas sketch in TypeScript: types are stripped when it runs, and editors check them.",
             ),
         };
         TemplateInfo {
@@ -286,6 +293,15 @@ pub fn create_algorithm(
                 ),
             ),
             ("main.js".into(), templates::JS_MAIN.into()),
+        ],
+        Template::TsCanvas => vec![
+            (
+                ALGORITHM_MANIFEST.into(),
+                format!(
+                    "title = {title_q}\nlanguage = \"typescript\"\nruntime = \"web\"\noutput = \"canvas\"\nfiles = [\"main.ts\"]\n{speed}"
+                ),
+            ),
+            ("main.ts".into(), templates::TS_MAIN.replace("{sdk}", &sdk)),
         ],
     };
     let readme = templates::ALGORITHM_README
@@ -594,6 +610,38 @@ with lab.video(width, height, fps=fps) as clip:
         if i % fps == 0:
             print(f"rendered {i} of {total} frames", flush=True)
 print("clip done; Sim Lab plays it on a loop", flush=True)
+"#;
+
+    pub const TS_MAIN: &str = r#"/// <reference path="{sdk}/web/simlab.d.ts" />
+// A TypeScript web sketch: an ES module run in a worker, drawing on a canvas
+// the size of the output pane (see docs/web-runtime.md). Sim Lab strips the
+// types when it runs; the reference above lets editors check them.
+
+export function draw(lab: Lab): void {
+  const { ctx, width, height, time, pointer } = lab;
+  const t = time * (lab.params.speed as number);
+  const gradient = ctx.createLinearGradient(0, 0, width, height);
+  gradient.addColorStop(0, `hsl(${(t * 40) % 360} 70% 45%)`);
+  gradient.addColorStop(1, `hsl(${(t * 40 + 120) % 360} 70% 35%)`);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, width, height);
+  // Keys arrive while the output has focus (click it first).
+  if (lab.keys.has("Space")) {
+    ctx.globalCompositeOperation = "difference";
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, width, height);
+    ctx.globalCompositeOperation = "source-over";
+  }
+
+  // A ring that follows the pointer while it is over the pane.
+  if (pointer.inside) {
+    ctx.strokeStyle = "white";
+    ctx.lineWidth = 3 * lab.pixelRatio;
+    ctx.beginPath();
+    ctx.arc(pointer.x, pointer.y, 24 * lab.pixelRatio, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
 "#;
 
     pub const PYTHON_PROJECT: &str = r#"[project]

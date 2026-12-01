@@ -16,6 +16,7 @@ tracing.workspace = true
 ts-rs.workspace = true
 libc.workspace = true
 notify.workspace = true
+oxc.workspace = true
 # Atomic saves (write a temporary file, then rename it over the target).
 tempfile.workspace = true
 

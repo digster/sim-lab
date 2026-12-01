@@ -24,6 +24,9 @@ ts-rs = { version = "12.0.1", features = ["no-serde-warnings"] }
 tempfile = "3.27.0"
 # FSEvents-backed folder watching on macOS.
 notify = "9.0.0"
+# TypeScript web sketches: types are stripped as files are served. Newer
+# releases need a newer Rust than the project's 1.93 (they use if-let guards).
+oxc = { version = "=0.126.0", default-features = false, features = ["transformer", "codegen", "semantic"] }
 wgpu = "30.0.2"
 pollster = "1.0.3"
 bytemuck = { version = "1.25.2", features = ["derive"] }

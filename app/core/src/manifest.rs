@@ -248,13 +248,14 @@ pub struct AlgorithmManifest {
     pub thumbnail: Option<String>,
 }
 
-/// The module a `web` algorithm starts from: its first `.js` or `.mjs`
-/// file. Other listed files can be imported from it.
+/// The module a `web` algorithm starts from: its first JavaScript (`.js`,
+/// `.mjs`) or TypeScript (`.ts`, `.mts`, not `.d.ts`) file. Other listed
+/// files can be imported from it.
 pub fn web_entry(files: &[String]) -> Option<&str> {
-    files
-        .iter()
-        .map(String::as_str)
-        .find(|f| matches!(Path::new(f).extension().and_then(|e| e.to_str()), Some("js" | "mjs")))
+    files.iter().map(String::as_str).find(|f| {
+        matches!(Path::new(f).extension().and_then(|e| e.to_str()), Some("js" | "mjs"))
+            || crate::typescript::is_typescript(f)
+    })
 }
 
 /// Shader files the `shader` runtime understands, by extension.
@@ -393,7 +394,7 @@ impl AlgorithmManifest {
             Runtime::Web if web_entry(&self.files).is_none() => {
                 issues.push(Issue::error(
                     "files",
-                    "a web algorithm needs a JavaScript module (.js or .mjs) to start from",
+                    "a web algorithm needs a JavaScript or TypeScript module (.js, .mjs, .ts) to start from",
                 ));
             }
             Runtime::Shader => {
@@ -619,12 +620,13 @@ default = 0.5
         let errs = errors(&m.validate(dir_with(&["notes.md"]).path()));
         assert_eq!(
             errs,
-            vec!["files: a web algorithm needs a JavaScript module (.js or .mjs) to start from"]
+            vec!["files: a web algorithm needs a JavaScript or TypeScript module (.js, .mjs, .ts) to start from"]
         );
         assert_eq!(
             web_entry(&["notes.md".into(), "src/main.js".into(), "b.mjs".into()]),
             Some("src/main.js")
         );
+        assert_eq!(web_entry(&["lab.d.ts".into(), "main.ts".into()]), Some("main.ts"));
     }
 
     #[test]
