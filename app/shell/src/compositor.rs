@@ -428,9 +428,16 @@ impl Compositor<'_> {
 
     fn pointer_input(&mut self, input: PointerInput) {
         let scale = self.visible.unwrap_or(1.0).max(0.1);
+        // The pressed state comes from down/up events, not `buttons`: WebKit
+        // fills `buttons` from the hardware state, which programmatic input
+        // (tests, accessibility tools) does not change.
+        match input.kind {
+            PointerKind::Down => self.pointer.pressed = true,
+            PointerKind::Up | PointerKind::Leave => self.pointer.pressed = false,
+            PointerKind::Move | PointerKind::Wheel => {}
+        }
         self.pointer.x = input.x;
         self.pointer.y = input.y;
-        self.pointer.pressed = input.buttons & 1 != 0;
         self.pointer.inside = input.kind != PointerKind::Leave;
         if let Active::Shader(alg) = &mut self.active {
             match input.kind {
