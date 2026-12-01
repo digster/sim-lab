@@ -131,3 +131,35 @@ A check that waits for "a new MP4" after pressing Stop finds nothing new: the fi
 ## The wave equation's checkerboard mode
 
 The two-buffer height field (each cell moves toward its four neighbours' average) carries a period-2 checkerboard mode that sharp drops excite. Central-difference slopes cancel it; a ±1-cell Laplacian amplifies it into visible cross-hatching. Measure curvature two cells out (the Height-Field Ripples caustics do).
+
+## Two builds in one folder at once
+
+Two opens of the same native algorithm close together (React's development double-mount, a re-run on save while a build is running) each started a build before learning they had been replaced, and two `uv sync` runs in one folder failed ("failed to remove directory … .venv"). Builds of one folder now take turns, and an open that was replaced while waiting skips its build (`build_lock` in `app/shell/src/program.rs`). It only showed when `uv sync` had real work to do.
+
+## Per-slot request numbers are not unique
+
+Since comparisons, each output slot numbers its opens on its own, so slot 0 and slot 1 can both be at request 3. Anything keyed by request number alone (temp file and folder names) must include the slot too.
+
+## Restart must use the current parameter values
+
+A native program's command was prepared at open, with `SIMLAB_PARAMS` from that moment; restarting reused it. Programs that read parameters only at start (video output renders once) ignored every change. Restart now passes the current values.
+
+## A crate's declared `rust-version` can be wrong
+
+oxc 0.133 declares Rust 1.93 but uses `if let` match guards, which that compiler rejects. Check that a dependency actually builds with the project's toolchain, not just its metadata; oxc is pinned to 0.126.
+
+## Vite rewrites source map comments inside strings
+
+A test that held `//# sourceMappingURL=data:…` in a string literal saw it changed before the test ran: Vite treats the text as a source map comment of the module, wherever it is. Build such strings from parts (`sourcemap.test-data.ts`).
+
+## jsdom's typed arrays are not Node's
+
+In the jsdom test environment, `Uint8Array` comes from jsdom's realm and Node's `TextDecoder` rejects it, so decoding fails silently. Tests of code that only runs in workers or Node use `// @vitest-environment node`.
+
+## Engines do not apply source maps to stacks
+
+`Error.stack` reports positions in the code that ran, not in what it was generated from. TypeScript sketches run reformatted JavaScript, so the worker maps stack positions through the file's inline source map itself before reporting an error.
+
+## A packaged app does not need the Tauri CLI
+
+A Mac `.app` is a folder: `Contents/MacOS/<binary>`, `Contents/Info.plist`, `Contents/Resources/icon.icns`. With the interface compiled into the binary (feature `custom-protocol`), `sips`, `iconutil`, `plutil` and an ad-hoc `codesign` build it (`scripts/package.sh`). `open -n -W --env …` launches it through LaunchServices with a Finder-like environment, which is how the packaged app's smoke check proves the login-shell `PATH` lookup works.

@@ -1,6 +1,6 @@
 # Sim Lab: plan
 
-**Status:** P0, M0, M1 and M2 are built (see section 9). The section 12 decisions were taken by default, following the recommendations; the owner can still change them.
+**Status:** everything in this plan is built: P0 and M0 to M4 (section 9), plus the pieces that were still open after M4 (video output, keyboard input, TypeScript sketches, Metal textures for C and C++, the packaged app and its checklist; 2026-12-01). The section 12 decisions were taken by default, following the recommendations; the owner can still change them.
 
 **Commentable copy of this plan:** https://claude.ai/artifact/2vKTA7F4eANMAzoaYrrZ1q (private to the repo owner). Feedback arrives there; keep this file in step with it.
 
@@ -161,13 +161,15 @@ Repository layout (as built; the handoff's proposal to keep the core free of Tau
 ```
 sim-lab/
 ├─ app/
-│  ├─ core/       # Rust library: manifests, library scan, params (no Tauri, no GPU)
+│  ├─ core/       # Rust library: manifests, library, runner, templates, watcher,
+│  │              # video encode/decode, TypeScript stripping (no Tauri, no GPU)
 │  ├─ render/     # Rust library: shader runtime, blits, captures (GPU, no window)
-│  ├─ shell/      # Tauri desktop app: native output layer, compositor, commands
-│  └─ ui/         # TypeScript interface shown in the web view
-├─ sdk/           # helpers for Rust (built), C/C++ and Python (M2)
-├─ experiments/   # the library
+│  ├─ shell/      # Tauri desktop app: native layers, compositor, commands, slots
+│  └─ ui/         # TypeScript interface shown in the web view; web sketch runtime
+├─ sdk/           # helpers: rust/ (simlab), python/, c/ (+ Metal textures), web/ (sketch types)
+├─ experiments/   # the library (each experiment and algorithm has a README)
 ├─ prototype/     # P0 throwaway test of the native output pane
+├─ scripts/       # dev, run, check, package
 └─ docs/
 ```
 
@@ -197,7 +199,7 @@ Library versions get checked against current documentation when scaffolding star
 
 **M1. Browse and view.** Done (2026-12-01); parameters panel and thumbnail capture pulled forward from M3. The three screens. Read-only code pane with file tabs. The `shader` runtime on the native surface. Thumbnails from a file or the capture button. Seed experiment: Water Rendering with Sum of Sines and Gerstner Waves. The lab is usable at the end of this milestone.
 
-**M2. Native programs.** Done (2026-12-01); helpers for Rust, Python and C/C++, double-buffered shared surfaces. Video output is not built yet. Build, run and stop. The shared GPU surface for Rust, C and C++ renderers. Shared-memory frames and still images for Python and other programs. Console. Camera input. Seed algorithms: a game-style water renderer in Rust, FFT Ocean in Python.
+**M2. Native programs.** Done (2026-12-01); helpers for Rust, Python and C/C++, double-buffered shared surfaces. Video output and the C/C++ Metal texture helper followed after M4. Build, run and stop. The shared GPU surface for Rust, C and C++ renderers. Shared-memory frames and still images for Python and other programs. Console. Camera input. Seed algorithms: a game-style water renderer in Rust, FFT Ocean in Python.
 
 **M3. Lab ergonomics.** Done (2026-12-01); edits re-run on save from any editor (a folder watcher), and a shader edit that fails keeps the last good version running. Parameters panel generated from the manifest. Edit code and re-run. Frame-time readout. Snapshot and recording. Search and tags. A scaffold command for new experiments and algorithms.
 
@@ -208,6 +210,7 @@ Library versions get checked against current documentation when scaffolding star
 - **Core:** manifest validation (including malformed manifests), folder scanning, the shared-memory frame format, and runner behaviour on build failure, crash, timeout and stop.
 - **Rendering:** each seed shader rendered off-screen and compared with a reference image.
 - **Interface:** gallery to experiment to algorithm in a browser against a mocked core; a build error reaches the console.
+- **The real app:** a smoke check (`scripts/check.sh --smoke`) drives the desktop app and checks by geometry and by pixels; `scripts/package.sh --smoke` runs it in the packaged app opened the way Finder opens it. What it cannot see is in the manual checklist, [docs/packaged-app.md](packaged-app.md).
 
 ## 11. Risks
 
@@ -217,7 +220,7 @@ Library versions get checked against current documentation when scaffolding star
 | The design is Mac-first, because surface sharing uses a macOS mechanism | The rest of the stack is cross-platform. A second platform needs its own sharing layer, planned only if wanted |
 | Native toolchains may be missing on the machine | The app detects compilers and interpreters and marks affected algorithms as "toolchain missing" instead of failing on run |
 | Experiment code is arbitrary code | Native programs run as separate processes with timeouts and a process-tree kill; nothing listens on a network port |
-| Browser test tools may not be able to drive the packaged Mac app | Interface tested in a browser against a mocked core, core tested natively, and a short manual checklist for the packaged app |
+| Browser test tools may not be able to drive the packaged Mac app | Interface tested in a browser against a mocked core, core tested natively, the app driven by its own smoke check (also inside the packaged app), and a short manual checklist: [docs/packaged-app.md](packaged-app.md) |
 
 ## 12. Decisions
 

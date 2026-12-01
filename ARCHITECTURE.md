@@ -1,6 +1,6 @@
 # Architecture
 
-The plan and its reasoning are in [docs/PLAN.md](docs/PLAN.md). This file describes what is built: milestones M0 to M4.
+The plan and its reasoning are in [docs/PLAN.md](docs/PLAN.md). This file describes what is built: milestones M0 to M4 and the pieces completed after them.
 
 ## Big picture
 
@@ -43,7 +43,9 @@ In the interface, `useOutput(core, slot, …)` (`app/ui/src/screens/useOutput.ts
 
 ## The web runtime
 
-A `web` algorithm runs in the interface, not the core. `open_algorithm` records it as open, tells the compositor to step aside (`ShowExternal`: draw nothing, report no status) and returns the entry module. `WebSketch` makes a fresh `<canvas>` per run, hands it to a module worker (`app/ui/src/web/sketch-worker.ts`) as an `OffscreenCanvas`, and the worker imports the sketch from `lab://localhost/web/<exp>/<alg>/<file>` (listed files only, CORS allowed, never cached; relative imports land there too). The worker runs the frame loop, captures `console`, locates errors in the sketch's files (`web/locate.ts`) and measures frame rate; the interface sends those to the core (`web_status`, `web_console`), which emits them like any output's, so status and logs have one path and the smoke check can see them. Thumbnails and snapshots of a sketch send the canvas as PNG in the raw request body. Contract: [docs/web-runtime.md](docs/web-runtime.md).
+A `web` algorithm runs in the interface, not the core. Its entry is the first `.js`, `.mjs`, `.ts` or `.mts` file. `open_algorithm` records it as open, tells the compositor to step aside (`ShowExternal`: draw nothing, report no status) and returns the entry module. `WebSketch` makes a fresh `<canvas>` per run, hands it to a module worker (`app/ui/src/web/sketch-worker.ts`) as an `OffscreenCanvas`, and the worker imports the sketch from `lab://localhost/web/<exp>/<alg>/<file>` (listed files only, CORS allowed, never cached; relative imports land there too). The worker runs the frame loop, captures `console`, locates errors in the sketch's files (`web/locate.ts`) and measures frame rate; the interface sends those to the core (`web_status`, `web_console`), which emits them like any output's, so status and logs have one path and the smoke check can see them. Thumbnails and snapshots of a sketch send the canvas as PNG in the raw request body. Contract: [docs/web-runtime.md](docs/web-runtime.md).
+
+TypeScript files are turned into JavaScript as the `lab://` route serves them (`simlab_core::typescript`, oxc): types are stripped, not checked, and the output carries an inline source map. A file that does not parse is served as a module that throws a `SketchCompileError` with `file:line:column`; for runtime errors in a `.ts` file, the worker fetches the served module and maps the stack position through its source map (`web/sourcemap.ts`, `web/locate.ts`). `sdk/web/simlab.d.ts` declares the sketch types for editors.
 
 ## Native programs
 
@@ -54,6 +56,13 @@ A `web` algorithm runs in the interface, not the core. `open_algorithm` records 
 | `surface` | Two IOSurfaces per generation, handed over by the Mach rendezvous the app registers at startup, one name per slot (`start_rendezvous` in `main.rs`, grant in `Slot::grant`). The program announces finished buffers on stdout. | `Active::Shared`: wraps each generation's surfaces as textures, shows the last finished buffer; a debounced resizer allocates a new generation when the pane changes size. |
 | `frames` | A frame file (32-byte header, two RGBA8 buffers) in the temp folder. | `Active::Frames`: reads the announced buffer with `pread` and uploads it. |
 | `image` | PNGs in a temp folder. | A poller shows the newest. |
+| `video` | Clips in a temp folder (the Python helper writes `.partial`, then renames). | A player thread (`spawn_video_player`) plays the newest clip once its size stops changing: `simlab_core::playback` probes it and decodes RGBA frames on an endless loop with ffmpeg; frames are paced to the clip's rate, stop while paused, and go to `Active::Video` as `VideoFrame`s. The status is `Rendering` until the first one. |
+
+Temp paths carry the slot and the request number (slots number requests on their own). Builds of one folder take turns (`build_lock`), and an open replaced while waiting skips its build, so two opens close together never run `uv sync` or `cargo build` in one folder at once. Restart passes the current parameter values in `SIMLAB_PARAMS`.
+
+### Keys
+
+The output pane is focusable; while it has focus it forwards `keydown`/`keyup` (not ⌘ shortcuts, Tab or Escape) and releases held keys on blur. The `key` command sends them to the slot's native program (`{"type":"key",…}` on stdin; the SDKs track held keys), or to the compositor, which keeps a 128-bit set of held key codes (`simlab_render::Keys`, classic keyCode numbers via `key_code`) in the shader's frame block (`keyDown` / `key_down`). Web sketches get them in their worker (`key(event, lab)`, `lab.keys`). Linked comparisons send keys to both outputs.
 
 Stdout lines are either protocol messages (to the compositor) or log lines (to the console, budgeted at 200 lines a second). Parameters, pause and pointer input (mapped into the program's pixels) go over stdin. Stopping closes stdin, then SIGTERM and SIGKILL to the process group, off the main thread. Helpers: `sdk/rust` (`Program`, `SharedTarget`), `sdk/python`, `sdk/c`.
 
@@ -120,6 +129,8 @@ Rust types the interface sees derive `ts_rs::TS`. `cargo test` writes them to `a
 - `scripts/check.sh [--smoke]`: all checks; `--smoke` also runs the desktop app's smoke check.
 - `pnpm --dir app/ui dev`: the interface in a browser against the mock core (`src/core/mock.ts`), which records calls on `window.__simlabMock` for Playwright. `__simlabMock.touch(experiment, algorithm, file, text)` changes a file as another editor would; a shader containing `#error` fails to compile.
 - `cargo run -q -p simlab-core --bin simlab-new -- templates`: lists the scaffold's templates (see README.md for creating experiments and algorithms).
+- `scripts/package.sh [--smoke]`: the Mac app bundle, assembled with macOS's own tools (no Tauri CLI); `--smoke` opens it through LaunchServices and runs the smoke check inside it. Manual checklist: [docs/packaged-app.md](docs/packaged-app.md).
+- Every experiment and algorithm folder has a `README.md` explainer (rule in CLAUDE.md; the scaffold writes a stub).
 - Vite allows one dev server per project; Playwright reuses a running one.
 - Reference images and thumbnails: see README.md, Tests.
 
@@ -133,8 +144,8 @@ Rust types the interface sees derive `ts_rs::TS`. `cargo test` writes them to `a
 | Interface unit tests | `app/ui/src/**/*.test.ts(x)` | Navigation, formatting, controls, search, minimal editor changes, sketch error locations |
 | End-to-end | `app/ui/e2e` | Screens and flows in Chrome against the mock core; `lab.spec.ts`: editing and re-runs, outside edits, search, the New dialogs, captures, web sketches (in a real worker), comparisons |
 | Runner tests | `app/core/src/runner.rs` | Build output, time limits, crashes, stdin, killing the whole process tree |
-| SDK tests | `sdk/rust/tests`, `sdk/python/tests` | Rendezvous with two surfaces; frame files across Rust, Python and C |
-| Smoke check | `SIMLAB_SMOKE=1` | The real app: display-rate output, pane alignment by geometry and pixels, input, hiding, recording a mesh shader; live editing on a scaffolded experiment (edit on disk, broken edit kept, `save_source`), a recording decoded back to the shader's colour, a snapshot; the web seed running in WKWebView and captured; a comparison of a shader and a native program (both layers aligned by geometry and pixels, linked drag, exit); then the Rust and Python seeds build, animate and follow forwarded drags |
+| SDK tests | `sdk/rust/tests`, `sdk/python/tests` | Rendezvous with two surfaces; frame files across Rust, Python and C; Metal textures from C/C++ rendering into the shared surfaces; key messages; Python video clips |
+| Smoke check | `SIMLAB_SMOKE=1` | The real app: display-rate output, pane alignment by geometry and pixels, input, hiding, recording a mesh shader; live editing on a scaffolded experiment (edit on disk, broken edit kept, `save_source`), a recording decoded back to the shader's colour, a snapshot, keys reaching a shader, a Python video clip rendered and played, a TypeScript sketch with errors at its `.ts` lines; the web seed running in WKWebView and captured; a comparison of a shader and a native program (both layers aligned by geometry and pixels, linked drag, exit); then the Rust and Python seeds build, animate and follow forwarded drags and keys. `scripts/package.sh --smoke` runs it in the packaged app opened through LaunchServices |
 
 ## The P0 prototype (`prototype/`)
 

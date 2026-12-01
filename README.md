@@ -4,13 +4,14 @@ A Mac desktop lab for trying out algorithms, materials, graphics effects and sim
 
 ## Status
 
-All milestones of [the plan](docs/PLAN.md) (M0 to M4) are built: the three screens; three runtimes, the `shader` runtime on a native Metal surface, native programs in any language (GPU programs sharing the app's surface, CPU programs sending frames, still images) and JavaScript sketches in the web view; parameters and thumbnails; editing with re-run on save and a live view of the experiments folder; search across algorithms; snapshots and video recording; templates for new experiments and algorithms; and side-by-side comparison of two algorithms. The seed experiment, Water Rendering, has five algorithms in WGSL, GLSL, Rust, Python and JavaScript.
+Everything in [the plan](docs/PLAN.md) is built: the three screens; three runtimes, the `shader` runtime on a native Metal surface, native programs in any language (GPU programs sharing the app's surface, CPU programs sending frames, still images, clips played on a loop) and JavaScript or TypeScript sketches in the web view; parameters, pointer and keyboard input; thumbnails; editing with re-run on save and a live view of the experiments folder; search across algorithms; snapshots and video recording; templates for new experiments and algorithms; side-by-side comparison of two algorithms; and a packaged Mac app. The seed experiment, Water Rendering, has five algorithms in WGSL, GLSL, Rust, Python and JavaScript, each with an explainer README.
 
 - Plan: [docs/PLAN.md](docs/PLAN.md)
 - Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 - Writing shader algorithms: [docs/shader-runtime.md](docs/shader-runtime.md)
 - Writing native programs (Rust, C/C++, Python, anything): [docs/native-programs.md](docs/native-programs.md)
-- Writing web sketches (JavaScript on a canvas): [docs/web-runtime.md](docs/web-runtime.md)
+- Writing web sketches (JavaScript or TypeScript on a canvas): [docs/web-runtime.md](docs/web-runtime.md)
+- The packaged app and its checklist: [docs/packaged-app.md](docs/packaged-app.md)
 - Pitfalls found so far: [LEARNINGS.md](LEARNINGS.md)
 - The P0 prototype that proved the native output pane: [prototype/README.md](prototype/README.md)
 
@@ -21,7 +22,7 @@ All milestones of [the plan](docs/PLAN.md) (M0 to M4) are built: the three scree
 - Node 24 and pnpm 10
 - Google Chrome, for the end-to-end interface tests
 - For the native seeds: uv (Python) and the Rust toolchain; algorithms whose tools are missing say so on their card
-- For video recording: ffmpeg (`brew install ffmpeg`); everything else works without it
+- For video recording and video output: ffmpeg (`brew install ffmpeg`); everything else works without it
 
 ## Run it
 
@@ -37,6 +38,12 @@ A release build with the interface bundled into the app:
 scripts/run.sh
 ```
 
+The Mac app bundle, `target/release/bundle/macos/Sim Lab.app` (add `--smoke` to open it the way Finder does and run the smoke check inside it; see [docs/packaged-app.md](docs/packaged-app.md)):
+
+```bash
+scripts/package.sh
+```
+
 The library is the repository's `experiments/` folder unless `SIMLAB_EXPERIMENTS` points elsewhere (see [.env.example](.env.example)). The interface also runs in a plain browser against a mocked core, which is handy for interface work:
 
 ```bash
@@ -45,7 +52,7 @@ pnpm --dir app/ui dev
 
 ## Add an experiment
 
-**New experiment** in the gallery and **New algorithm** on an experiment's page create the folders from templates (GLSL or WGSL full-screen shader, GLSL mesh, Rust GPU program, Python frames program, JavaScript canvas sketch); each runs as soon as it is created. The same from a terminal:
+**New experiment** in the gallery and **New algorithm** on an experiment's page create the folders from templates (GLSL or WGSL full-screen shader, GLSL mesh, Rust GPU program, Python frames program, Python video clip, JavaScript or TypeScript canvas sketch); each runs as soon as it is created, and comes with a `README.md` to fill in: every experiment and algorithm explains itself (what it is, how it works, its parameters, what to look for). The same from a terminal:
 
 ```bash
 cargo run -q -p simlab-core --bin simlab-new -- experiment "Reaction Diffusion" --tag simulation
@@ -78,7 +85,8 @@ Manifests are validated strictly: unknown keys, missing files, bad parameter ran
 - **Edit** any file the manifest lists in the code pane and press ⌘S: the algorithm re-runs with the current parameter values. Edits saved from another editor re-run it too. A shader keeps its clock and camera across re-runs, and when an edit does not compile, the last version that did keeps running under an error banner. Unsaved edits are kept per algorithm until the app quits; **Revert** drops them.
 - **Snapshot** saves the output as a PNG and **Record** saves an MP4 (60 fps, at most 1920 px on the longer side; needs ffmpeg). Both go to `~/Pictures/Sim Lab/`, or to `SIMLAB_CAPTURES`.
 - **Search** in the gallery covers experiments and algorithms (titles, descriptions, languages, tags).
-- **Compare** two algorithms of an experiment side by side: pick one in **Compare with…** on the output toolbar. Each keeps its own parameters; pause, restart and (linked) camera drags apply to both. Escape or **Exit comparison** returns to the code.
+- **Keys**: click the output to give it focus, and keys go to the algorithm (shaders read `keyDown(code)`, programs get key lines, sketches a `key` callback). ⌘ shortcuts, Tab and Escape stay with the app.
+- **Compare** two algorithms of an experiment side by side: pick one in **Compare with…** on the output toolbar. Each keeps its own parameters; pause, restart and (linked) camera drags and keys apply to both. Escape or **Exit comparison** returns to the code.
 
 ## Tests
 
