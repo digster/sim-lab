@@ -105,7 +105,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         uniforms.time = start.elapsed().as_secs_f32();
         pipeline.draw(&gpu, &target.view, &uniforms);
         frame += 1;
-        if frame == 1 || frame.is_multiple_of(600) {
+        if frame == 1 || frame.is_multiple_of(60) {
             write_line(
                 &mut stdout,
                 &FromProgram::Rendering {

@@ -65,7 +65,8 @@ fn fs_water(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     let h = height(p, t) + ripple;
     let hx = height(p + vec2<f32>(e, 0.0), t) + ripple;
     let hy = height(p + vec2<f32>(0.0, e), t) + ripple;
-    let n = normalize(vec3<f32>((h - hx) / e * 0.04, (h - hy) / e * 0.04, 1.0));
+    // 0.3 scales slope to a normal that reads as waves at pane size.
+    let n = normalize(vec3<f32>((h - hx) / e * 0.3, (h - hy) / e * 0.3, 1.0));
     let light = normalize(vec3<f32>(0.4, -0.5, 0.75));
     let diffuse = clamp(dot(n, light), 0.0, 1.0);
     let spec = pow(clamp(dot(reflect(-light, n), vec3<f32>(0.0, 0.0, 1.0)), 0.0, 1.0), 60.0);

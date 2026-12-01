@@ -127,7 +127,7 @@ async function refreshStatus() {
       `compositor  ${fps.toFixed(0)} fps · source ${s.source} · pane ${px(s.panePixels)} px`,
       `renderer    pid ${s.childPid ?? "–"} · ${s.childAlive ? "running" : "stopped"} · surface ${px(
         s.surfacePixels,
-      )} (gen ${s.shownGeneration}) · ${s.childFrames} frames`,
+      )} (generation ${s.surfaceGeneration ?? "–"}) · ${s.childFrames} frames`,
       `input       ${s.pointerAcks} events acknowledged by the renderer · last ${ack}`,
     ].join("\n");
   } catch (err) {
