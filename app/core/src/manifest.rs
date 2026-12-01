@@ -136,6 +136,70 @@ impl ParamSpec {
     }
 }
 
+/// `[shader]` in `algorithm.toml`: settings for the shader runtime. Only
+/// used when the shaders include a vertex stage, which switches the runtime
+/// from a full-screen pass to drawing a grid mesh seen by an orbit camera.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct ShaderOptions {
+    /// Vertices per side of the grid mesh.
+    #[serde(default = "ShaderOptions::default_grid")]
+    pub grid: u32,
+    /// Side length of the grid, in world units, centred on the origin.
+    #[serde(default = "ShaderOptions::default_size")]
+    pub size: f32,
+    #[serde(default)]
+    pub camera: CameraOptions,
+}
+
+impl ShaderOptions {
+    fn default_grid() -> u32 {
+        256
+    }
+    fn default_size() -> f32 {
+        20.0
+    }
+}
+
+impl Default for ShaderOptions {
+    fn default() -> Self {
+        Self {
+            grid: Self::default_grid(),
+            size: Self::default_size(),
+            camera: CameraOptions::default(),
+        }
+    }
+}
+
+/// The orbit camera's starting pose. Dragging in the output pane orbits,
+/// the wheel zooms.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields, default)]
+#[ts(export)]
+pub struct CameraOptions {
+    pub distance: f32,
+    /// Degrees around the vertical axis.
+    pub yaw: f32,
+    /// Degrees above the horizon.
+    pub pitch: f32,
+    pub target: [f32; 3],
+    /// Vertical field of view in degrees.
+    pub fov: f32,
+}
+
+impl Default for CameraOptions {
+    fn default() -> Self {
+        Self {
+            distance: 18.0,
+            yaw: 35.0,
+            pitch: 25.0,
+            target: [0.0, 0.0, 0.0],
+            fov: 50.0,
+        }
+    }
+}
+
 /// `algorithm.toml`: one algorithm, which is a folder of source files.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(deny_unknown_fields)]
@@ -160,6 +224,10 @@ pub struct AlgorithmManifest {
     pub run: Option<String>,
     #[serde(default)]
     pub params: Vec<ParamSpec>,
+    /// Shader runtime settings (grid mesh, camera).
+    #[serde(default)]
+    #[ts(optional)]
+    pub shader: Option<ShaderOptions>,
     #[serde(default)]
     pub tags: Vec<String>,
     /// Sort key within the experiment; lower comes first, then by title.
@@ -242,7 +310,31 @@ impl AlgorithmManifest {
         self.validate_runtime(&mut issues);
         self.validate_files(dir, &mut issues);
         self.validate_params(&mut issues);
+        self.validate_shader_options(&mut issues);
         issues
+    }
+
+    fn validate_shader_options(&self, issues: &mut Vec<Issue>) {
+        let Some(options) = &self.shader else { return };
+        if self.runtime != Runtime::Shader {
+            issues.push(Issue::warning("shader", "only the shader runtime uses [shader]"));
+        }
+        if !(2..=2048).contains(&options.grid) {
+            issues.push(Issue::error("shader.grid", "must be between 2 and 2048"));
+        }
+        if options.size.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
+            issues.push(Issue::error("shader.size", "must be positive"));
+        }
+        let camera = &options.camera;
+        if camera.distance.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
+            issues.push(Issue::error("shader.camera.distance", "must be positive"));
+        }
+        if !(-89.0..=89.0).contains(&camera.pitch) {
+            issues.push(Issue::error("shader.camera.pitch", "must be between -89 and 89 degrees"));
+        }
+        if !(1.0..=170.0).contains(&camera.fov) {
+            issues.push(Issue::error("shader.camera.fov", "must be between 1 and 170 degrees"));
+        }
     }
 
     fn validate_runtime(&self, issues: &mut Vec<Issue>) {
@@ -526,6 +618,23 @@ default = "blue"
         assert_eq!(issues.len(), 1);
         assert_eq!(issues[0].severity, Severity::Warning);
         assert!(m.validate(&["nope"]).is_empty());
+    }
+
+    #[test]
+    fn shader_options_parse_with_defaults_and_validate() {
+        let text = format!("{GERSTNER}\n[shader]\ngrid = 64\ncamera = {{ distance = 12.0 }}\n");
+        let m = AlgorithmManifest::parse(&text).unwrap();
+        let options = m.shader.as_ref().unwrap();
+        assert_eq!(options.grid, 64);
+        assert_eq!(options.size, 20.0);
+        assert_eq!(options.camera.distance, 12.0);
+        assert_eq!(options.camera.pitch, 25.0, "unset camera fields keep their defaults");
+        assert!(errors(&m.validate(dir_with(&["water.vert", "water.frag"]).path())).is_empty());
+
+        let bad = format!("{GERSTNER}\n[shader]\ngrid = 1\ncamera = {{ pitch = 95.0 }}\n");
+        let m = AlgorithmManifest::parse(&bad).unwrap();
+        let errs = errors(&m.validate(dir_with(&["water.vert", "water.frag"]).path()));
+        assert_eq!(errs.len(), 2, "{errs:?}");
     }
 
     #[test]

@@ -1,0 +1,24 @@
+[package]
+name = "simlab-render"
+version = "0.1.0"
+description = "Sim Lab's GPU side without the window: the shader runtime, blits and captures. Testable off-screen."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+simlab-core = { path = "../core" }
+simlab-sdk = { path = "../../sdk/rust" }
+# glsl: naga's GLSL front end; naga-ir: hand wgpu an already validated module,
+# so shader errors are reported with file:line instead of a panic.
+wgpu = { workspace = true, features = ["glsl", "naga-ir"] }
+pollster.workspace = true
+bytemuck.workspace = true
+glam.workspace = true
+png.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

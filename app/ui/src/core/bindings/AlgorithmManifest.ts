@@ -2,6 +2,7 @@
 import type { Output } from "./Output";
 import type { ParamSpec } from "./ParamSpec";
 import type { Runtime } from "./Runtime";
+import type { ShaderOptions } from "./ShaderOptions";
 
 /**
  * `algorithm.toml`: one algorithm, which is a folder of source files.
@@ -22,7 +23,11 @@ build?: string,
 /**
  * Native programs: command that runs the program (run in its folder).
  */
-run?: string, params: Array<ParamSpec>, tags: Array<string>, 
+run?: string, params: Array<ParamSpec>, 
+/**
+ * Shader runtime settings (grid mesh, camera).
+ */
+shader?: ShaderOptions, tags: Array<string>, 
 /**
  * Sort key within the experiment; lower comes first, then by title.
  */
