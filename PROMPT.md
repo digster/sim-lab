@@ -42,3 +42,4 @@
   * Also make sure to add an instruction in the project's claude file that every main experiment and its algorithms should have an associated readme/explainer/documentation file for it. Also, add it for any current examples if not added already.
 - Let's get Tauri cli done first.
 - Merge and push
+- (Screenshot of the FFT Ocean screen in the app.) There is no way to read the readme or the documentation file in the app.
