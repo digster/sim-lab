@@ -165,3 +165,11 @@ In the jsdom test environment, `Uint8Array` comes from jsdom's realm and Node's 
 - The CLI finds `tauri.conf.json` by searching the directory it runs in; run from `app/ui` it finds no app at all, so `scripts/package.sh` runs it from `app/shell`. The build hook runs where its `cwd` says (`"../ui"`, relative to the config).
 - A release binary built without the embedded interface falls back to `devUrl` and works as long as the Vite dev server happens to run. Check a packaged build with the dev server stopped.
 - `open -n -W --env …` launches an app through LaunchServices with a Finder-like environment (a minimal `PATH`), which is how the packaged app's smoke check proves the login-shell `PATH` lookup works.
+
+## The smoke check cannot read the page back
+
+`window.eval` in Tauri returns nothing, so a smoke check cannot ask the page what it shows. To prove something rendered (a README and its image, say), make it draw a colour found nowhere else (magenta) and count those pixels in WebKit's own snapshot of the page (`capture_page`).
+
+## README links are relative, like on GitHub
+
+The explainers link between folders the way GitHub renders them (`../gerstner-waves/README.md`, `water.vert`), so the HTML keeps them as written and the interface resolves them only when clicked, against the README's folder (`lib/readmeLinks.ts`). Rewriting them when rendering would tie the core to the interface's routes; leaving them unresolved would make the browser try to load `README.md` as a page.

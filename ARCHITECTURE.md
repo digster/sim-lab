@@ -12,7 +12,7 @@ The plan and its reasoning are in [docs/PLAN.md](docs/PLAN.md). This file descri
  app/shell  simlab-app (Tauri) ── commands ── AppState ── app/core  simlab-core
    │  main thread: NSView + CAMetalLayer under the web view (native_layer)
    │  compositor thread: wgpu device, draws into the layer ◄── app/render  simlab-render
-   │  lab:// protocol: thumbnails                                (shader runtime, blit, capture)
+   │  lab:// protocol: thumbnails, sketch files, README images   (shader runtime, blit, capture)
    ▼
  sdk/rust  simlab-sdk: shared IOSurface + Mach rendezvous + protocol (used from M2 for native programs)
 ```
@@ -21,7 +21,7 @@ The plan and its reasoning are in [docs/PLAN.md](docs/PLAN.md). This file descri
 
 | Crate | Depends on | Why it is separate |
 |-------|-----------|--------------------|
-| `app/core` (`simlab-core`) | serde, toml, ts-rs, notify | Manifests, the library scan, parameter values, the runner, templates (`scaffold`, `simlab-new`), the folder watcher (`watch`), the ffmpeg encoder (`recording`), source saving. No Tauri or GPU, so it is tested with plain `cargo test` and temp folders. |
+| `app/core` (`simlab-core`) | serde, toml, ts-rs, notify, pulldown-cmark, oxc | Manifests, the library scan, parameter values, the runner, templates (`scaffold`, `simlab-new`), the folder watcher (`watch`), the ffmpeg encoder (`recording`), source saving, README rendering (`readme`), TypeScript stripping (`typescript`). No Tauri or GPU, so it is tested with plain `cargo test` and temp folders. |
 | `app/render` (`simlab-render`) | core, sdk, wgpu | Everything GPU that needs no window: the shader runtime, blits, readback (blocking, and the non-blocking `FrameGrabber` for recording), off-screen snapshots. Tests render real shaders off-screen. |
 | `app/shell` (`simlab-app`) | core, render, sdk, Tauri, objc2 | The desktop app: window, native layer, compositor thread, commands, events, `lab://`. |
 | `sdk/rust` (`simlab-sdk`, imported as `simlab`) | wgpu, objc2, mach2 | What native programs link to; the app uses the same code for the server side. |
@@ -78,6 +78,16 @@ There is one path from an edit to a re-run, whichever editor made it:
 
 The code pane keeps unsaved edits as drafts per algorithm for the session (`CodePane.tsx`); text that changes on disk is applied as a minimal CodeMirror change tagged `Transaction.remote`, so it neither moves the cursor nor counts as an edit.
 
+A `README.md` is not code: `Library::affected` ignores it (it is not in the manifest's `files`), so an edit to it re-runs nothing. `useOutput` sees its path in `library-changed` and only reloads the algorithm's detail, which carries the rendered README.
+
+## READMEs in the app
+
+Every experiment and algorithm folder has a `README.md` explainer (rule in CLAUDE.md). The core renders it when it reads the folder's detail (`simlab_core::readme`, pulldown-cmark with GitHub's extensions) and sends HTML in `ExperimentDetail.readme` / `AlgorithmDetail.readme`. Rendering in the core keeps Markdown out of the interface's bundle and makes the HTML safe at the source: raw HTML in a README becomes text, and `javascript:`, `data:` and `vbscript:` link and image URLs are dropped, so the interface can insert it as it is.
+
+- `components/Readme.tsx` inserts the HTML. Before that, in a `<template>` (which loads nothing), relative images are pointed at `lab://localhost/docs/<exp>/<path>`, a route that serves only image files inside the experiment's folder.
+- Links stay relative, as on GitHub, and resolve at click time (`lib/readmeLinks.ts`) against the README's folder as path segments from the library root: another README or folder becomes navigation (an algorithm or experiment route; folders that are not algorithms of the experiment are ignored), a source file becomes its tab (the algorithm route's `file`, or a tab switch within the same algorithm), `http(s)` links go to `open_external` (the system browser; other schemes are refused), anything else does nothing.
+- The code pane's **About** tab comes first when there is a README. Which kind of tab an algorithm opens on is a session preference in `CodePane.tsx` (`preferAbout`): set by picking a tab by hand when there was a README to choose, not by following a link.
+
 ## Snapshots and recording
 
 Both draw the current content again off-screen instead of copying the screen (the drawable is gone once presented, and its size follows the window).
@@ -116,7 +126,7 @@ Compilation goes through naga directly (wgpu's `glsl` and `naga-ir` features) so
 2. Opening an algorithm: the interface calls `open_algorithm` (with a slot); the shell reads the sources, sends `LoadShader` with the parameter values, and emits a console line with the compile result. Native programs build and start; web sketches start in the interface.
 3. The interface sends `pane_rect`, `pointer` (drawable pixels), `set_params` (coerced to the specs by the core), `set_paused`, `restart`, `capture_thumbnail`, `save_source`, `save_snapshot`, `start_recording` / `stop_recording`.
 4. The compositor emits `status` (state, fps, frame time) twice a second, and right away (without a frame rate) when the state changes; the shell emits `console` lines, `library-changed` and `recording`.
-5. Thumbnails are files in the algorithm folder, served by `lab://localhost/thumbnail/<exp>/<alg>?v=<mtime>`; only files the library knows are served.
+5. Thumbnails are files in the algorithm folder, served by `lab://localhost/thumbnail/<exp>/<alg>?v=<mtime>`; only files the library knows are served. README images come from `lab://localhost/docs/<exp>/<path>` (images inside the experiment folder only).
 
 ## Types across the boundary
 
@@ -127,7 +137,7 @@ Rust types the interface sees derive `ts_rs::TS`. `cargo test` writes them to `a
 - `scripts/dev.sh`: Vite dev server plus `cargo run -p simlab-app` (debug builds load `devUrl`).
 - `scripts/run.sh`: release build with the interface bundled (`--features custom-protocol`).
 - `scripts/check.sh [--smoke]`: all checks; `--smoke` also runs the desktop app's smoke check.
-- `pnpm --dir app/ui dev`: the interface in a browser against the mock core (`src/core/mock.ts`), which records calls on `window.__simlabMock` for Playwright. `__simlabMock.touch(experiment, algorithm, file, text)` changes a file as another editor would; a shader containing `#error` fails to compile.
+- `pnpm --dir app/ui dev`: the interface in a browser against the mock core (`src/core/mock.ts`), which records calls on `window.__simlabMock` for Playwright. `__simlabMock.touch(experiment, algorithm, file, text)` changes a file as another editor would (for `README.md`, the text is the rendered HTML, and nothing is affected); a shader containing `#error` fails to compile.
 - `cargo run -q -p simlab-core --bin simlab-new -- templates`: lists the scaffold's templates (see README.md for creating experiments and algorithms).
 - `scripts/package.sh [--smoke]`: the `.app` and `.dmg`, built by the Tauri CLI (`app/ui`'s dev dependency, run from `app/shell`); `--smoke` opens the app through LaunchServices and runs the smoke check inside it. Manual checklist: [docs/packaged-app.md](docs/packaged-app.md).
 - Every experiment and algorithm folder has a `README.md` explainer (rule in CLAUDE.md; the scaffold writes a stub).
@@ -140,12 +150,12 @@ Rust types the interface sees derive `ts_rs::TS`. `cargo test` writes them to `a
 |-------|-------|----------------|
 | Core unit tests | `app/core` | Manifest parsing/validation, library scan, parameter coercion, templates, saving, the watcher (one report per burst), pacing and encoding with the real ffmpeg (skipped without it) |
 | GPU tests | `app/render/tests` | Shaders compile and render as expected; errors map to user lines; seeds match references; shader templates render; the grabber returns frames in order |
-| Shell unit tests | `app/shell` | Thumbnails, `lab://` parsing (thumbnails and sketch files), request numbering per slot |
-| Interface unit tests | `app/ui/src/**/*.test.ts(x)` | Navigation, formatting, controls, search, minimal editor changes, sketch error locations |
-| End-to-end | `app/ui/e2e` | Screens and flows in Chrome against the mock core; `lab.spec.ts`: editing and re-runs, outside edits, search, the New dialogs, captures, web sketches (in a real worker), comparisons |
+| Shell unit tests | `app/shell` | Thumbnails, `lab://` parsing (thumbnails, sketch files, README images), request numbering per slot |
+| Interface unit tests | `app/ui/src/**/*.test.ts(x)` | Navigation, formatting, controls, search, minimal editor changes, sketch error locations, README link resolution |
+| End-to-end | `app/ui/e2e` | Screens and flows in Chrome against the mock core; `lab.spec.ts`: editing and re-runs, outside edits, search, the New dialogs, captures, web sketches (in a real worker), comparisons; `readme.spec.ts`: the About tab, the experiment's README, where links lead, live README edits |
 | Runner tests | `app/core/src/runner.rs` | Build output, time limits, crashes, stdin, killing the whole process tree |
 | SDK tests | `sdk/rust/tests`, `sdk/python/tests` | Rendezvous with two surfaces; frame files across Rust, Python and C; Metal textures from C/C++ rendering into the shared surfaces; key messages; Python video clips |
-| Smoke check | `SIMLAB_SMOKE=1` | The real app: display-rate output, pane alignment by geometry and pixels, input, hiding, recording a mesh shader; live editing on a scaffolded experiment (edit on disk, broken edit kept, `save_source`), a recording decoded back to the shader's colour, a snapshot, keys reaching a shader, a Python video clip rendered and played, a TypeScript sketch with errors at its `.ts` lines; the web seed running in WKWebView and captured; a comparison of a shader and a native program (both layers aligned by geometry and pixels, linked drag, exit); then the Rust and Python seeds build, animate and follow forwarded drags and keys. `scripts/package.sh --smoke` runs it in the packaged app opened through LaunchServices |
+| Smoke check | `SIMLAB_SMOKE=1` | The real app: display-rate output, pane alignment by geometry and pixels, input, hiding, recording a mesh shader; live editing on a scaffolded experiment (a README rewritten on disk shows in About with its image and re-runs nothing, edit on disk, broken edit kept, `save_source`), a recording decoded back to the shader's colour, a snapshot, keys reaching a shader, a Python video clip rendered and played, a TypeScript sketch with errors at its `.ts` lines; the web seed running in WKWebView and captured; a comparison of a shader and a native program (both layers aligned by geometry and pixels, linked drag, exit); then the Rust and Python seeds build, animate and follow forwarded drags and keys. `scripts/package.sh --smoke` runs it in the packaged app opened through LaunchServices |
 
 ## The P0 prototype (`prototype/`)
 

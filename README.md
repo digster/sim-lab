@@ -80,8 +80,9 @@ experiments/water-rendering/
 
 Manifests are validated strictly: unknown keys, missing files, bad parameter ranges and wrong runtime/output pairs show up on the algorithm's card and in the pane instead of failing silently. [docs/shader-runtime.md](docs/shader-runtime.md) lists what shader code gets from the app.
 
-## Edit, re-run, capture
+## Read, edit, re-run, capture
 
+- **Read** an algorithm's explainer in the **About** tab of the code pane, where it opens; the experiment's own README is on its page, below the algorithms. Links work as on GitHub, inside the app: a link to another algorithm's README opens that algorithm, a link to a source file opens its tab, web links open in your browser, and images beside the README show inline. Pick a code tab and the next algorithm opens on its code; pick **About** and it opens on its README again. A README edited on disk updates in place without re-running anything.
 - **Edit** any file the manifest lists in the code pane and press ⌘S: the algorithm re-runs with the current parameter values. Edits saved from another editor re-run it too. A shader keeps its clock and camera across re-runs, and when an edit does not compile, the last version that did keeps running under an error banner. Unsaved edits are kept per algorithm until the app quits; **Revert** drops them.
 - **Snapshot** saves the output as a PNG and **Record** saves an MP4 (60 fps, at most 1920 px on the longer side; needs ffmpeg). Both go to `~/Pictures/Sim Lab/`, or to `SIMLAB_CAPTURES`.
 - **Search** in the gallery covers experiments and algorithms (titles, descriptions, languages, tags).
