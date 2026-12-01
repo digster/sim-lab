@@ -335,6 +335,8 @@ void main() {
     // A ring that follows the pointer while it is over the pane.
     float d = length(fragCoord - iMouse.xy) / iResolution.y;
     col += iMouse.w * smoothstep(0.012, 0.0, abs(d - 0.06));
+    // Keys reach the shader while the output has focus (click it first).
+    if (keyDown(KEY_SPACE)) col = 1.0 - col;
     fragColor = vec4(col, 1.0);
 }
 "#;
@@ -350,6 +352,8 @@ fn fs_main(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     // A ring that follows the pointer while it is over the pane.
     let d = distance(pos.xy, frame.mouse.xy) / frame.resolution.y;
     col += frame.mouse.w * smoothstep(0.012, 0.0, abs(d - 0.06));
+    // Keys reach the shader while the output has focus (click it first).
+    if (key_down(KEY_SPACE)) { col = 1.0 - col; }
     return vec4<f32>(col, 1.0);
 }
 "#;
@@ -401,8 +405,8 @@ use simlab::protocol::{PointerKind, ToProgram};
 use simlab::Program;
 
 const SHADER: &str = r"
-// 32 bytes: size, pointer, time and padding to a 16-byte multiple.
-struct U { size: vec2<f32>, pointer: vec2<f32>, time: f32, _pad0: f32, _pad1: vec2<f32> };
+// 32 bytes: size, pointer, time, inverted (0/1), padding to 16-byte multiple.
+struct U { size: vec2<f32>, pointer: vec2<f32>, time: f32, inverted: f32, _pad: vec2<f32> };
 @group(0) @binding(0) var<uniform> u: U;
 
 @vertex
@@ -417,6 +421,7 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     var col = 0.5 + 0.5 * cos(u.time + vec3<f32>(uv.x, uv.y, uv.x) * 3.0 + vec3<f32>(0.0, 2.0, 4.0));
     let d = distance(pos.xy, u.pointer) / u.size.y;
     col += smoothstep(0.012, 0.0, abs(d - 0.06));
+    if (u.inverted > 0.5) { col = 1.0 - col; }
     return vec4<f32>(col, 1.0);
 }
 ";
@@ -484,7 +489,9 @@ fn main() {
         last = now;
 
         let (w, h) = target.size();
-        let data = [w as f32, h as f32, pointer[0], pointer[1], time, 0.0, 0.0, 0.0];
+        // Keys arrive while the output has focus (click it first).
+        let inverted = if program.key_down("Space") { 1.0 } else { 0.0 };
+        let data = [w as f32, h as f32, pointer[0], pointer[1], time, inverted, 0.0, 0.0];
         gpu.queue.write_buffer(&uniforms, 0, &data.iter().flat_map(|f| f.to_le_bytes()).collect::<Vec<u8>>());
         let mut encoder = gpu.device.create_command_encoder(&Default::default());
         {
@@ -521,6 +528,13 @@ export function draw(lab) {
   gradient.addColorStop(1, `hsl(${(t * 40 + 120) % 360} 70% 35%)`);
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, width, height);
+  // Keys arrive while the output has focus (click it first).
+  if (lab.keys.has("Space")) {
+    ctx.globalCompositeOperation = "difference";
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, width, height);
+    ctx.globalCompositeOperation = "source-over";
+  }
 
   // A ring that follows the pointer while it is over the pane.
   if (pointer.inside) {
@@ -575,6 +589,9 @@ while lab.running:
     rgb = 0.5 + 0.5 * np.cos(t + np.stack([x, y, x], axis=-1) * 3.0 + np.array([0.0, 2.0, 4.0]))
     ring = np.abs(np.hypot(x * width - pointer[0], y * height - pointer[1]) - 24.0) < 2.0
     rgb[ring] = 1.0
+    # Keys arrive while the output has focus (click it first).
+    if lab.key_down("Space"):
+        rgb = 1.0 - rgb
     frames.write((rgb * 255).astype(np.uint8))
     time.sleep(1 / 30)
 "#;

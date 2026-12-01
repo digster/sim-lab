@@ -38,11 +38,15 @@ Commands run through `sh -c` in the algorithm's folder, with your login shell's 
 {"type":"params","values":{"steepness":0.7,"foam":true}}
 {"type":"pointer","kind":"down","x":420.0,"y":300.5,"buttons":1}
 {"type":"pointer","kind":"wheel","x":420.0,"y":300.5,"buttons":0,"delta":-120.0}
+{"type":"key","kind":"down","key":"a","code":"KeyA"}
+{"type":"key","kind":"up","key":"ArrowLeft","code":"ArrowLeft","shift":true}
 {"type":"pause","paused":true}
 {"type":"quit"}
 ```
 
 Pointer coordinates are pixels of your output (surface or frame) with a top-left origin; `kind` is `down`, `move`, `up`, `leave` or `wheel`.
+
+Keys arrive while the output pane has focus (a click gives it focus). `kind` is `down` or `up`; `key` is the character or key name (`"a"`, `"A"`, `"ArrowLeft"`), `code` the physical key whatever the keyboard layout (`"KeyA"`, `"ArrowLeft"`, `"Space"`), which is the one to use for controls. `repeat`, `shift`, `ctrl`, `alt` and `meta` appear when true. Keys still held when the pane loses focus get an `up`. ⌘ shortcuts, Tab and Escape stay with the app. The helpers track held keys: `program.key_down("KeyW")` (Rust), `lab.key_down("KeyW")` and `KeyEvent` from `lab.poll()` (Python).
 
 ### To the app (stdout)
 

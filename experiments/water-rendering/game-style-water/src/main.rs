@@ -3,7 +3,8 @@
 //! It runs as its own process and draws with its own wgpu device into the
 //! pair of IOSurfaces the app shares with it (`simlab::SharedTarget`), the
 //! way a game engine would draw into its swapchain. The app forwards pointer
-//! input (orbit the camera), parameter changes and pause over stdin.
+//! input and keys (orbit the camera), parameter changes and pause over
+//! stdin.
 
 use std::time::{Duration, Instant};
 
@@ -35,6 +36,24 @@ struct Camera {
 }
 
 impl Camera {
+    /// Arrow keys or WASD held: orbit at a steady rate (degrees a second).
+    fn keys(&mut self, program: &Program, seconds: f32) {
+        let held = |codes: [&str; 2]| codes.iter().any(|c| program.key_down(c));
+        let rate = 60.0 * seconds;
+        if held(["ArrowLeft", "KeyA"]) {
+            self.yaw += rate;
+        }
+        if held(["ArrowRight", "KeyD"]) {
+            self.yaw -= rate;
+        }
+        if held(["ArrowUp", "KeyW"]) {
+            self.pitch = (self.pitch + rate * 0.5).clamp(4.0, 80.0);
+        }
+        if held(["ArrowDown", "KeyS"]) {
+            self.pitch = (self.pitch - rate * 0.5).clamp(4.0, 80.0);
+        }
+    }
+
     fn eye(&self) -> Vec3 {
         let (y, p) = (self.yaw.to_radians(), self.pitch.to_radians());
         Vec3::new(p.cos() * y.sin(), p.sin(), p.cos() * y.cos()) * self.distance + Vec3::new(0.0, 1.0, 0.0)
@@ -88,9 +107,12 @@ fn main() {
             }
         }
         let now = Instant::now();
+        let elapsed = (now - last).as_secs_f32();
         if !program.paused() {
-            time += (now - last).as_secs_f32();
+            time += elapsed;
         }
+        // The camera moves even while paused, as a drag does.
+        camera.keys(&program, elapsed);
         last = now;
 
         renderer.render(&gpu, &target, &camera, time, &program);

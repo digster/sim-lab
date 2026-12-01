@@ -36,6 +36,8 @@ camera = { distance = 34.0, yaw = 30.0, pitch = 16.0, target = [0.0, 0.0, 0.0], 
 | `view`, `projection`, `viewProjection`, `inverseViewProjection` | `mat4` | The orbit camera |
 | `cameraPosition` | `vec3` | The camera in world space |
 | `position`, `uv` | `in vec3`, `in vec2` | Vertex shaders (mesh mode): the grid point and its 0..1 coordinates |
+| `keyDown(code)` | `bool` | Whether a key is held (see [Keys](#keys)) |
+| `KEY_LEFT`, `KEY_UP`, `KEY_RIGHT`, `KEY_DOWN`, `KEY_SPACE`, `KEY_ENTER`, `KEY_SHIFT` | `int` | Key codes |
 | each parameter | see below | By its `name` from `[[params]]` |
 
 `gl_FragCoord` itself has a top-left origin (the WebGPU convention). Full-screen fragment shaders may also read `layout(location = 0) in vec2` for a 0..1 coordinate with a bottom-left origin.
@@ -49,10 +51,20 @@ camera = { distance = 34.0, yaw = 30.0, pitch = 16.0, target = [0.0, 0.0, 0.0], 
 | `frame.time` | Seconds, delta, frame number |
 | `frame.view`, `frame.projection`, `frame.view_projection`, `frame.inverse_view_projection` | The orbit camera |
 | `frame.camera` | Camera position (xyz) |
+| `key_down(code)`, `KEY_LEFT`, … | Whether a key is held (`u32` codes; see [Keys](#keys)) |
 | `params.<name>` | Each parameter |
 | `VertexInput` | Mesh mode: `@location(0) position`, `@location(1) uv` |
 
 Entry points: `fs_main` (required), `vs_main` (mesh mode), `fs_background` (mesh mode, optional).
+
+### Keys
+
+Click the output to give it focus; while it has it, held keys are visible to the shader. `keyDown(code)` (GLSL) and `key_down(code)` (WGSL) take the classic key codes, as ShaderToy's keyboard texture does: letters `65` (A) to `90` (Z), digits `48` to `57`, numpad digits `96` to `105`, arrows `37` (left), `38` (up), `39` (right), `40` (down), space `32`, enter `13`, shift `16`, control `17`, option `18`. The named constants cover the common ones. ⌘ shortcuts, Tab and Escape stay with the app.
+
+```glsl
+if (keyDown(KEY_SPACE)) col = 1.0 - col;
+camera.x += (float(keyDown(KEY_RIGHT)) - float(keyDown(KEY_LEFT))) * iTimeDelta;
+```
 
 ### Parameters
 

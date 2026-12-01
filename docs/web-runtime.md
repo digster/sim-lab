@@ -22,6 +22,7 @@ The entry module exports any of these; the app calls them:
 | `draw(lab)` | Every display frame while running. |
 | `resize(lab)` | After the canvas changed size (the pane was resized). |
 | `pointer(event, lab)` | For each pointer event: `{ kind, x, y, buttons, delta }`, `kind` one of `down`, `move`, `up`, `leave`, `wheel`; `x`, `y` in canvas pixels. |
+| `key(event, lab)` | For each key going `down` or `up` while the output has focus (click it): `{ kind, key, code, repeat, shift, ctrl, alt, meta }`, with `code` the physical key (`"KeyW"`, `"ArrowLeft"`, `"Space"`). ⌘ shortcuts, Tab and Escape stay with the app. |
 
 It must export `draw` or `setup`. Other listed files can be imported by relative path (`import { HeightField } from "./waves.js"`), and fetched (`await fetch("./data.json")`); files the manifest does not list cannot.
 
@@ -36,6 +37,7 @@ It must export `draw` or `setup`. Other listed files can be imported by relative
 | `time`, `delta`, `frame` | Seconds since start, seconds since the last frame, frames drawn. Time stops while paused. |
 | `params` | The parameters' current values by name, as the manifest's `[[params]]` declare them. |
 | `pointer` | `{ x, y, down, inside }`, updated before `pointer(...)` is called. |
+| `keys` | A `Set` of the physical keys held (`lab.keys.has("KeyW")`), updated before `key(...)` is called. |
 
 ## Where it runs, and what that means
 

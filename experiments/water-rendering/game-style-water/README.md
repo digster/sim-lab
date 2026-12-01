@@ -24,7 +24,8 @@ water absorbs red first and turns blue-green.
 - [`src/main.rs`](src/main.rs): connects to Sim Lab (`simlab::Program`),
   wraps the two shared surfaces as wgpu render targets (`SharedTarget`), and
   runs at about 60 frames a second. Pointer drags and the wheel orbit and
-  zoom its own camera; parameters and pause arrive from the app over stdin.
+  zoom its own camera, and so do the arrow keys or WASD while the output
+  has focus; parameters and pause arrive from the app over stdin.
 - [`src/scene.wgsl`](src/scene.wgsl), two passes:
   1. **Scene pass:** the sky (`fs_sky`), then the island terrain (a noisy
      mound from fractal noise, `terrain_height`) into a colour and a depth
@@ -48,7 +49,7 @@ water absorbs red first and turns blue-green.
 | Water clarity | How far light travels before being absorbed |
 | Sun height | Elevation of the sun in degrees |
 
-Drag to orbit, scroll to zoom.
+Drag (or hold the arrow keys or WASD) to orbit, scroll to zoom.
 
 ## What to look for
 

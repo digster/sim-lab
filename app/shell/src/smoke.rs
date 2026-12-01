@@ -529,16 +529,39 @@ fn check_native(app: &AppHandle, dir: &Path, report: &mut Report, name: &str, bu
         mouse(app, NSEventType::LeftMouseUp, cx + 150.0, cy);
         std::thread::sleep(Duration::from_millis(400));
         let after = capture_output(app);
-        if let Some(host) = state.slot(0).program.lock().unwrap().as_ref() {
-            host.pause(false);
-        }
-        compositor.send(0, Command::SetPaused(false));
         report.check(
             &format!("{name} follows a drag forwarded to its process"),
             matches!((&before, &after), (Some(a), Some(b)) if a != b),
             "paused captures before and after a 150 pt drag",
         );
+        // Keys: Game-Style Water orbits while an arrow key is held.
+        if name == "Game-Style Water" {
+            send_key(app, "down", "ArrowLeft");
+            std::thread::sleep(Duration::from_millis(400));
+            send_key(app, "up", "ArrowLeft");
+            std::thread::sleep(Duration::from_millis(300));
+            let turned = capture_output(app);
+            report.check(
+                &format!("{name} follows keys forwarded to its process"),
+                matches!((&after, &turned), (Some(a), Some(b)) if a != b),
+                "paused captures before and after holding ArrowLeft for 0.4 s",
+            );
+        }
+        if let Some(host) = state.slot(0).program.lock().unwrap().as_ref() {
+            host.pause(false);
+        }
+        compositor.send(0, Command::SetPaused(false));
     }
+}
+
+/// A key going `kind` ("down"/"up") on the main pane, through the `key`
+/// command the interface uses.
+fn send_key(app: &AppHandle, kind: &str, code: &str) {
+    invoke(
+        app,
+        "key",
+        &serde_json::json!({ "event": { "kind": kind, "key": code, "code": code }, "slot": 0 }),
+    );
 }
 
 /// `width,height,frames` of a finished video, or `None` (not readable yet).
@@ -962,6 +985,31 @@ fn check_editing(app: &AppHandle, report: &mut Report) {
         "a snapshot saves the output as a PNG",
         snapshot_ok,
         format!("{png:?}, {:?}", image.as_ref().map(|i| (i.width, i.height))),
+    );
+
+    // Keys reach a shader: red while Space is held, blue otherwise.
+    let before = request();
+    invoke(
+        app,
+        "save_source",
+        &serde_json::json!({
+            "experiment": "smoke-check",
+            "algorithm": alg,
+            "file": "main.frag",
+            "content": "void main() { fragColor = keyDown(KEY_SPACE) ? vec4(1.0, 0.0, 0.0, 1.0) : vec4(0.0, 0.0, 1.0, 1.0); }\n",
+        }),
+    );
+    let blue = wait_until(Duration::from_secs(5), || {
+        request() > before && is_colour(centre(app), [0, 0, 255])
+    });
+    send_key(app, "down", "Space");
+    let red = wait_until(Duration::from_secs(2), || is_colour(centre(app), [255, 0, 0]));
+    send_key(app, "up", "Space");
+    let released = wait_until(Duration::from_secs(2), || is_colour(centre(app), [0, 0, 255]));
+    report.check(
+        "keys reach a shader (keyDown)",
+        blue && red && released,
+        format!("before {blue}, held {red}, released {released}"),
     );
 
     click_text(app, "Experiments");
