@@ -1012,6 +1012,56 @@ fn check_editing(app: &AppHandle, report: &mut Report) {
         format!("before {blue}, held {red}, released {released}"),
     );
 
+    // Video output: a Python program renders a clip offline, the app plays
+    // it on a loop.
+    match create_algorithm(&dir, "Clip", Template::PythonVideo, &sdk_root()) {
+        Ok(_) => {
+            std::thread::sleep(Duration::from_millis(800));
+            click_text(app, "Smoke Check");
+            std::thread::sleep(Duration::from_millis(600));
+            click(app, "Open Clip");
+            let status = |state: RunState| state_is(&state_of(app), state);
+            let rendering = wait_until(Duration::from_secs(120), || status(RunState::Rendering));
+            let playing = wait_until(Duration::from_secs(120), || {
+                state
+                    .slot(0)
+                    .last_status
+                    .lock()
+                    .unwrap()
+                    .as_ref()
+                    .is_some_and(|s| s.state == RunState::Running && s.fps > 20.0)
+            });
+            let first = capture_output(app);
+            std::thread::sleep(Duration::from_millis(300));
+            let second = capture_output(app);
+            let moving = matches!((&first, &second), (Some(a), Some(b)) if a != b);
+            report.check(
+                "video output: a clip renders, then plays on a loop",
+                rendering && playing && moving,
+                format!(
+                    "rendering seen {rendering}, playing {playing}, moving {moving}; {:?}",
+                    state.slot(0).last_status.lock().unwrap()
+                ),
+            );
+        }
+        Err(error) => report.check("video output", false, error.to_string()),
+    }
+
     click_text(app, "Experiments");
     std::thread::sleep(Duration::from_millis(300));
+}
+
+/// The main pane's last reported state.
+fn state_of(app: &AppHandle) -> Option<RunState> {
+    app.state::<AppState>()
+        .slot(0)
+        .last_status
+        .lock()
+        .unwrap()
+        .as_ref()
+        .map(|s| s.state)
+}
+
+fn state_is(state: &Option<RunState>, expected: RunState) -> bool {
+    *state == Some(expected)
 }

@@ -48,6 +48,8 @@ pub enum RunState {
     Idle,
     /// A native program's build command is running.
     Building,
+    /// A native program with video output is making its first clip.
+    Rendering,
     Running,
     Paused,
     /// A native program stopped on its own (see `message`).

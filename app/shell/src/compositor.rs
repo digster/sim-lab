@@ -108,6 +108,8 @@ pub enum ProgramOutput {
     Frames(PathBuf),
     /// Still images, sent with [`Command::ShowImage`].
     Image,
+    /// A clip played on a loop, frames sent with [`Command::VideoFrame`].
+    Video,
 }
 
 pub enum Command {
@@ -153,6 +155,13 @@ pub enum Command {
     ShowImage {
         request: u64,
         image: Image,
+    },
+    /// The next frame of a playing clip (RGBA).
+    VideoFrame {
+        request: u64,
+        width: u32,
+        height: u32,
+        rgba: Vec<u8>,
     },
     /// The program (or its build) stopped on its own.
     ProgramExited {
@@ -296,11 +305,16 @@ enum Active {
         scratch: Vec<u8>,
     },
     Image(Option<BlitSource>),
+    /// A clip's frames, uploaded as they are played.
+    Video(Option<BlitSource>),
 }
 
 impl Active {
     fn is_program(&self) -> bool {
-        matches!(self, Active::Shared { .. } | Active::Frames { .. } | Active::Image(_))
+        matches!(
+            self,
+            Active::Shared { .. } | Active::Frames { .. } | Active::Image(_) | Active::Video(_)
+        )
     }
 }
 
@@ -537,6 +551,10 @@ impl Compositor<'_> {
             Active::None if self.building => RunState::Building,
             Active::None => RunState::Idle,
             active if active.is_program() && self.exited.as_ref().is_some_and(|(_, failed)| *failed) => RunState::Error,
+            // A clip keeps playing after the program that made it is done.
+            Active::Video(Some(_)) if self.paused => RunState::Paused,
+            Active::Video(Some(_)) => RunState::Running,
+            Active::Video(None) if self.exited.is_none() => RunState::Rendering,
             active if active.is_program() && self.exited.is_some() => RunState::Exited,
             _ if self.paused => RunState::Paused,
             _ => RunState::Running,
@@ -588,7 +606,9 @@ impl Compositor<'_> {
                     .and_then(|g| g.sources.get(buffer))
                     .map(|s| (s, Fit::Stretch))
             }),
-            Active::Frames { source, .. } | Active::Image(source) => source.as_ref().map(|s| (s, Fit::Contain)),
+            Active::Frames { source, .. } | Active::Image(source) | Active::Video(source) => {
+                source.as_ref().map(|s| (s, Fit::Contain))
+            }
             Active::None => None,
         };
         match source {
@@ -684,6 +704,7 @@ impl Compositor<'_> {
             Command::AddGrant { request, .. }
             | Command::ProgramFrame { request, .. }
             | Command::ShowImage { request, .. }
+            | Command::VideoFrame { request, .. }
             | Command::ProgramExited { request, .. }
                 if !self.is_current(request) => {}
             Command::Clear { .. } => self.reset(Active::None),
@@ -707,9 +728,24 @@ impl Compositor<'_> {
                     scratch: Vec::new(),
                 },
                 ProgramOutput::Image => Active::Image(None),
+                ProgramOutput::Video => Active::Video(None),
             }),
             Command::AddGrant { grant, .. } => self.add_grant(&grant),
             Command::ProgramFrame { generation, buffer, .. } => self.program_frame(generation, buffer as usize),
+            Command::VideoFrame {
+                width, height, rgba, ..
+            } => {
+                if let Active::Video(source) = &mut self.active {
+                    if source.as_ref().is_none_or(|s| s.size() != (width, height)) {
+                        *source = Some(self.blit.writable(&self.gpu.device, (width, height)));
+                    }
+                    if let Some(s) = source {
+                        s.write(&self.gpu.queue, &rgba);
+                    }
+                    self.stats.content_frame();
+                    self.dirty = true;
+                }
+            }
             Command::ShowImage { image, .. } => {
                 if let Active::Image(source) = &mut self.active {
                     *source = Some(self.blit.upload(&self.gpu.device, &self.gpu.queue, &image));

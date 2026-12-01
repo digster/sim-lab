@@ -6,7 +6,9 @@
 //! - `surface`: a pair of shared IOSurfaces sized to the pane, served by the
 //!   app's rendezvous; reallocated (debounced) when the pane resizes;
 //! - `frames`: a frame file in the temp folder;
-//! - `image`: a temp folder whose newest PNG is shown.
+//! - `image`: a temp folder whose newest PNG is shown;
+//! - `video`: a temp folder whose newest clip is played on a loop (decoded
+//!   with ffmpeg, paced to its frame rate, paused with the output).
 //!
 //! Its stdout is split into protocol messages (finished frames, forwarded to
 //! the compositor) and log lines (to the console). Everything it sends to
@@ -57,8 +59,12 @@ pub struct ProgramHost {
     frames_path: Option<PathBuf>,
     out_dir: Option<PathBuf>,
     resize_tx: Option<mpsc::Sender<(u32, u32)>>,
-    /// Stops the image poller.
+    /// Stops the image poller or video player.
     polling: Arc<AtomicBool>,
+    /// Pauses the video player.
+    video_paused: Arc<AtomicBool>,
+    /// The current parameter values, for a restart's `SIMLAB_PARAMS`.
+    values: Mutex<ParamValues>,
 }
 
 /// Why a program did not start.
@@ -146,8 +152,10 @@ impl LineBudget {
     }
 }
 
-fn unique_temp(name: &str, request: u64) -> PathBuf {
-    std::env::temp_dir().join(format!("simlab-{}-{request}-{name}", std::process::id()))
+/// A temp path for this open's output. Slots number their requests on
+/// their own, so the slot is part of the name.
+fn unique_temp(name: &str, slot: usize, request: u64) -> PathBuf {
+    std::env::temp_dir().join(format!("simlab-{}-{slot}-{request}-{name}", std::process::id()))
 }
 
 impl ProgramHost {
@@ -221,6 +229,7 @@ impl ProgramHost {
             .env("SIMLAB_HEIGHT", size.1.to_string());
         let (mut frames_path, mut out_dir, mut resize_tx) = (None, None, None);
         let polling = Arc::new(AtomicBool::new(true));
+        let video_paused = Arc::new(AtomicBool::new(false));
         match manifest.output {
             Output::Surface => {
                 let service = out
@@ -243,7 +252,7 @@ impl ProgramHost {
                 spec = spec.env("SIMLAB_SURFACE_SERVICE", service);
             }
             Output::Frames => {
-                let path = unique_temp("frames", request);
+                let path = unique_temp("frames", slot, request);
                 let _ = std::fs::remove_file(&path);
                 send(
                     app,
@@ -257,7 +266,7 @@ impl ProgramHost {
                 frames_path = Some(path);
             }
             Output::Image => {
-                let path = unique_temp("out", request);
+                let path = unique_temp("out", slot, request);
                 let _ = std::fs::remove_dir_all(&path);
                 std::fs::create_dir_all(&path)
                     .map_err(|e| StartError::Failed(format!("could not create the output folder: {e}")))?;
@@ -273,11 +282,32 @@ impl ProgramHost {
                 spawn_image_poller(app.clone(), slot, request, path.clone(), polling.clone());
                 out_dir = Some(path);
             }
-            Output::Video | Output::Canvas => {
-                return Err(StartError::Failed(format!(
-                    "{:?} output is not supported for native programs yet",
-                    manifest.output
-                )));
+            Output::Video => {
+                let path = unique_temp("video", slot, request);
+                let _ = std::fs::remove_dir_all(&path);
+                std::fs::create_dir_all(&path)
+                    .map_err(|e| StartError::Failed(format!("could not create the output folder: {e}")))?;
+                send(
+                    app,
+                    slot,
+                    Command::ShowProgram {
+                        request,
+                        output: ProgramOutput::Video,
+                    },
+                );
+                spec = spec.env("SIMLAB_OUT", path.display().to_string());
+                spawn_video_player(
+                    app.clone(),
+                    slot,
+                    request,
+                    path.clone(),
+                    polling.clone(),
+                    video_paused.clone(),
+                );
+                out_dir = Some(path);
+            }
+            Output::Canvas => {
+                return Err(StartError::Failed("canvas output is for web sketches".into()));
             }
         }
         if manifest.output == Output::Surface {
@@ -297,6 +327,8 @@ impl ProgramHost {
             out_dir,
             resize_tx,
             polling,
+            video_paused,
+            values: Mutex::new(values.clone()),
         };
         if !is_current(app, slot, request) {
             return Err(StartError::Superseded);
@@ -364,7 +396,10 @@ impl ProgramHost {
             "program",
             format!("$ {}", self.run.command),
         );
-        let process = Process::spawn(&self.run, on_line, on_exit).map_err(|e| e.to_string())?;
+        // A restart starts from the current values, not those at open.
+        let values = serde_json::to_string(&*self.values.lock().unwrap()).unwrap_or_else(|_| "{}".into());
+        let run = self.run.clone().env("SIMLAB_PARAMS", values);
+        let process = Process::spawn(&run, on_line, on_exit).map_err(|e| e.to_string())?;
         *self.process.lock().unwrap() = Some(process);
         Ok(())
     }
@@ -376,6 +411,7 @@ impl ProgramHost {
     }
 
     pub fn params(&self, values: &ParamValues) {
+        *self.values.lock().unwrap() = values.clone();
         let values = serde_json::to_value(values)
             .ok()
             .and_then(|v| v.as_object().cloned())
@@ -384,6 +420,7 @@ impl ProgramHost {
     }
 
     pub fn pause(&self, paused: bool) {
+        self.video_paused.store(paused, Ordering::SeqCst);
         self.send(&ToProgram::Pause { paused });
     }
 
@@ -554,6 +591,110 @@ fn spawn_resizer(app: AppHandle, slot: usize, request: u64) -> mpsc::Sender<(u32
         })
         .expect("spawn resizer");
     tx
+}
+
+/// Plays the newest clip in `dir` on a loop, paced to its frame rate, and
+/// switches to a newer one when it appears (a re-render). A clip is played
+/// once its size has stopped changing, so a program writing it in place is
+/// not shown half done (the Python helper writes elsewhere and renames).
+fn spawn_video_player(
+    app: AppHandle,
+    slot: usize,
+    request: u64,
+    dir: PathBuf,
+    running: Arc<AtomicBool>,
+    paused: Arc<AtomicBool>,
+) {
+    use simlab_core::playback::{VideoDecoder, newest_clip, probe};
+    std::thread::Builder::new()
+        .name("video-player".into())
+        .spawn(move || {
+            let mut playing: Option<(PathBuf, SystemTime)> = None;
+            // A new clip seen once, played if unchanged at the next look.
+            let mut candidate: Option<(PathBuf, u64, SystemTime)> = None;
+            let mut decoder: Option<(VideoDecoder, f64)> = None;
+            let mut last_look = Instant::now() - Duration::from_secs(1);
+            let mut next = Instant::now();
+            let mut frame = Vec::new();
+            while running.load(Ordering::SeqCst) && is_current(&app, slot, request) {
+                if last_look.elapsed() >= Duration::from_millis(400) {
+                    last_look = Instant::now();
+                    if let Some(found) = newest_clip(&dir)
+                        && playing.as_ref().is_none_or(|(p, m)| *p != found.0 || *m != found.2)
+                    {
+                        if candidate.as_ref() == Some(&found) {
+                            let (path, _, modified) = found;
+                            let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
+                            let name = name.unwrap_or_default();
+                            match probe(&path)
+                                .and_then(|info| VideoDecoder::open(&path, info.display_size()).map(|d| (d, info)))
+                            {
+                                Ok((d, info)) => {
+                                    events::console_for(
+                                        &app,
+                                        slot,
+                                        Level::Info,
+                                        "app",
+                                        format!(
+                                            "playing {name} ({}x{}, {:.0} fps) on a loop",
+                                            info.width, info.height, info.fps
+                                        ),
+                                    );
+                                    decoder = Some((d, info.fps));
+                                    next = Instant::now();
+                                }
+                                Err(error) => {
+                                    events::console_for(&app, slot, Level::Error, "app", format!("{name}: {error}"));
+                                }
+                            }
+                            playing = Some((path, modified));
+                            candidate = None;
+                        } else {
+                            candidate = Some(found);
+                        }
+                    }
+                }
+                let Some((d, fps)) = decoder.as_mut() else {
+                    std::thread::sleep(Duration::from_millis(100));
+                    continue;
+                };
+                if paused.load(Ordering::SeqCst) {
+                    std::thread::sleep(Duration::from_millis(30));
+                    next = Instant::now();
+                    continue;
+                }
+                // One frame every 1/fps seconds; after a stall, carry on
+                // from now rather than racing to catch up.
+                let now = Instant::now();
+                if next > now {
+                    std::thread::sleep(next - now);
+                } else if now - next > Duration::from_millis(250) {
+                    next = now;
+                }
+                next += Duration::from_secs_f64(1.0 / fps.max(1.0));
+                match d.next_frame(&mut frame) {
+                    Ok(true) => {
+                        let (width, height) = d.size();
+                        let rgba = std::mem::take(&mut frame);
+                        send(
+                            &app,
+                            slot,
+                            Command::VideoFrame {
+                                request,
+                                width,
+                                height,
+                                rgba,
+                            },
+                        );
+                    }
+                    Ok(false) | Err(_) => {
+                        events::console_for(&app, slot, Level::Error, "app", "the clip could not be decoded");
+                        decoder = None;
+                    }
+                }
+            }
+        })
+        .expect("spawn video player");
 }
 
 /// Shows the newest PNG in `dir` whenever it changes.
