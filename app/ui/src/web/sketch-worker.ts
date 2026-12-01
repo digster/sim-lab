@@ -5,6 +5,7 @@
 //   draw(lab)           every frame while running
 //   resize(lab)         after the canvas changed size
 //   pointer(event, lab) for each pointer event (down/move/up/leave/wheel)
+//   key(event, lab)     for each key going down or up while the pane has focus
 // `lab` (below) holds the canvas, a lazily made 2D context, time, the
 // pointer and the parameter values. See docs/web-runtime.md.
 //
@@ -13,7 +14,7 @@
 // its reach. The worker reports logs (budgeted), errors with the location
 // in the sketch's files, and its frame rate.
 
-import type { ParamValues, PointerInput } from "../core/api";
+import type { KeyInput, ParamValues, PointerInput } from "../core/api";
 import { describeError } from "./locate";
 import type { FromWorker, LogLevel, ToWorker } from "./protocol";
 
@@ -32,6 +33,7 @@ interface Sketch {
   draw?(lab: Lab): void;
   resize?(lab: Lab): void;
   pointer?(event: PointerInput, lab: Lab): void;
+  key?(event: KeyInput, lab: Lab): void;
 }
 
 /** The sketch's view of the lab. */
@@ -40,6 +42,8 @@ class Lab {
   delta = 0;
   frame = 0;
   readonly pointer = { x: -1, y: -1, down: false, inside: false };
+  /** Physical keys held (`KeyboardEvent.code`: "KeyW", "ArrowLeft", "Space"). */
+  readonly keys = new Set<string>();
   private context: OffscreenCanvasRenderingContext2D | null = null;
 
   constructor(
@@ -217,6 +221,17 @@ scope.onmessage = ({ data }) => {
         fail(error);
       }
       break;
+    case "key": {
+      if (!lab) break;
+      if (data.input.kind === "down") lab.keys.add(data.input.code);
+      else lab.keys.delete(data.input.code);
+      try {
+        sketch.key?.(data.input, lab);
+      } catch (error) {
+        fail(error);
+      }
+      break;
+    }
     case "pointer": {
       if (!lab) break;
       const { kind, x, y } = data.input;

@@ -2,7 +2,7 @@
 // <canvas> (a canvas hands over its drawing only once, so every restart
 // gets a fresh canvas and a fresh runner).
 
-import type { ParamValues, PointerInput } from "../core/api";
+import type { KeyInput, ParamValues, PointerInput } from "../core/api";
 import type { FromWorker, LogLevel, ToWorker } from "./protocol";
 
 export interface RunnerEvents {
@@ -66,6 +66,10 @@ export class WebRunner {
 
   pointer(input: PointerInput) {
     this.send({ type: "pointer", input });
+  }
+
+  key(input: KeyInput) {
+    this.send({ type: "key", input });
   }
 
   pause(paused: boolean) {

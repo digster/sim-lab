@@ -15,6 +15,7 @@ import { WebSketch } from "../components/WebSketch";
 import type {
   AlgorithmDetail,
   CoreApi,
+  KeyInput,
   OpenOptions,
   OpenResult,
   OutputStatus,
@@ -47,6 +48,8 @@ export interface Output {
   restart(): void;
   /** Pointer input for this output, in its pane's pixels. */
   pointer(input: PointerInput): void;
+  /** Key input for this output, while its pane has focus. */
+  key(input: KeyInput): void;
   /** A web sketch's frame as PNG; undefined for outputs the core draws. */
   sketchFrame(): Promise<Uint8Array | undefined>;
   // For OutputView.
@@ -204,6 +207,10 @@ export function useOutput(
       if (web) runner.current?.pointer(input);
       else core.sendPointer(input, slot);
     },
+    key: (input) => {
+      if (web) runner.current?.key(input);
+      else core.sendKey(input, slot);
+    },
     sketchFrame: async () => (web && runner.current ? await runner.current.capture() : undefined),
     runId,
     runner,
@@ -234,6 +241,7 @@ export function OutputView({
   label,
   notice,
   onPointer,
+  onKey,
 }: {
   core: CoreApi;
   experimentId: string;
@@ -242,6 +250,7 @@ export function OutputView({
   label?: string;
   notice?: React.ReactNode;
   onPointer: (input: PointerInput) => void;
+  onKey: (input: KeyInput) => void;
 }) {
   const { open, webError } = output;
   const summary = output.detail.data?.summary;
@@ -273,6 +282,7 @@ export function OutputView({
       banner={banner}
       notice={notice}
       onPointer={onPointer}
+      onKey={onKey}
     >
       {/* undefined (not false) when there is no sketch: the pane then shows its own content. */}
       {output.web && open?.entry ? (

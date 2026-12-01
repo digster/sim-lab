@@ -216,6 +216,10 @@ export function setup(lab) {
   console.log(\`sketch ready \${lab.width}x\${lab.height}\`);
 }
 
+export function key(event, lab) {
+  console.log(\`key \${event.kind} \${event.code} (held: \${[...lab.keys].join(",")})\`);
+}
+
 export function pointer(event, lab) {
   if (event.kind === "down") {
     drops.push({ x: event.x, y: event.y, t: lab.time });
@@ -568,6 +572,7 @@ export function createMockCore(): CoreApi {
       }
     },
     sendPointer: (input, slot = 0) => call("sendPointer", input, slot),
+    sendKey: (input, slot = 0) => call("sendKey", input, slot),
     setParams: async (values: ParamValues, slot = 0) => {
       call("setParams", values, slot);
       return values;

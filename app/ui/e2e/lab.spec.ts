@@ -363,3 +363,70 @@ test.describe("comparison", () => {
     await expect(page.getByText(/Live · \d+ fps/)).toHaveCount(2);
   });
 });
+
+test.describe("keyboard", () => {
+  const keyCalls = async (page: Page) =>
+    (await callsNamed(page, "sendKey")).map((c) => {
+      const input = c.args[0] as { kind: string; code: string };
+      return `${input.kind} ${input.code} @${c.args[1]}`;
+    });
+
+  test("keys go to the output while it has focus", async ({ page }) => {
+    await openAlgorithm(page, "Water Rendering", "Sum of Sines");
+    const pane = page.getByRole("region", { name: "Output", exact: true });
+    await pane.click();
+    await expect(pane).toBeFocused();
+    await page.keyboard.press("a");
+    await page.keyboard.down("ArrowLeft");
+    expect(await keyCalls(page)).toEqual(["down KeyA @0", "up KeyA @0", "down ArrowLeft @0"]);
+
+    // Losing focus releases what is still held.
+    await page.getByRole("tab", { name: /sines\.frag/ }).click();
+    expect((await keyCalls(page)).at(-1)).toBe("up ArrowLeft @0");
+    await page.keyboard.up("ArrowLeft");
+
+    // Typing elsewhere does not reach the output.
+    const before = (await keyCalls(page)).length;
+    await page.getByRole("tab", { name: /sines\.frag/ }).press("b");
+    expect(await keyCalls(page)).toHaveLength(before);
+  });
+
+  test("the app keeps its own keys", async ({ page }) => {
+    await openAlgorithm(page, "Water Rendering", "Sum of Sines");
+    const pane = page.getByRole("region", { name: "Output", exact: true });
+    await pane.click();
+    await page.keyboard.press("Meta+s");
+    await page.keyboard.press("Tab");
+    expect(await keyCalls(page)).toEqual([]);
+    await pane.focus();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("heading", { name: "Water Rendering" })).toBeVisible();
+  });
+
+  test("web sketches get keys and lab.keys", async ({ page }) => {
+    await openAlgorithm(page, "Water Rendering", "Ripples");
+    await expect(page.getByTestId("console-lines")).toContainText("sketch ready");
+    await page.getByTestId("output-pane").click();
+    await page.keyboard.down("KeyW");
+    await page.keyboard.down("Space");
+    await page.keyboard.up("KeyW");
+    const lines = page.getByTestId("console-lines");
+    await expect(lines).toContainText("key down KeyW (held: KeyW)");
+    await expect(lines).toContainText("key down Space (held: KeyW,Space)");
+    await expect(lines).toContainText("key up KeyW (held: Space)");
+    expect(await keyCalls(page)).toEqual([]);
+  });
+
+  test("linked comparisons send keys to both outputs", async ({ page }) => {
+    await openAlgorithm(page, "Water Rendering", "Sum of Sines");
+    await page.getByRole("combobox", { name: "Compare with" }).selectOption({ label: "Gerstner Waves" });
+    await page.getByRole("region", { name: "Output: Gerstner Waves" }).click();
+    await page.keyboard.press("d");
+    expect((await keyCalls(page)).sort()).toEqual([
+      "down KeyD @0",
+      "down KeyD @1",
+      "up KeyD @0",
+      "up KeyD @1",
+    ]);
+  });
+});

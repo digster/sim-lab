@@ -46,6 +46,7 @@ export function createTauriCore(): CoreApi {
     closeAlgorithm: (slot = 0) => invoke("close_algorithm", { slot }),
     setPaneRect: (rect, slot = 0) => send("pane_rect", { rect, slot }),
     sendPointer: (event, slot = 0) => send("pointer", { event, slot }),
+    sendKey: (event, slot = 0) => send("key", { event, slot }),
     setParams: (values: ParamValues, slot = 0) => invoke("set_params", { values, slot }),
     setPaused: (paused, slot = 0) => invoke("set_paused", { paused, slot }),
     restart: (slot = 0) => invoke("restart", { slot }),

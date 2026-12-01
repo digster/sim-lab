@@ -35,7 +35,7 @@ import {
 } from "../components/icons";
 import { ParamsPanel } from "../components/ParamsPanel";
 import { useCore } from "../core";
-import type { ConsoleLine, OpenResult, OutputStatus, PointerInput } from "../core/api";
+import type { ConsoleLine, KeyInput, OpenResult, OutputStatus, PointerInput } from "../core/api";
 import type { AlgorithmSummary } from "../core/bindings/AlgorithmSummary";
 import { formatDuration, languageName } from "../lib/format";
 import { useAsync } from "../lib/useAsync";
@@ -216,11 +216,13 @@ function CompareColumn({
   algorithmId,
   output,
   onPointer,
+  onKey,
 }: {
   experimentId: string;
   algorithmId: string;
   output: Output;
   onPointer: (input: PointerInput) => void;
+  onKey: (input: KeyInput) => void;
 }) {
   const core = useCore();
   const summary = output.detail.data?.summary;
@@ -241,6 +243,7 @@ function CompareColumn({
         output={output}
         label={`Output: ${title}`}
         onPointer={onPointer}
+        onKey={onKey}
       />
       {/* The same height in both columns, so the panes match (linked
           cameras send the same pixels to both). */}
@@ -401,11 +404,16 @@ export function AlgorithmScreen({
     </div>
   ) : undefined;
 
-  // In a comparison, linked cameras: a drag in either pane steers both.
+  // In a comparison, linked cameras: a drag (or keys) in either pane steers
+  // both.
   const outputs = comparing ? [primary, secondary] : [primary];
   const pointerFor = (output: Output) => (input: PointerInput) => {
     if (comparing && linked) for (const o of outputs) o.pointer(input);
     else output.pointer(input);
+  };
+  const keyFor = (output: Output) => (input: KeyInput) => {
+    if (comparing && linked) for (const o of outputs) o.key(input);
+    else output.key(input);
   };
   const bothPaused = outputs.every((o) => o.paused || !o.running);
   const anyRunning = outputs.some((o) => o.running);
@@ -504,12 +512,14 @@ export function AlgorithmScreen({
                 algorithmId={algorithmId}
                 output={primary}
                 onPointer={pointerFor(primary)}
+                onKey={keyFor(primary)}
               />
               <CompareColumn
                 experimentId={experimentId}
                 algorithmId={compare}
                 output={secondary}
                 onPointer={pointerFor(secondary)}
+                onKey={keyFor(secondary)}
               />
             </div>
             <ConsolePanel lines={lines} tags={titles} onClear={() => setLines([])} />
@@ -590,6 +600,7 @@ export function AlgorithmScreen({
               output={primary}
               notice={noticeView}
               onPointer={primary.pointer}
+              onKey={primary.key}
             />
             <ParamsPanel
               specs={primary.specs}

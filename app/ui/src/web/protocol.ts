@@ -5,7 +5,7 @@
 // The interface sends input and controls; the worker sends logs, errors,
 // measurements and captured frames.
 
-import type { ParamValues, PointerInput } from "../core/api";
+import type { KeyInput, ParamValues, PointerInput } from "../core/api";
 
 export type ToWorker =
   | {
@@ -20,6 +20,7 @@ export type ToWorker =
     }
   | { type: "params"; values: ParamValues }
   | { type: "pointer"; input: PointerInput }
+  | { type: "key"; input: KeyInput }
   | { type: "pause"; paused: boolean }
   | { type: "resize"; width: number; height: number; pixelRatio: number }
   | { type: "capture"; id: number };

@@ -2,13 +2,15 @@
 //
 // It reports its rectangle to the core whenever layout changes, so the core
 // can place the native layer exactly under it, and forwards pointer input
-// in drawable pixels. Everything around the pane is painted opaque by the
+// in drawable pixels. A click focuses it; while it has focus, keys go to the
+// output too (except ⌘ shortcuts, Tab and Escape, which stay the app's), and
+// keys still held when it loses focus are released. Everything around the pane is painted opaque by the
 // pane's own box-shadow, clipped by the wrapper: the page must paint
 // nothing behind the pane itself (see `html.native` in styles.css).
 
 import { type ReactNode, useEffect, useRef } from "react";
 import { useCore } from "../core";
-import type { PaneRect, PointerInput, Slot } from "../core/api";
+import type { KeyInput, PaneRect, PointerInput, Slot } from "../core/api";
 
 export function OutputPane({
   slot = 0,
@@ -17,6 +19,7 @@ export function OutputPane({
   banner,
   notice,
   onPointer,
+  onKey,
   children,
 }: {
   /** Which output pane this is (1: a comparison's second pane). */
@@ -31,11 +34,15 @@ export function OutputPane({
   notice?: ReactNode;
   /** Pointer input goes here instead of the core (web sketches). */
   onPointer?: (input: PointerInput) => void;
+  /** Key input goes here instead of the core (web sketches). */
+  onKey?: (input: KeyInput) => void;
   /** Drawn by the web view inside the pane (a web sketch's canvas). */
   children?: ReactNode;
 }) {
   const pointerTarget = useRef(onPointer);
   pointerTarget.current = onPointer;
+  const keyTarget = useRef(onKey);
+  keyTarget.current = onKey;
   const core = useCore();
   const pane = useRef<HTMLElement>(null);
 
@@ -117,13 +124,68 @@ export function OutputPane({
     };
   }, [core, slot]);
 
+  // Keys while the pane has focus.
+  useEffect(() => {
+    const el = pane.current;
+    if (!el) return;
+    // Keys that went down here, so each gets its up (even after blur).
+    const held = new Map<string, KeyInput>();
+    const send = (input: KeyInput) => {
+      if (keyTarget.current) keyTarget.current(input);
+      else core.sendKey(input, slot);
+    };
+    const input = (kind: KeyInput["kind"], e: KeyboardEvent): KeyInput => ({
+      kind,
+      key: e.key,
+      code: e.code,
+      repeat: e.repeat,
+      shift: e.shiftKey,
+      ctrl: e.ctrlKey,
+      alt: e.altKey,
+      meta: e.metaKey,
+    });
+    // The app's own keys: ⌘ shortcuts (⌘S saves), Tab, Escape.
+    const appKey = (e: KeyboardEvent) => e.metaKey || e.key === "Tab" || e.key === "Escape" || e.isComposing;
+    const down = (e: KeyboardEvent) => {
+      if (appKey(e)) return;
+      e.preventDefault();
+      held.set(e.code, input("down", e));
+      send(input("down", e));
+    };
+    const up = (e: KeyboardEvent) => {
+      if (!held.has(e.code)) return;
+      e.preventDefault();
+      held.delete(e.code);
+      send(input("up", e));
+    };
+    const release = () => {
+      for (const last of held.values()) send({ ...last, kind: "up", repeat: false });
+      held.clear();
+    };
+    const focus = () => el.focus({ preventScroll: true });
+    el.addEventListener("keydown", down);
+    el.addEventListener("keyup", up);
+    el.addEventListener("blur", release);
+    el.addEventListener("pointerdown", focus);
+    return () => {
+      release();
+      el.removeEventListener("keydown", down);
+      el.removeEventListener("keyup", up);
+      el.removeEventListener("blur", release);
+      el.removeEventListener("pointerdown", focus);
+    };
+  }, [core, slot]);
+
   return (
     <div className="relative min-h-0 flex-1 overflow-hidden p-3">
       <section
         ref={pane}
+        // Focusable, so keys can go to the output.
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: the output takes keyboard input while focused.
+        tabIndex={0}
         data-testid={slot === 0 ? "output-pane" : `output-pane-${slot}`}
         aria-label={label}
-        className="relative h-full w-full cursor-crosshair touch-none"
+        className="relative h-full w-full cursor-crosshair touch-none outline-offset-2"
         style={{ boxShadow: "0 0 0 1px #3b4352, 0 0 0 200vmax var(--color-ground)" }}
       >
         {children || (!core.native && <BrowserPlaceholder />)}

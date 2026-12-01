@@ -5,6 +5,7 @@
 import type { AlgorithmDetail } from "./bindings/AlgorithmDetail";
 import type { ConsoleLine } from "./bindings/ConsoleLine";
 import type { ExperimentDetail } from "./bindings/ExperimentDetail";
+import type { KeyInput } from "./bindings/KeyInput";
 import type { LibraryChanged } from "./bindings/LibraryChanged";
 import type { LibraryOverview } from "./bindings/LibraryOverview";
 import type { OpenResult } from "./bindings/OpenResult";
@@ -56,6 +57,8 @@ export interface CoreApi {
   /** Where an output pane is on screen, or null when it is gone. */
   setPaneRect(rect: PaneRect | null, slot?: Slot): void;
   sendPointer(input: PointerInput, slot?: Slot): void;
+  /** A key going down or up while an output pane has focus. */
+  sendKey(input: KeyInput, slot?: Slot): void;
   /** Sends values; resolves with them coerced to the algorithm's params. */
   setParams(values: ParamValues, slot?: Slot): Promise<ParamValues>;
   setPaused(paused: boolean, slot?: Slot): Promise<void>;
@@ -103,6 +106,7 @@ export type {
   AlgorithmDetail,
   ConsoleLine,
   ExperimentDetail,
+  KeyInput,
   LibraryChanged,
   LibraryOverview,
   OpenResult,
