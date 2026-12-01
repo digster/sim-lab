@@ -277,6 +277,7 @@ impl Algorithm {
                 .map(|m| m.files.iter().map(|f| read_source(&self.dir, f)).collect())
                 .unwrap_or_default(),
             params: m.map(|m| m.params.clone()).unwrap_or_default(),
+            readme: crate::readme::read(&self.dir),
         }
     }
 }
@@ -338,6 +339,9 @@ pub struct AlgorithmDetail {
     pub summary: AlgorithmSummary,
     pub files: Vec<SourceFile>,
     pub params: Vec<ParamSpec>,
+    /// The folder's README.md as HTML (see [`crate::readme`]), if it has one.
+    #[ts(optional)]
+    pub readme: Option<String>,
 }
 
 /// An experiment with its algorithms, for the experiment screen.
@@ -347,6 +351,9 @@ pub struct AlgorithmDetail {
 pub struct ExperimentDetail {
     pub summary: ExperimentSummary,
     pub algorithms: Vec<AlgorithmSummary>,
+    /// The folder's README.md as HTML (see [`crate::readme`]), if it has one.
+    #[ts(optional)]
+    pub readme: Option<String>,
 }
 
 impl Experiment {
@@ -354,6 +361,7 @@ impl Experiment {
         ExperimentDetail {
             summary: self.summary(),
             algorithms: self.algorithms.iter().map(|a| a.summary(&self.id)).collect(),
+            readme: crate::readme::read(&self.dir),
         }
     }
 }
@@ -502,9 +510,16 @@ mod tests {
                 &format!("{SHADER}\n[[params]]\nname = \"k\"\ntype = \"bool\"\ndefault = true\n"),
             ),
             ("exp/alg/a.wgsl", "@fragment fn fs_main() {}"),
+            ("exp/alg/README.md", "# Alg\n\nHow it works."),
+            ("exp/README.md", "# Exp"),
         ]);
         let lib = Library::scan(root.path()).unwrap();
         let detail = lib.algorithm("exp", "alg").unwrap().detail("exp");
+        assert_eq!(detail.readme.as_deref(), Some("<h1>Alg</h1>\n<p>How it works.</p>\n"));
+        assert_eq!(
+            lib.experiment("exp").unwrap().detail().readme.as_deref(),
+            Some("<h1>Exp</h1>\n")
+        );
         assert_eq!(detail.files.len(), 1);
         assert_eq!(detail.files[0].content.as_deref(), Some("@fragment fn fs_main() {}"));
         assert_eq!(detail.params.len(), 1);

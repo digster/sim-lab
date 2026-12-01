@@ -3,4 +3,8 @@ import type { AlgorithmSummary } from "./AlgorithmSummary";
 import type { ParamSpec } from "./ParamSpec";
 import type { SourceFile } from "./SourceFile";
 
-export type AlgorithmDetail = { summary: AlgorithmSummary, files: Array<SourceFile>, params: Array<ParamSpec>, };
+export type AlgorithmDetail = { summary: AlgorithmSummary, files: Array<SourceFile>, params: Array<ParamSpec>, 
+/**
+ * The folder's README.md as HTML (see [`crate::readme`]), if it has one.
+ */
+readme?: string, };

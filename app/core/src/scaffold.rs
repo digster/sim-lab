@@ -170,7 +170,7 @@ pub fn create_experiment(
 }
 
 /// The explainer every experiment and algorithm folder has.
-pub const README: &str = "README.md";
+pub use crate::readme::README;
 
 /// A path from `from` to `to`: relative when they share a folder below the
 /// root (an algorithm inside the repository, so the checkout can move),

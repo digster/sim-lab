@@ -12,6 +12,7 @@
 //! - [`recording`]: encoding the output pane to video with ffmpeg.
 //! - [`playback`]: decoding a native program's video output with ffmpeg.
 //! - [`typescript`]: stripping types from TypeScript web sketches.
+//! - [`readme`]: the explainer READMEs, rendered for the interface.
 //! - [`watch`]: noticing changes in the experiments folder.
 //!
 //! Types the interface uses derive `ts_rs::TS`; `cargo test` writes their
@@ -22,6 +23,7 @@ pub mod library;
 pub mod manifest;
 pub mod params;
 pub mod playback;
+pub mod readme;
 pub mod recording;
 pub mod runner;
 pub mod scaffold;

@@ -5,4 +5,8 @@ import type { ExperimentSummary } from "./ExperimentSummary";
 /**
  * An experiment with its algorithms, for the experiment screen.
  */
-export type ExperimentDetail = { summary: ExperimentSummary, algorithms: Array<AlgorithmSummary>, };
+export type ExperimentDetail = { summary: ExperimentSummary, algorithms: Array<AlgorithmSummary>, 
+/**
+ * The folder's README.md as HTML (see [`crate::readme`]), if it has one.
+ */
+readme?: string, };
