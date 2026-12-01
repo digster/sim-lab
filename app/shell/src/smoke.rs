@@ -15,7 +15,10 @@
 //!    `<SIMLAB_SMOKE_DIR>/captures`, never `~/Pictures`);
 //! 6. the web seed runs in its worker inside the real WKWebView (its
 //!    status arrives through the core) and a snapshot captures its canvas;
-//! 7. the native seeds build, run and follow forwarded drags.
+//! 7. a comparison: a shader and a native program side by side, each
+//!    layer under its own pane (geometry and pixels), a drag with linked
+//!    cameras steering both, the second layer hidden on exit;
+//! 8. the native seeds build, run and follow forwarded drags.
 //!
 //! No Screen Recording permission is needed: every image comes from the app
 //! itself. Results and images go to `SIMLAB_SMOKE_DIR` (default
@@ -38,7 +41,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::compositor::Command;
 use crate::events::RunState;
-use crate::native_layer::{LayerReport, with_layer};
+use crate::native_layer::{LayerReport, with_layer, with_slot_layer};
 use crate::state::{AppState, sdk_root};
 
 const EXPERIMENT: &str = "Water Rendering";
@@ -203,11 +206,29 @@ fn click_text(app: &AppHandle, text: &str) {
 }
 
 fn layer_report(app: &AppHandle) -> Option<LayerReport> {
-    on_main(app, || with_layer(|l| l.report())).flatten()
+    slot_layer_report(app, 0)
+}
+
+fn slot_layer_report(app: &AppHandle, slot: usize) -> Option<LayerReport> {
+    on_main(app, move || with_slot_layer(slot, |l| l.report())).flatten()
 }
 
 fn capture_output(app: &AppHandle) -> Option<Image> {
-    app.state::<AppState>().compositor.get()?.capture(0)
+    capture_slot(app, 0)
+}
+
+fn capture_slot(app: &AppHandle, slot: usize) -> Option<Image> {
+    app.state::<AppState>().compositor.get()?.capture(slot)
+}
+
+/// Picks `value` in the `<select>` labelled `label`, as a person would.
+fn select(app: &AppHandle, label: &str, value: &str) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.eval(format!(
+            "(() => {{ const s = document.querySelector('[aria-label={label:?}]'); if (!s) return; \
+             s.value = {value:?}; s.dispatchEvent(new Event('change', {{ bubbles: true }})); }})()"
+        ));
+    }
 }
 
 fn capture_page(app: &AppHandle) -> Option<Image> {
@@ -254,35 +275,41 @@ fn mouse(app: &AppHandle, kind: NSEventType, x: f64, y: f64) {
 
 /// Rebuilds the window from the page snapshot and the output, and measures
 /// how far WebKit's transparent hole is from the layer's AppKit frame.
-fn composite(report: &LayerReport, output: &Image, page: &Image) -> (Image, Option<i64>) {
-    let [bounds_w, bounds_h] = report.webview_bounds;
+fn composite(layers: &[(&LayerReport, &Image)], page: &Image) -> (Image, Vec<Option<i64>>) {
+    let Some((first, _)) = layers.first() else {
+        return (page.clone(), Vec::new());
+    };
+    let [bounds_w, bounds_h] = first.webview_bounds;
     let scale = f64::from(page.width) / bounds_w;
     let px = |v: f64| (v * scale).round() as i64;
     // WebKit draws the page viewport from the snapshot's top edge (see
     // LEARNINGS.md), so the snapshot belongs at the viewport origin.
-    let page_y = px(report.viewport_origin[1]);
-    let [fx, fy, fw, fh] = report.frame_in_webview;
-    let layer = [px(fx), px(fy), px(fx + fw), px(fy + fh)];
-
+    let page_y = px(first.viewport_origin[1]);
     let mut image = Image::filled(px(bounds_w) as u32, px(bounds_h) as u32, [14, 16, 20, 255]);
-    image.paste_scaled(
-        output,
-        layer[0],
-        layer[1],
-        (layer[2] - layer[0]) as u32,
-        (layer[3] - layer[1]) as u32,
-    );
+    let mut errors = Vec::new();
+    for (report, output) in layers {
+        let [fx, fy, fw, fh] = report.frame_in_webview;
+        let layer = [px(fx), px(fy), px(fx + fw), px(fy + fh)];
+        image.paste_scaled(
+            output,
+            layer[0],
+            layer[1],
+            (layer[2] - layer[0]) as u32,
+            (layer[3] - layer[1]) as u32,
+        );
+        let centre = ((layer[0] + layer[2]) / 2, (layer[1] + layer[3]) / 2 - page_y);
+        errors.push(
+            (centre.0 >= 0 && centre.1 >= 0)
+                .then(|| page.find_hole(centre.0 as u32, centre.1 as u32))
+                .flatten()
+                .map(|[l, t, r, b]| {
+                    let hole = [i64::from(l), i64::from(t) + page_y, i64::from(r), i64::from(b) + page_y];
+                    (0..4).map(|i| (hole[i] - layer[i]).abs()).max().unwrap_or(0)
+                }),
+        );
+    }
     image.blend_over(page, 0, page_y);
-
-    let centre = ((layer[0] + layer[2]) / 2, (layer[1] + layer[3]) / 2 - page_y);
-    let error = (centre.0 >= 0 && centre.1 >= 0)
-        .then(|| page.find_hole(centre.0 as u32, centre.1 as u32))
-        .flatten()
-        .map(|[l, t, r, b]| {
-            let hole = [i64::from(l), i64::from(t) + page_y, i64::from(r), i64::from(b) + page_y];
-            (0..4).map(|i| (hole[i] - layer[i]).abs()).max().unwrap_or(0)
-        });
-    (image, error)
+    (image, errors)
 }
 
 // -------------------------------------------------------------------- run --
@@ -350,7 +377,8 @@ fn run(app: &AppHandle, dir: &Path) -> Report {
     // 2b. Pixels.
     match (capture_output(app), capture_page(app), &layer) {
         (Some(output), Some(page), Some(layer)) => {
-            let (window, error) = composite(layer, &output, &page);
+            let (window, errors) = composite(&[(layer, &output)], &page);
+            let error = errors.first().copied().flatten();
             report.keep(dir, "smoke-output.png", &output);
             report.keep(dir, "smoke-window.png", &window);
             report.check(
@@ -425,6 +453,9 @@ fn run(app: &AppHandle, dir: &Path) -> Report {
 
     // 6. A web sketch, run by the interface.
     check_web(app, &mut report);
+
+    // 7. Two outputs side by side.
+    check_compare(app, dir, &mut report);
 
     // 7. Native programs: built, running in their own process, animating,
     //    and steered by pointer input forwarded over stdin.
@@ -548,6 +579,119 @@ fn brightness_spread(image: &Image) -> u32 {
         .map(|p| u32::from(p[0]) + u32::from(p[1]) + u32::from(p[2]))
         .collect();
     lum.iter().max().unwrap_or(&0) - lum.iter().min().unwrap_or(&0)
+}
+
+/// Compares Gerstner Waves (a shader, slot 0) with Game-Style Water (a
+/// native program, slot 1).
+fn check_compare(app: &AppHandle, dir: &Path, report: &mut Report) {
+    let state = app.state::<AppState>();
+    click_text(app, "Experiments");
+    std::thread::sleep(Duration::from_millis(400));
+    click(app, &format!("Open {EXPERIMENT}"));
+    std::thread::sleep(Duration::from_millis(600));
+    click(app, &format!("Open {ALGORITHM}"));
+    std::thread::sleep(Duration::from_millis(800));
+    select(app, "Compare with", "game-style-water");
+    let live = |slot: usize, fps: f32| {
+        state
+            .slot(slot)
+            .last_status
+            .lock()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|s| s.state == RunState::Running && s.fps > fps)
+    };
+    let both = wait_until(Duration::from_secs(300), || live(0, 30.0) && live(1, 10.0));
+    report.check(
+        "comparison: a shader and a native program run side by side",
+        both,
+        format!(
+            "{:?} | {:?}",
+            state.slot(0).last_status.lock().unwrap(),
+            state.slot(1).last_status.lock().unwrap()
+        ),
+    );
+    if !both {
+        return;
+    }
+    std::thread::sleep(Duration::from_millis(500));
+
+    // Each layer sits under its own pane.
+    let layers = [slot_layer_report(app, 0), slot_layer_report(app, 1)];
+    let panes = [*state.slot(0).pane.lock().unwrap(), *state.slot(1).pane.lock().unwrap()];
+    let geometry: Vec<Option<f64>> = layers
+        .iter()
+        .zip(panes)
+        .map(|(layer, pane)| {
+            let (l, p) = (layer.as_ref()?, pane?);
+            let [x, y, w, h] = l.frame_in_page;
+            (!l.hidden).then(|| {
+                [
+                    (x - p.x).abs(),
+                    (y - p.y).abs(),
+                    (w - p.width).abs(),
+                    (h - p.height).abs(),
+                ]
+                .into_iter()
+                .fold(0.0, f64::max)
+            })
+        })
+        .collect();
+    report.check(
+        "comparison: each native layer matches its pane (geometry)",
+        geometry.iter().all(|g| g.is_some_and(|off| off <= 0.5)),
+        format!("max edge differences {geometry:?} pt"),
+    );
+    match (capture_slot(app, 0), capture_slot(app, 1), capture_page(app), &layers) {
+        (Some(a), Some(b), Some(page), [Some(la), Some(lb)]) => {
+            let (window, errors) = composite(&[(la, &a), (lb, &b)], &page);
+            report.keep(dir, "smoke-compare-window.png", &window);
+            report.check(
+                "comparison: WebKit's cut-outs line up with both layers (pixels)",
+                errors.iter().all(|e| e.is_some_and(|e| e <= 1)),
+                format!("max edge errors {errors:?} device px"),
+            );
+        }
+        _ => report.check("comparison captures", false, "output or page capture failed"),
+    }
+
+    // Linked cameras: pause both, drag in the first pane, both change.
+    click(app, "Pause both");
+    std::thread::sleep(Duration::from_millis(400));
+    let before = [capture_slot(app, 0), capture_slot(app, 1)];
+    if let Some(layer) = &layers[0] {
+        let (cx, cy) = (layer.frame_in_page[2] / 2.0, layer.frame_in_page[3] / 2.0);
+        mouse(app, NSEventType::LeftMouseDown, cx, cy);
+        for step in 1..=6 {
+            mouse(app, NSEventType::LeftMouseDragged, cx + f64::from(step) * 25.0, cy);
+            std::thread::sleep(Duration::from_millis(40));
+        }
+        mouse(app, NSEventType::LeftMouseUp, cx + 150.0, cy);
+    }
+    std::thread::sleep(Duration::from_millis(500));
+    let after = [capture_slot(app, 0), capture_slot(app, 1)];
+    let changed: Vec<bool> = before
+        .iter()
+        .zip(&after)
+        .map(|(b, a)| matches!((b, a), (Some(b), Some(a)) if a != b))
+        .collect();
+    report.check(
+        "comparison: a drag with linked cameras steers both outputs",
+        changed.iter().all(|c| *c),
+        format!("changed (shader, program): {changed:?}"),
+    );
+    click(app, "Resume both");
+
+    // Leaving the comparison hides the second layer.
+    click(app, "Exit comparison");
+    let hidden = wait_until(Duration::from_secs(3), || {
+        state.slot(1).pane.lock().unwrap().is_none() && slot_layer_report(app, 1).is_some_and(|l| l.hidden)
+    });
+    report.check(
+        "comparison: leaving it hides the second layer",
+        hidden,
+        "slot 1 pane rect cleared, view hidden",
+    );
 }
 
 /// Opens the web seed and checks it runs at speed and can be captured.
