@@ -43,3 +43,4 @@
 - Let's get Tauri cli done first.
 - Merge and push
 - (Screenshot of the FFT Ocean screen in the app.) There is no way to read the readme or the documentation file in the app.
+- Merge and push
