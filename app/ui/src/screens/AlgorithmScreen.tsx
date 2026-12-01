@@ -109,13 +109,14 @@ function StatusChip({ status, open }: { status: OutputStatus | null; open: OpenR
         </span>
       );
     case "building":
+    case "rendering":
       return (
         <span className="flex items-center gap-1.5 text-xs font-semibold text-ink">
           <span
             aria-hidden="true"
             className="size-3 animate-spin rounded-full border-2 border-muted border-t-accent"
           />
-          Building…
+          {status.state === "building" ? "Building…" : "Rendering…"}
         </span>
       );
     case "paused":

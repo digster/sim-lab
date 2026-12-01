@@ -151,7 +151,7 @@ test.describe("scaffold", () => {
     await page.getByRole("button", { name: "New algorithm" }).click();
     const algDialog = page.getByRole("dialog", { name: "New algorithm" });
     await algDialog.getByRole("textbox", { name: "Title" }).fill("Gray-Scott");
-    await algDialog.getByRole("radio", { name: /Python program/ }).check();
+    await algDialog.getByRole("radio", { name: /Python program \(CPU frames\)/ }).check();
     await algDialog.getByRole("button", { name: "Create algorithm" }).click();
 
     // Straight into the new algorithm, running.
@@ -428,5 +428,14 @@ test.describe("keyboard", () => {
       "up KeyD @0",
       "up KeyD @1",
     ]);
+  });
+});
+
+test.describe("video output", () => {
+  test("a clip renders, then plays", async ({ page }) => {
+    await openAlgorithm(page, "Particle Systems", "Swarm Clip");
+    await expect(page.getByText("Rendering…")).toBeVisible();
+    await expect(page.getByText(/Live · 30 fps/)).toBeVisible();
+    await expect(page.getByTestId("console-lines")).toContainText("playing clip.mp4");
   });
 });

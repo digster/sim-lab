@@ -76,6 +76,13 @@ export const TEMPLATES: TemplateInfo[] = [
     description: "Its own process (uv), sending NumPy frames to the app.",
   },
   {
+    id: "python-video",
+    label: "Python program (video clip)",
+    language: "python",
+    description:
+      "Renders a clip offline (uv, NumPy) that the app plays on a loop: for simulations too slow to watch live.",
+  },
+  {
     id: "js-canvas",
     label: "JavaScript canvas sketch",
     language: "javascript",
@@ -137,6 +144,8 @@ function fromTemplate(id: string, title: string, template: Template): MockAlgori
         [file("main.py", "python", FFT_MAIN), file("pyproject.toml", "toml", "[project]\n")],
         [speed],
       );
+    case "python-video":
+      return alg(id, title, "python", "native", "video", [file("main.py", "python", FFT_MAIN)], []);
     case "js-canvas":
       return alg(
         id,
@@ -363,6 +372,18 @@ function fixtures(): MockExperiment[] {
   ];
   const particles: MockAlgorithm[] = [
     alg("boids", "Boids", "rust", "native", "surface", [file("src/main.rs", "rust", "fn main() {}\n")]),
+    alg(
+      "swarm-clip",
+      "Swarm Clip",
+      "rust",
+      "native",
+      "video",
+      [file("src/main.rs", "rust", "fn main() {}\n")],
+      [],
+      {
+        description: "Rendered offline and played on a loop.",
+      },
+    ),
   ];
   const summary = (
     id: string,
@@ -520,6 +541,12 @@ export function createMockCore(): CoreApi {
         say("info", "build", "finished in 0.2 s");
         say("info", "program", "$ uv run --quiet python main.py");
         say("info", "program", `${open.summary.title.toLowerCase()}: running`);
+        if (open.summary.output === "video") {
+          // Like the core: rendering until the first clip appears.
+          status("rendering", 0, slot);
+          await new Promise((resolve) => setTimeout(resolve, 400));
+          say("info", "app", "playing clip.mp4 (640x360, 30 fps) on a loop");
+        }
         running(30, slot);
         return { running: true, camera: false };
       }
