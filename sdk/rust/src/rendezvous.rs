@@ -58,12 +58,30 @@ pub enum RendezvousError {
     Surface(#[from] SurfaceError),
 }
 
-/// What the app hands out: the surface plus enough metadata for the child to
-/// know whether it is newer than the one it already has.
+/// Surfaces per grant: the program renders into one while the app shows
+/// the other (double buffering).
+pub const BUFFERS: usize = 2;
+
+/// What the app hands out: a pair of same-sized surfaces, plus the
+/// generation so the child knows whether they are newer than its own.
 #[derive(Debug, Clone)]
 pub struct SurfaceGrant {
-    pub surface: SharedSurface,
+    pub surfaces: [SharedSurface; BUFFERS],
     pub generation: u32,
+}
+
+impl SurfaceGrant {
+    /// Allocates a pair of `width` x `height` surfaces.
+    pub fn new(width: u32, height: u32, generation: u32) -> Result<Self, SurfaceError> {
+        Ok(Self {
+            surfaces: [SharedSurface::new(width, height)?, SharedSurface::new(width, height)?],
+            generation,
+        })
+    }
+
+    pub fn size(&self) -> (u32, u32) {
+        (self.surfaces[0].width(), self.surfaces[0].height())
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -80,7 +98,7 @@ struct RequestMsg {
 struct ReplyMsg {
     header: mach_msg_header_t,
     body: mach_msg_body_t,
-    surface: mach_msg_port_descriptor_t,
+    surfaces: [mach_msg_port_descriptor_t; BUFFERS],
     generation: u32,
     width: u32,
     height: u32,
@@ -214,8 +232,16 @@ impl RendezvousServer {
             return Ok(None);
         };
 
-        // A fresh send right, moved into the message so this side keeps none.
-        let surface_port = grant.surface.create_mach_port();
+        // Fresh send rights, moved into the message so this side keeps none.
+        let ports = grant.surfaces.each_ref().map(SharedSurface::create_mach_port);
+        let descriptor = |name| mach_msg_port_descriptor_t {
+            name,
+            pad1: 0,
+            pad2: 0,
+            disposition: MACH_MSG_TYPE_MOVE_SEND as u8,
+            type_: MACH_MSG_PORT_DESCRIPTOR as u8,
+        };
+        let (width, height) = grant.size();
         let mut reply = ReplyMsg {
             header: header(
                 MACH_MSGH_BITS_COMPLEX | MACH_MSGH_BITS(MACH_MSG_TYPE_MOVE_SEND_ONCE, 0),
@@ -225,18 +251,12 @@ impl RendezvousServer {
                 REPLY_ID,
             ),
             body: mach_msg_body_t {
-                msgh_descriptor_count: 1,
+                msgh_descriptor_count: BUFFERS as u32,
             },
-            surface: mach_msg_port_descriptor_t {
-                name: surface_port,
-                pad1: 0,
-                pad2: 0,
-                disposition: MACH_MSG_TYPE_MOVE_SEND as u8,
-                type_: MACH_MSG_PORT_DESCRIPTOR as u8,
-            },
+            surfaces: ports.map(descriptor),
             generation: grant.generation,
-            width: grant.surface.width(),
-            height: grant.surface.height(),
+            width,
+            height,
         };
         // SAFETY: a fully initialised complex message of the declared size.
         let code = unsafe {
@@ -252,7 +272,7 @@ impl RendezvousServer {
         };
         if code != KERN_SUCCESS {
             // On a failed send the rights were not consumed.
-            deallocate_port(surface_port);
+            ports.into_iter().for_each(deallocate_port);
             deallocate_port(reply_to);
             return Err(RendezvousError::Send(code));
         }
@@ -350,18 +370,20 @@ fn exchange(server: mach_port_t, reply_port: mach_port_t) -> Result<SurfaceGrant
     } else {
         0
     };
-    if reply.header.msgh_id != REPLY_ID || descriptors != 1 || reply.surface.type_ != MACH_MSG_PORT_DESCRIPTOR as u8 {
+    let ports_ok = reply.surfaces.iter().all(|d| d.type_ == MACH_MSG_PORT_DESCRIPTOR as u8);
+    if reply.header.msgh_id != REPLY_ID || descriptors != BUFFERS as u32 || !ports_ok {
         return Err(RendezvousError::BadReply {
             id: reply.header.msgh_id,
             descriptors,
         });
     }
 
-    let port = reply.surface.name;
-    let surface = SharedSurface::from_mach_port(port);
-    deallocate_port(port);
+    let ports = reply.surfaces.map(|d| d.name);
+    let opened = ports.map(SharedSurface::from_mach_port);
+    ports.into_iter().for_each(deallocate_port);
+    let [a, b] = opened;
     Ok(SurfaceGrant {
-        surface: surface?,
+        surfaces: [a?, b?],
         generation: reply.generation,
     })
 }
@@ -378,20 +400,14 @@ mod tests {
         let name = format!("{}.test.{}", service_name_for_pid(std::process::id()), line!());
         let server = RendezvousServer::check_in(&name).expect("check in");
 
-        let surface = SharedSurface::new(64, 32).expect("surface");
-        let expected_id = surface.id();
+        let pair = SurfaceGrant::new(64, 32, 7).expect("surfaces");
+        let expected_ids = pair.surfaces.each_ref().map(SharedSurface::id);
         let granted = Arc::new(Mutex::new(Vec::new()));
         {
             let granted = Arc::clone(&granted);
-            let surface = surface.clone();
             std::thread::spawn(move || {
                 server.serve(
-                    move || {
-                        Some(SurfaceGrant {
-                            surface: surface.clone(),
-                            generation: 7,
-                        })
-                    },
+                    move || Some(pair.clone()),
                     move |grant| granted.lock().unwrap().push(grant.generation),
                 )
             });
@@ -399,12 +415,13 @@ mod tests {
 
         let grant = request_surface(&name).expect("request");
         assert_eq!(grant.generation, 7);
-        assert_eq!(grant.surface.id(), expected_id);
-        assert_eq!((grant.surface.width(), grant.surface.height()), (64, 32));
+        assert_eq!(grant.surfaces.each_ref().map(SharedSurface::id), expected_ids);
+        assert_ne!(expected_ids[0], expected_ids[1], "two distinct buffers");
+        assert_eq!(grant.size(), (64, 32));
 
         // Second request works too (the server loops).
         let again = request_surface(&name).expect("second request");
-        assert_eq!(again.surface.id(), expected_id);
+        assert_eq!(again.surfaces[1].id(), expected_ids[1]);
         std::thread::sleep(std::time::Duration::from_millis(50));
         assert_eq!(*granted.lock().unwrap(), vec![7, 7]);
     }

@@ -1,9 +1,9 @@
 //! JSON-lines control protocol between the app and a native program.
 //!
 //! The app writes [`ToProgram`] lines to the program's stdin; the program
-//! writes [`FromProgram`] lines to its stdout. Anything on stdout that does not
-//! parse as a [`FromProgram`] line is treated as an ordinary log line, so a
-//! program can print freely. This mirrors the contract in `docs/PLAN.md` §6.
+//! writes [`FromProgram`] lines to its stdout. Any stdout line that is not a
+//! [`FromProgram`] message is an ordinary log line shown in the console, so
+//! programs can print freely. Contract: `docs/native-programs.md`.
 
 use serde::{Deserialize, Serialize};
 
@@ -11,17 +11,25 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ToProgram {
-    /// A new shared surface exists (the pane changed size). Fetch it through
-    /// the rendezvous service and render into it from now on.
+    /// New shared surfaces exist (the pane changed size). Fetch them through
+    /// the rendezvous and render into them from now on.
     Surface { generation: u32, width: u32, height: u32 },
-    /// Pointer input from the output pane, in surface pixels, origin top-left.
+    /// Parameter values changed; all current values, by name.
+    Params {
+        values: serde_json::Map<String, serde_json::Value>,
+    },
+    /// Pointer input from the output pane, in surface/frame pixels with a
+    /// top-left origin. `delta` is the wheel delta for `wheel` events.
     Pointer {
         kind: PointerKind,
         x: f32,
         y: f32,
-        /// Bitmask of pressed buttons, as in DOM `PointerEvent.buttons`.
         buttons: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        delta: Option<f32>,
     },
+    /// The output was paused or resumed. Programs may stop advancing time.
+    Pause { paused: bool },
     /// Stop rendering and exit.
     Quit,
 }
@@ -33,21 +41,25 @@ pub enum PointerKind {
     Move,
     Up,
     Leave,
+    Wheel,
 }
 
 /// Messages from the program to the app.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum FromProgram {
-    /// The program has rendered into surface `generation`.
-    Rendering { generation: u32, frame: u64 },
-    /// The program received a pointer event (P0 uses this to prove input
-    /// reaches the separate process).
-    PointerAck { kind: PointerKind, x: f32, y: f32 },
+    /// A frame is complete in `buffer` (0 or 1): of the shared surfaces of
+    /// `generation` (GPU programs), or of the frame file (CPU programs,
+    /// generation 0).
+    Frame {
+        #[serde(default)]
+        generation: u32,
+        buffer: u32,
+    },
 }
 
 impl ToProgram {
-    /// Serialises to one JSON line, newline included.
+    /// One JSON line, newline included.
     pub fn to_line(&self) -> String {
         let mut line = serde_json::to_string(self).expect("ToProgram always serialises");
         line.push('\n');
@@ -62,7 +74,7 @@ impl FromProgram {
         line
     }
 
-    /// Parses a stdout line; `None` means "plain log line".
+    /// Parses a stdout line; `None` means "a log line".
     pub fn parse(line: &str) -> Option<Self> {
         let trimmed = line.trim();
         if !trimmed.starts_with('{') {
@@ -77,46 +89,52 @@ mod tests {
     use super::*;
 
     #[test]
-    fn to_program_round_trips_as_tagged_json() {
+    fn to_program_lines_are_tagged_json() {
         let msg = ToProgram::Pointer {
             kind: PointerKind::Down,
             x: 12.5,
             y: 3.0,
             buttons: 1,
+            delta: None,
         };
         let line = msg.to_line();
         assert!(line.ends_with('\n'));
-        assert!(line.contains(r#""type":"pointer""#));
-        assert!(line.contains(r#""kind":"down""#));
-        let back: ToProgram = serde_json::from_str(line.trim()).unwrap();
-        assert_eq!(back, msg);
+        assert_eq!(
+            line.trim(),
+            r#"{"type":"pointer","kind":"down","x":12.5,"y":3.0,"buttons":1}"#
+        );
+        assert_eq!(serde_json::from_str::<ToProgram>(line.trim()).unwrap(), msg);
     }
 
     #[test]
-    fn surface_message_round_trips() {
-        let msg = ToProgram::Surface {
-            generation: 3,
-            width: 800,
-            height: 600,
-        };
-        let back: ToProgram = serde_json::from_str(msg.to_line().trim()).unwrap();
-        assert_eq!(back, msg);
+    fn params_and_surface_messages_round_trip() {
+        let mut values = serde_json::Map::new();
+        values.insert("steepness".into(), 0.5.into());
+        for msg in [
+            ToProgram::Params { values },
+            ToProgram::Surface {
+                generation: 3,
+                width: 800,
+                height: 600,
+            },
+            ToProgram::Pause { paused: true },
+            ToProgram::Quit,
+        ] {
+            assert_eq!(serde_json::from_str::<ToProgram>(msg.to_line().trim()).unwrap(), msg);
+        }
     }
 
     #[test]
-    fn plain_stdout_lines_are_logs() {
-        assert_eq!(FromProgram::parse("hello world"), None);
+    fn frame_messages_parse_and_logs_do_not() {
+        assert_eq!(
+            FromProgram::parse(r#"{"type":"frame","buffer":1}"#),
+            Some(FromProgram::Frame {
+                generation: 0,
+                buffer: 1
+            })
+        );
+        assert_eq!(FromProgram::parse("frame 12 done"), None);
         assert_eq!(FromProgram::parse("{not json"), None);
         assert_eq!(FromProgram::parse(r#"{"type":"unknown"}"#), None);
-    }
-
-    #[test]
-    fn acks_parse() {
-        let ack = FromProgram::PointerAck {
-            kind: PointerKind::Move,
-            x: 1.0,
-            y: 2.0,
-        };
-        assert_eq!(FromProgram::parse(&ack.to_line()), Some(ack));
     }
 }
