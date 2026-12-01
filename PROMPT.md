@@ -18,3 +18,5 @@
 ## 2026-12-01
 
 - Is web the best solution here, especially for performance? The experiments would mostly be run on a Mac. For example, concerning the water rendering example again, one of the implementations would be similar to how 3D games render a body of water. I'm not sure if that would be best visible in a web workflow.
+
+- Yes

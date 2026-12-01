@@ -1,22 +1,24 @@
 # Sim Lab: plan
 
-**Status:** proposal. Nothing is built yet. The decisions in section 12 need an answer before scaffolding starts.
+**Status:** proposal. Nothing is built yet. A short prototype of the native output pane comes first, and the decisions in section 12 are still open.
 
-**Sketch:** https://claude.ai/artifact/MifZXLzMTm69eUoYcK67sY (three linked screens; private to the repo owner).
+**Commentable copy of this plan:** https://claude.ai/artifact/2vKTA7F4eANMAzoaYrrZ1q (private to the repo owner). Feedback arrives there; keep this file in step with it.
+
+**Sketch:** https://claude.ai/artifact/MifZXLzMTm69eUoYcK67sY (three linked screens; private to the repo owner). Its small "runs in the browser" labels predate the move to a desktop app.
 
 ## 1. What it is
 
-A local GUI lab for trying out algorithms, materials, graphics effects and simulations side by side. Every algorithm shows its source next to what it produces, and the source can be in whatever language suits it (GLSL, Python, C, C++, Rust, JavaScript, ...).
+A Mac desktop app for trying out algorithms, materials, graphics effects and simulations side by side. Every algorithm shows its source next to what it produces, all rendering is done natively on the GPU, and the source can be in whatever language suits it (GLSL, WGSL, Rust, C, C++, Python, JavaScript, ...).
+
+Decided on 2026-12-01: a desktop app with a native output pane, instead of an app in the browser. Reason: game-style renderers written in Rust, C or C++ must run at full speed inside the output pane, and streaming their frames into a browser costs resolution, frame rate and input latency.
 
 ## 2. Screens
 
-| # | Screen | Route | Contents |
-|---|--------|-------|----------|
-| 1 | Experiments gallery | `/` | Grid of experiments, each a thumbnail and a title. Search and tag filter. |
-| 2 | Experiment | `/e/:experiment` | Grid of that experiment's algorithms, each a thumbnail and a title, with a language chip and a Live or Still badge. |
-| 3 | Algorithm | `/e/:experiment/:algorithm` | The algorithm list shrinks to a rail on the left; a code pane and an output pane open beside it. |
-
-Every screen is deep-linkable, so a specific algorithm can be bookmarked.
+| # | Screen | Contents |
+|---|--------|----------|
+| 1 | Experiments gallery | Grid of experiments, each a thumbnail and a title. Search and tag filter. |
+| 2 | Experiment | Grid of that experiment's algorithms, each a thumbnail and a title, with a language chip and a Live or Still badge. |
+| 3 | Algorithm | The algorithm list shrinks to a rail on the left; a code pane and an output pane open beside it. |
 
 Things in the sketch that go beyond the original brief, and can be dropped:
 
@@ -34,23 +36,19 @@ No database. An experiment is a folder, an algorithm is a subfolder, and a small
 experiments/
 └─ water-rendering/
    ├─ experiment.toml
-   ├─ sum-of-sines/
-   │  ├─ algorithm.toml
-   │  ├─ water.frag
-   │  └─ thumbnail.webp
    ├─ gerstner-waves/
    │  ├─ algorithm.toml
    │  ├─ water.vert
    │  ├─ water.frag
    │  └─ thumbnail.webp
-   ├─ fft-ocean/
+   ├─ game-style-water/
    │  ├─ algorithm.toml
-   │  ├─ main.py
-   │  └─ pyproject.toml
-   └─ sph-particles/
+   │  ├─ Cargo.toml
+   │  └─ src/main.rs
+   └─ fft-ocean/
       ├─ algorithm.toml
-      ├─ Cargo.toml
-      └─ src/main.rs
+      ├─ main.py
+      └─ pyproject.toml
 ```
 
 `experiment.toml`
@@ -62,14 +60,14 @@ tags = ["graphics"]
 cover = "gerstner-waves"   # whose thumbnail represents the experiment; default is the first algorithm
 ```
 
-`algorithm.toml` for code that runs in the browser
+`algorithm.toml` for a shader that the app compiles and runs itself
 
 ```toml
 title = "Gerstner Waves"
 language = "glsl"
-runtime = "shader"                  # shader | js | wasm | pyodide | native
+runtime = "shader"                    # shader | native | web
 files = ["water.vert", "water.frag"]  # tabs in the code pane
-output = "canvas"                   # canvas | image | stream | video
+output = "surface"                    # surface | frames | image | video | canvas
 
 [[params]]
 name = "steepness"
@@ -79,90 +77,95 @@ max = 1.0
 default = 0.5
 ```
 
-`algorithm.toml` for code that runs as a native process
+`algorithm.toml` for a native program that renders on the GPU
 
 ```toml
-title = "SPH Particles"
+title = "Game-Style Water"
 language = "rust"
 runtime = "native"
 build = "cargo build --release"
-run = "./target/release/sph"
-output = "stream"
+run = "./target/release/water"
+output = "surface"   # draws on the GPU into the surface shared with the app
 ```
+
+A CPU program, such as one in Python, sets `output = "frames"` instead.
 
 ## 4. Runtimes: how code in any language becomes output
 
-The manifest's `runtime` field picks one of five runners. The UI treats them all the same way: start, stop, restart, feed parameters, receive output and logs.
+The manifest's `runtime` field picks one of three runners. The app treats them all the same way: start, stop, restart, feed parameters, receive output and logs.
 
 | Runtime | Languages | Where it runs | Good for |
 |---------|-----------|---------------|----------|
-| `shader` | GLSL (WebGL2), WGSL (WebGPU) | Browser GPU | Real-time graphics effects and materials |
-| `js` | JavaScript, TypeScript | Browser, sandboxed iframe | Canvas demos, quick algorithm visualisations |
-| `wasm` | C, C++, Rust, Zig | Browser, compiled to WebAssembly by the lab server | CPU simulations at interactive rates with no streaming |
-| `pyodide` | Python | Browser | NumPy-style experiments without a local Python |
-| `native` | Anything with a command line | Local process started by the lab server | Heavy simulations, GPU compute, libraries that do not run in a browser |
+| `shader` | WGSL, GLSL | Inside the app, compiled for Metal | Real-time graphics effects and materials |
+| `native` | Anything with a command line: Rust, C, C++, Python and others | Its own process, started by the app | Game-style renderers, heavy simulations, GPU compute |
+| `web` | JavaScript, TypeScript | The interface's web view | Quick 2D sketches and algorithm visualisations |
 
-`native` is what makes "any language" true. The other four exist because output produced inside the browser is smoother and needs no frame transport.
+`native` is what makes "any language" true. GPU programs keep their full speed because they draw straight into a surface the app shares with them.
 
 ## 5. Output types
 
-| Output | Shown as | Produced by |
-|--------|----------|-------------|
-| `canvas` | Live canvas | `shader`, `js`, `wasm`, `pyodide` |
-| `image` | Still image | Any runtime |
-| `stream` | Live frames drawn to a canvas | `native` |
-| `video` | Pre-rendered clip that loops | `native`, for simulations too slow to run live |
+| Output | Shown as | Produced by | How it reaches the pane |
+|--------|----------|-------------|-------------------------|
+| `surface` | Live GPU rendering at full speed | `shader`, and `native` programs that render on the GPU | Drawn into a GPU surface shared with the app, with no copying |
+| `frames` | Live frames from CPU code | `native` programs such as Python simulations | Written to shared memory and uploaded to the GPU once per frame |
+| `image` | Still image | `native` | An image file |
+| `video` | Pre-rendered clip that loops | `native`, for simulations too slow to run live | A video file |
+| `canvas` | Live canvas | `web` | Drawn by the web view |
 
 Logs from any runtime go to the console under the output.
 
 ## 6. Contract for native programs
 
-A native program does not need to know about the lab beyond a few environment variables.
+A native program talks to the lab through a few environment variables, its standard streams and one small helper library.
 
+- **Full-speed GPU output:** get the shared surface from the helper, render into it, and mark each frame as finished.
+- **Live CPU output:** hand each frame to the helper, which writes it to shared memory.
 - **Still output:** write an image file into `$SIMLAB_OUT`. The newest file is displayed.
-- **Live output:** write frames to the pipe at `$SIMLAB_FRAMES`. Each frame is a small fixed header (width, height, pixel format) followed by raw RGBA bytes. The server forwards frames over a WebSocket and the browser draws them.
 - **Logs:** stdout and stderr appear in the console.
 - **Parameters:** initial values arrive in `$SIMLAB_PARAMS` as JSON. Live changes arrive as JSON lines on stdin.
+- **Camera and input:** pointer and key events from the output pane arrive on stdin, alongside parameter changes.
 
-Small optional helpers hide the framing: `simlab.frame(array)` for Python, `simlab_frame(pixels, w, h)` for C and C++, `simlab::frame(&buf, w, h)` for Rust.
+Helpers come first for Rust (the surface as a wgpu or Metal texture), for C and C++ (a Metal texture), and for Python (frames from a NumPy array).
 
 ## 7. Architecture
 
 ```
-experiments/  (folders + manifests)
-      │  scan + watch
-      ▼
-┌───────────────── Lab server (local, 127.0.0.1) ─────────────────┐
-│ Registry ── REST ──► experiments, algorithms, sources, thumbnails│
-│ Runner   ── WS ────► build + run native code, logs, frames       │
-└────────────────────────────────┬─────────────────────────────────┘
-                                 │ HTTP + WebSocket
-                                 ▼
-┌───────────────────────── Web UI (browser) ───────────────────────┐
-│ Gallery → Experiment → Algorithm view                            │
-│ Code pane            Output pane (one renderer per output type)  │
-│ Browser runtimes in a sandboxed iframe: shader, js, wasm, pyodide│
-└──────────────────────────────────────────────────────────────────┘
+┌──────────────────────┐          ┌──────────────────────────────────────┐
+│ experiments/         │          │ Native programs (separate processes) │
+│ folders + manifests  │          │ GPU: Rust, C, C++   CPU: Python, ... │
+└──────────┬───────────┘          └───────▲──────────────────┬───────────┘
+           │ scanned + watched            │ control, logs    │ surface or frames
+┌──────────▼──────────────────────────────▼──────────────────▼───────────┐
+│ Sim Lab desktop app                                                    │
+│  Rust core:  Registry        Runner            Native output surface   │
+│              (manifests)     (build, run,      (shaders on Metal,      │
+│                              stop, input)       shared surfaces,frames)│
+│                 │ lists, sources   ▲ run, stop, tune      │ fills pane │
+│  ┌──────────────▼──────────────────┴──────────────────────▼──────────┐ │
+│  │ Interface, built with web technology: gallery, experiment page,   │ │
+│  │ code pane, parameters, console. The output pane is a transparent  │ │
+│  │ cut-out, so the native surface underneath shows through.          │ │
+│  └───────────────────────────────────────────────────────────────────┘ │
+└────────────────────────────────────────────────────────────────────────┘
 ```
 
 Why these boundaries:
 
-- **Registry in the server, not the UI.** One place validates manifests and reports broken ones, and the UI stays a plain client.
-- **Browser runtimes inside a sandboxed iframe.** Experiment code that loops forever or throws cannot take the app shell down; tearing down the iframe is a clean stop.
-- **Native runs as child processes.** The server owns build caching, timeouts and killing the process tree.
-- **The server listens on localhost only.** It executes whatever is in `experiments/`, so it must never be exposed to a network.
+- **Interface in web technology, output native.** The gallery, code pane and controls are ordinary interface work, where web tools are fastest. Only the output needs the GPU directly.
+- **One native GPU path.** Shaders, shared surfaces and CPU frames all end up as textures on the same surface, so every algorithm is shown the same way.
+- **Native programs as separate processes.** A crash or hang stays in that program, and any language can take part.
+- **No network server.** The interface talks to the core inside the app, so nothing listens on a port.
 
 Proposed repository layout:
 
 ```
 sim-lab/
-├─ apps/
-│  ├─ web/        # UI
-│  └─ server/     # registry, runner, frame streaming
-├─ packages/
-│  ├─ shared/     # manifest schema, protocol types (used by both apps)
-│  └─ sdk/        # optional helpers for Python, C/C++, Rust
+├─ app/
+│  ├─ core/       # Rust: registry, runner, GPU surface (the desktop shell's native side)
+│  └─ ui/         # TypeScript interface shown in the web view
+├─ sdk/           # helpers for Rust, C/C++, Python
 ├─ experiments/   # the library
+├─ prototype/     # P0 throwaway test of the native output pane
 └─ docs/
 ```
 
@@ -172,48 +175,50 @@ Library versions get checked against current documentation when scaffolding star
 
 | Layer | Choice | Reason |
 |-------|--------|--------|
-| Language | TypeScript for both UI and server | One toolchain; the manifest schema is shared instead of duplicated |
-| UI | React + Vite | Fast dev loop, large ecosystem |
+| Desktop shell | Tauri | A small Rust core plus the system web view, in a window that can also hold a native GPU layer |
+| Core language | Rust | Owns the GPU surface, child processes and shared memory without a second runtime |
+| GPU layer | wgpu on Metal | Compiles WGSL and GLSL natively; the same code can target other platforms later |
+| Interface | TypeScript, React with Vite | Fast development loop, large ecosystem |
 | Styling | Tailwind CSS | Consistent tokens, little custom CSS |
 | Code pane | CodeMirror 6 | Lighter than Monaco, covers every language listed, editable later |
-| Panes | A resizable split-pane component | Drag to resize code against output |
-| Server | Node with a small HTTP framework + WebSocket | Good at child processes and binary streams |
-| Manifest validation | Zod schema in `packages/shared` | Clear errors for malformed manifests |
-| Logging | Structured logger with levels on the server; per-run logs streamed to the UI console | |
-| Tests | Vitest for units, Playwright for the browser flow | |
-| Packages | pnpm workspaces | |
+| Manifest validation | Parsed and validated in the Rust core, with TypeScript types generated from the same definitions | One definition, clear errors for malformed manifests |
+| Logging | Structured logger with levels in the core; per-run logs streamed to the console | Build and run problems show up inside the app |
+| Tests | Rust tests for the core; Vitest and Playwright for the interface, run in a browser against a mocked core | The core and the interface can each be tested on their own |
+| Packages | Cargo workspace for the core and helpers, pnpm for the interface | One repository for everything |
 | Python experiments | uv | Per-algorithm environments from `pyproject.toml` |
 
 ## 9. Milestones
 
-**M0. Foundation.** Repository scaffold, tooling, manifest schema, registry scanner with tests, README and ARCHITECTURE.
+**P0. Prototype.** A throwaway test: a window whose web-built pane shows a native GPU surface, one shader drawn on it, and one separate program sharing a surface with it. It answers whether the design holds before anything is built on it.
 
-**M1. Browse and view, browser runtimes.** The three screens. Read-only code pane with file tabs. `shader` and `js` runners. Thumbnails from a file or the capture button. Seed experiment: Water Rendering with Sum of Sines and Gerstner Waves. The lab is usable at the end of this milestone.
+**M0. Foundation.** Repository scaffold, desktop shell, tooling, manifest schema, folder scanner with tests, README and ARCHITECTURE.
 
-**M2. Native runner.** Build, run and stop. Still-image and live-stream outputs. Console. Python (via uv), C, C++ and Rust, with the helper SDKs. Seed algorithms: FFT Ocean in Python, SPH Particles in Rust.
+**M1. Browse and view.** The three screens. Read-only code pane with file tabs. The `shader` runtime on the native surface. Thumbnails from a file or the capture button. Seed experiment: Water Rendering with Sum of Sines and Gerstner Waves. The lab is usable at the end of this milestone.
 
-**M3. Lab ergonomics.** Parameters panel generated from the manifest. Edit code and re-run. Frame-rate and timing readout. Snapshot and recording. Search and tags. A scaffold command for new experiments and algorithms.
+**M2. Native programs.** Build, run and stop. The shared GPU surface for Rust, C and C++ renderers. Shared-memory frames and still images for Python and other programs. Console. Camera input. Seed algorithms: a game-style water renderer in Rust, FFT Ocean in Python.
 
-**M4. Reach.** `wasm` and `pyodide` runners. Side-by-side comparison of two algorithms. Static export of browser-only experiments for sharing.
+**M3. Lab ergonomics.** Parameters panel generated from the manifest. Edit code and re-run. Frame-time readout. Snapshot and recording. Search and tags. A scaffold command for new experiments and algorithms.
+
+**M4. Reach.** The `web` runtime for quick JavaScript sketches. Side-by-side comparison of two algorithms.
 
 ## 10. Testing
 
-- **Unit:** manifest validation (including malformed manifests), registry scanning, frame header encode and decode.
-- **Runner integration:** tiny fixture algorithms per language that emit one still image or a few frames; checks for build failure, crash, timeout and stop.
-- **Browser flow:** gallery to experiment to algorithm; the canvas is not blank; a still image appears; a build error shows in the console.
+- **Core:** manifest validation (including malformed manifests), folder scanning, the shared-memory frame format, and runner behaviour on build failure, crash, timeout and stop.
+- **Rendering:** each seed shader rendered off-screen and compared with a reference image.
+- **Interface:** gallery to experiment to algorithm in a browser against a mocked core; a build error reaches the console.
 
 ## 11. Risks
 
 | Risk | Handling |
 |------|----------|
-| Streaming native frames is bandwidth-heavy at high resolution | Start with raw RGBA at modest resolution on localhost; move to a compressed codec only if measurements call for it |
-| Native toolchains may be missing on the machine | The server detects compilers and interpreters and marks affected algorithms as "toolchain missing" instead of failing on run |
-| Native programs that open their own window cannot be embedded | Render off-screen and stream frames, or use a browser runtime for that algorithm |
-| Experiment code is arbitrary code | Localhost only, sandboxed iframe for browser code, timeouts and process-tree kill for native code |
+| Placing a native GPU surface under a web-built interface, and sharing a surface between processes, is unproven here | The P0 prototype tests exactly this first. Fallbacks if it fails: a fully native interface, or native renderers that open their own window |
+| The design is Mac-first, because surface sharing uses a macOS mechanism | The rest of the stack is cross-platform. A second platform needs its own sharing layer, planned only if wanted |
+| Native toolchains may be missing on the machine | The app detects compilers and interpreters and marks affected algorithms as "toolchain missing" instead of failing on run |
+| Experiment code is arbitrary code | Native programs run as separate processes with timeouts and a process-tree kill; nothing listens on a network port |
+| Browser test tools may not be able to drive the packaged Mac app | Interface tested in a browser against a mocked core, core tested natively, and a short manual checklist for the packaged app |
 
 ## 12. Open decisions
 
-1. **App form.** Recommended: a local web app (one command starts the server and opens the browser). Alternatives: a desktop wrapper later, or a hosted static site that gives up the `native` runtime.
-2. **Server language.** Recommended: TypeScript. Alternative: Python with FastAPI, if most of the lab's own tooling should be Python.
-3. **Editing.** Recommended: read-only code pane in M1, editing in M3. Alternative: editable from M1, which moves hot-reload work earlier.
-4. **Extras in the sketch.** Keep or drop the algorithm rail, parameters panel, console, and tags.
+1. **Editing.** Recommended: read-only code pane in M1, editing in M3. Alternative: editable from M1, which moves hot-reload work earlier.
+2. **Extras in the sketch.** Keep or drop the algorithm rail, parameters panel, console, tags, and the thumbnail button.
+3. **Platforms.** Recommended: Mac only until the lab is useful. Alternative: Windows or Linux from the start, which adds a second surface-sharing layer to M2.

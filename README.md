@@ -1,6 +1,6 @@
 # Sim Lab
 
-A local GUI lab for trying out algorithms, materials, graphics effects and simulations. Each algorithm shows its source code next to the output it produces, and the source can be in whatever language suits it.
+A Mac desktop lab for trying out algorithms, materials, graphics effects and simulations. Each algorithm shows its source code next to the output it produces, rendered natively on the GPU, and the source can be in whatever language suits it.
 
 ## Status
 
