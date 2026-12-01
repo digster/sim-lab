@@ -7,6 +7,9 @@
 //! with [`events`] (console lines, output status). Thumbnails are served to
 //! the interface over the `lab://` scheme.
 //!
+//! `SIMLAB_SMOKE=1` runs a self-check of the native output pane (see
+//! [`smoke`]).
+//!
 //! Development: run the Vite dev server (`pnpm dev` in `app/ui`), then
 //! `cargo run -p simlab-app`. See `scripts/dev.sh`.
 
@@ -15,6 +18,7 @@ mod compositor;
 mod events;
 mod native_layer;
 mod protocol;
+mod smoke;
 mod state;
 mod thumbnail;
 
@@ -72,6 +76,9 @@ fn main() {
                     Err(error) => tracing::error!(%error, "could not install the native output layer"),
                 }
             })?;
+            if smoke::enabled() {
+                smoke::spawn(app.handle().clone());
+            }
             Ok(())
         })
         .build(tauri::generate_context!())

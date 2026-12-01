@@ -1,0 +1,336 @@
+//! Smoke check of the real desktop app, run with `SIMLAB_SMOKE=1`.
+//!
+//! It drives the actual interface (clicks through `eval`), then checks the
+//! things only the real app can show:
+//! 1. a shader algorithm runs at display rate in the output pane;
+//! 2. the native layer sits under the pane: by geometry, and by pixels
+//!    (WebKit's own snapshot of the page, with its transparent hole, is
+//!    layered over the captured output at the layer's AppKit frame);
+//! 3. a drag in the pane reaches the compositor (the camera orbits);
+//! 4. leaving the screen hides the layer.
+//!
+//! No Screen Recording permission is needed: every image comes from the app
+//! itself. Results and images go to `SIMLAB_SMOKE_DIR` (default
+//! `smoke-output/`); with `SIMLAB_SMOKE_EXIT=1` the app quits with exit code
+//! 0 (passed), 1 (failed) or 2 (could not run: window not visible).
+
+use std::path::{Path, PathBuf};
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
+
+use objc2::MainThreadMarker;
+use objc2_app_kit::{
+    NSApplication, NSEvent, NSEventModifierFlags, NSEventType, NSFloatingWindowLevel, NSNormalWindowLevel,
+    NSWindowOcclusionState,
+};
+use objc2_foundation::NSProcessInfo;
+use serde::Serialize;
+use simlab_render::Image;
+use tauri::{AppHandle, Manager};
+
+use crate::compositor::Command;
+use crate::events::RunState;
+use crate::native_layer::{LayerReport, with_layer};
+use crate::state::AppState;
+
+const EXPERIMENT: &str = "Water Rendering";
+const ALGORITHM: &str = "Gerstner Waves";
+
+pub fn enabled() -> bool {
+    std::env::var_os("SIMLAB_SMOKE").is_some()
+}
+
+#[derive(Debug, Serialize)]
+struct Check {
+    what: String,
+    passed: bool,
+    detail: String,
+}
+
+#[derive(Debug, Serialize, Default)]
+struct Report {
+    passed: bool,
+    blocked: Option<String>,
+    checks: Vec<Check>,
+    images: Vec<String>,
+}
+
+impl Report {
+    fn check(&mut self, what: &str, passed: bool, detail: impl Into<String>) {
+        let detail = detail.into();
+        tracing::info!(passed, what, %detail, "smoke check");
+        self.checks.push(Check {
+            what: what.to_owned(),
+            passed,
+            detail,
+        });
+    }
+
+    fn keep(&mut self, dir: &Path, name: &str, image: &Image) {
+        if image.save_png(&dir.join(name)).is_ok() {
+            self.images.push(name.to_owned());
+        }
+    }
+}
+
+pub fn spawn(app: AppHandle) {
+    std::thread::Builder::new()
+        .name("smoke".into())
+        .spawn(move || {
+            let dir = std::env::var_os("SIMLAB_SMOKE_DIR")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from("smoke-output"));
+            let _ = std::fs::create_dir_all(&dir);
+            set_floating(&app, true);
+            let mut report = run(&app, &dir);
+            set_floating(&app, false);
+            report.passed = report.blocked.is_none() && report.checks.iter().all(|c| c.passed);
+            let _ = std::fs::write(dir.join("report.json"), serde_json::to_string_pretty(&report).unwrap_or_default());
+            tracing::info!(passed = report.passed, dir = %dir.display(), "SMOKE DONE");
+            if std::env::var_os("SIMLAB_SMOKE_EXIT").is_some() {
+                std::thread::sleep(Duration::from_millis(200));
+                app.exit(if report.blocked.is_some() { 2 } else if report.passed { 0 } else { 1 });
+            }
+        })
+        .expect("spawn smoke thread");
+}
+
+// ----------------------------------------------------------------- helpers --
+
+fn on_main<R: Send + 'static>(app: &AppHandle, f: impl FnOnce() -> R + Send + 'static) -> Option<R> {
+    let (tx, rx) = mpsc::sync_channel(1);
+    app.run_on_main_thread(move || {
+        let _ = tx.send(f());
+    })
+    .ok()?;
+    rx.recv_timeout(Duration::from_secs(5)).ok()
+}
+
+fn wait_until(timeout: Duration, mut condition: impl FnMut() -> bool) -> bool {
+    let deadline = Instant::now() + timeout;
+    while Instant::now() < deadline {
+        if condition() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    condition()
+}
+
+/// Floats the window above other apps' windows without taking focus, so a
+/// covered window is not throttled while the check runs (see LEARNINGS.md).
+fn set_floating(app: &AppHandle, floating: bool) {
+    on_main(app, move || {
+        let mtm = MainThreadMarker::new().expect("main thread");
+        if floating {
+            NSApplication::sharedApplication(mtm).activate();
+        }
+        with_layer(|layer| {
+            if let Some(window) = layer.window() {
+                window.setLevel(if floating { NSFloatingWindowLevel } else { NSNormalWindowLevel });
+                window.orderFrontRegardless();
+            }
+        });
+    });
+}
+
+fn window_visible(app: &AppHandle) -> bool {
+    on_main(app, || {
+        with_layer(|layer| {
+            layer
+                .window()
+                .is_some_and(|w| w.occlusionState().contains(NSWindowOcclusionState::Visible))
+        })
+    })
+    .flatten()
+    .unwrap_or(false)
+}
+
+fn click(app: &AppHandle, label: &str) {
+    if let Some(window) = app.get_webview_window("main") {
+        let label = label.replace('"', "\\\"");
+        let _ = window.eval(format!("document.querySelector('[aria-label=\"{label}\"]')?.click()"));
+    }
+}
+
+fn click_text(app: &AppHandle, text: &str) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.eval(format!(
+            "[...document.querySelectorAll('button')].find(b => b.textContent.trim() === {text:?})?.click()"
+        ));
+    }
+}
+
+fn layer_report(app: &AppHandle) -> Option<LayerReport> {
+    on_main(app, || with_layer(|l| l.report())).flatten()
+}
+
+fn capture_output(app: &AppHandle) -> Option<Image> {
+    app.state::<AppState>().compositor.get()?.capture()
+}
+
+fn capture_page(app: &AppHandle) -> Option<Image> {
+    let (tx, rx) = mpsc::sync_channel(1);
+    on_main(app, move || {
+        with_layer(|layer| {
+            layer.snapshot_page(move |png| {
+                let _ = tx.send(png);
+            })
+        })
+    })?;
+    let png = rx.recv_timeout(Duration::from_secs(3)).ok()??;
+    Image::from_png(&png).ok()
+}
+
+/// One mouse event at a point relative to the layer's top-left (points),
+/// entering where a real click would (or straight to the web view when the
+/// app is not active; see LEARNINGS.md).
+fn mouse(app: &AppHandle, kind: NSEventType, x: f64, y: f64) {
+    on_main(app, move || {
+        with_layer(|layer| {
+            let window = layer.window()?;
+            let event = NSEvent::mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure(
+                kind,
+                layer.layer_point_to_window(x, y),
+                NSEventModifierFlags::empty(),
+                NSProcessInfo::processInfo().systemUptime(),
+                window.windowNumber(),
+                None,
+                0,
+                1,
+                if kind == NSEventType::LeftMouseUp { 0.0 } else { 1.0 },
+            )?;
+            let mtm = MainThreadMarker::new().expect("main thread");
+            if NSApplication::sharedApplication(mtm).isActive() {
+                window.sendEvent(&event);
+            } else {
+                layer.deliver_to_webview(&event);
+            }
+            Some(())
+        })
+    });
+}
+
+/// Rebuilds the window from the page snapshot and the output, and measures
+/// how far WebKit's transparent hole is from the layer's AppKit frame.
+fn composite(report: &LayerReport, output: &Image, page: &Image) -> (Image, Option<i64>) {
+    let [bounds_w, bounds_h] = report.webview_bounds;
+    let scale = f64::from(page.width) / bounds_w;
+    let px = |v: f64| (v * scale).round() as i64;
+    // WebKit draws the page viewport from the snapshot's top edge (see
+    // LEARNINGS.md), so the snapshot belongs at the viewport origin.
+    let page_y = px(report.viewport_origin[1]);
+    let [fx, fy, fw, fh] = report.frame_in_webview;
+    let layer = [px(fx), px(fy), px(fx + fw), px(fy + fh)];
+
+    let mut image = Image::filled(px(bounds_w) as u32, px(bounds_h) as u32, [14, 16, 20, 255]);
+    image.paste_scaled(output, layer[0], layer[1], (layer[2] - layer[0]) as u32, (layer[3] - layer[1]) as u32);
+    image.blend_over(page, 0, page_y);
+
+    let centre = ((layer[0] + layer[2]) / 2, (layer[1] + layer[3]) / 2 - page_y);
+    let error = (centre.0 >= 0 && centre.1 >= 0)
+        .then(|| page.find_hole(centre.0 as u32, centre.1 as u32))
+        .flatten()
+        .map(|[l, t, r, b]| {
+            let hole = [i64::from(l), i64::from(t) + page_y, i64::from(r), i64::from(b) + page_y];
+            (0..4).map(|i| (hole[i] - layer[i]).abs()).max().unwrap_or(0)
+        });
+    (image, error)
+}
+
+// -------------------------------------------------------------------- run --
+
+fn run(app: &AppHandle, dir: &Path) -> Report {
+    let mut report = Report::default();
+    let state = app.state::<AppState>();
+
+    if !wait_until(Duration::from_secs(15), || window_visible(app) && state.compositor.get().is_some()) {
+        report.blocked = Some("the window is not visible (screen locked, display asleep, another Space)".into());
+        return report;
+    }
+    // Let the interface load, then open the algorithm the way a person would.
+    std::thread::sleep(Duration::from_millis(1500));
+    click(app, &format!("Open {EXPERIMENT}"));
+    std::thread::sleep(Duration::from_millis(600));
+    click(app, &format!("Open {ALGORITHM}"));
+
+    // 1. Running at display rate.
+    let running = wait_until(Duration::from_secs(15), || {
+        state
+            .last_status
+            .lock()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|s| s.state == RunState::Running && s.fps > 30.0)
+    });
+    let status = state.last_status.lock().unwrap().clone();
+    report.check(
+        "Gerstner Waves runs at display rate",
+        running,
+        format!("{status:?}; open = {:?}", state.open.lock().unwrap()),
+    );
+    if !running {
+        return report;
+    }
+    std::thread::sleep(Duration::from_millis(500));
+
+    // 2a. Geometry.
+    let layer = layer_report(app);
+    let pane = *state.pane.lock().unwrap();
+    let geometry = match (&layer, pane) {
+        (Some(l), Some(p)) => {
+            let [x, y, w, h] = l.frame_in_page;
+            let off = [(x - p.x).abs(), (y - p.y).abs(), (w - p.width).abs(), (h - p.height).abs()]
+                .into_iter()
+                .fold(0.0, f64::max);
+            (off <= 0.5 && l.layer_is_metal && l.below_webview && !l.hidden, format!("max edge difference {off:.2} pt; {l:?}"))
+        }
+        _ => (false, "no layer report or pane rect".into()),
+    };
+    report.check("native layer matches the pane (geometry)", geometry.0, geometry.1);
+
+    // 2b. Pixels.
+    match (capture_output(app), capture_page(app), &layer) {
+        (Some(output), Some(page), Some(layer)) => {
+            let (window, error) = composite(layer, &output, &page);
+            report.keep(dir, "smoke-output.png", &output);
+            report.keep(dir, "smoke-window.png", &window);
+            report.check(
+                "WebKit's cut-out lines up with the native layer (pixels)",
+                error.is_some_and(|e| e <= 1),
+                format!("max edge error {error:?} device px"),
+            );
+        }
+        _ => report.check("captures", false, "output or page capture failed"),
+    }
+
+    // 3. A drag orbits the camera: freeze time, capture, drag, capture.
+    if let (Some(compositor), Some(layer)) = (state.compositor.get(), &layer) {
+        compositor.send(Command::SetPaused(true));
+        std::thread::sleep(Duration::from_millis(150));
+        let before = capture_output(app);
+        let (cx, cy) = (layer.frame_in_page[2] / 2.0, layer.frame_in_page[3] / 2.0);
+        mouse(app, NSEventType::LeftMouseDown, cx, cy);
+        for step in 1..=6 {
+            mouse(app, NSEventType::LeftMouseDragged, cx + f64::from(step) * 20.0, cy);
+            std::thread::sleep(Duration::from_millis(30));
+        }
+        mouse(app, NSEventType::LeftMouseUp, cx + 120.0, cy);
+        std::thread::sleep(Duration::from_millis(250));
+        let after = capture_output(app);
+        compositor.send(Command::SetPaused(false));
+        let moved = matches!((&before, &after), (Some(a), Some(b)) if a != b);
+        if let Some(after) = &after {
+            report.keep(dir, "smoke-after-drag.png", after);
+        }
+        report.check("a drag in the pane orbits the camera", moved, "paused captures before and after a 120 pt drag");
+    }
+
+    // 4. Leaving the screen hides the layer.
+    click_text(app, "Experiments");
+    let hidden = wait_until(Duration::from_secs(3), || {
+        state.pane.lock().unwrap().is_none() && layer_report(app).is_some_and(|l| l.hidden)
+    });
+    report.check("leaving the algorithm screen hides the native layer", hidden, "pane rect cleared, view hidden");
+    report
+}

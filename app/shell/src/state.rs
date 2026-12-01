@@ -9,6 +9,7 @@ use simlab_core::Library;
 use ts_rs::TS;
 
 use crate::compositor::CompositorHandle;
+use crate::events::OutputStatus;
 
 /// The output pane's rectangle as the interface laid it out.
 ///
@@ -42,6 +43,8 @@ pub struct AppState {
     /// slow compile could finish after a newer request; the compositor only
     /// acts on the request whose number is current.
     pub request: Arc<AtomicU64>,
+    /// The output status last sent to the interface.
+    pub last_status: Mutex<Option<OutputStatus>>,
 }
 
 impl AppState {
@@ -54,6 +57,7 @@ impl AppState {
             open: Mutex::new(None),
             compositor: OnceLock::new(),
             request: Arc::new(AtomicU64::new(0)),
+            last_status: Mutex::new(None),
         }
     }
 

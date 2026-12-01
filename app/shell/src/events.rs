@@ -3,7 +3,9 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
+
+use crate::state::AppState;
 use ts_rs::TS;
 
 pub const CONSOLE_EVENT: &str = "console";
@@ -79,5 +81,6 @@ pub fn console(app: &AppHandle, level: Level, source: &str, text: impl Into<Stri
 }
 
 pub fn status(app: &AppHandle, status: OutputStatus) {
+    *app.state::<AppState>().last_status.lock().unwrap() = Some(status.clone());
     let _ = app.emit(STATUS_EVENT, status);
 }
