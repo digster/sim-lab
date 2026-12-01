@@ -7,13 +7,10 @@
 
 use objc2_core_foundation::{CFDictionary, CFNumber, CFRetained, CFString};
 use objc2_io_surface::{
-    IOSurfaceLockOptions, IOSurfaceRef, kIOSurfaceBytesPerElement, kIOSurfaceHeight,
-    kIOSurfacePixelFormat, kIOSurfaceWidth,
+    IOSurfaceLockOptions, IOSurfaceRef, kIOSurfaceBytesPerElement, kIOSurfaceHeight, kIOSurfacePixelFormat,
+    kIOSurfaceWidth,
 };
-use objc2_metal::{
-    MTLDevice, MTLPixelFormat, MTLStorageMode, MTLTextureDescriptor, MTLTextureType,
-    MTLTextureUsage,
-};
+use objc2_metal::{MTLDevice, MTLPixelFormat, MTLStorageMode, MTLTextureDescriptor, MTLTextureType, MTLTextureUsage};
 
 /// The surface's pixel layout: 8-bit BGRA, the native Metal swapchain order.
 /// Values are written "display-ready" (no sRGB conversion on either side),
@@ -92,8 +89,7 @@ impl SharedSurface {
 
         // SAFETY: every key maps to a CFNumber, which is what IOSurfaceCreate
         // expects for these properties.
-        let raw = unsafe { IOSurfaceRef::new(properties.as_opaque()) }
-            .ok_or(SurfaceError::Create { width, height })?;
+        let raw = unsafe { IOSurfaceRef::new(properties.as_opaque()) }.ok_or(SurfaceError::Create { width, height })?;
         Ok(Self { raw })
     }
 
@@ -171,8 +167,7 @@ impl SharedSurface {
         let hal_texture = {
             // SAFETY: we only read the raw MTLDevice to create a texture on it;
             // the guard is dropped before wgpu sees the device again.
-            let hal_device = unsafe { device.as_hal::<wgpu::hal::api::Metal>() }
-                .ok_or(SurfaceError::NotMetal)?;
+            let hal_device = unsafe { device.as_hal::<wgpu::hal::api::Metal>() }.ok_or(SurfaceError::NotMetal)?;
 
             // SAFETY: plain descriptor construction with valid arguments.
             let descriptor = unsafe {
@@ -254,10 +249,7 @@ mod tests {
 
     #[test]
     fn rejects_empty_size() {
-        assert!(matches!(
-            SharedSurface::new(0, 10),
-            Err(SurfaceError::EmptySize { .. })
-        ));
+        assert!(matches!(SharedSurface::new(0, 10), Err(SurfaceError::EmptySize { .. })));
     }
 
     /// wgpu renders into the IOSurface; the CPU then sees those exact bytes.
@@ -280,14 +272,21 @@ mod tests {
                 resolve_target: None,
                 ops: wgpu::Operations {
                     // r=1.0, g=0.5, b=0.0: easy to spot in BGRA order.
-                    load: wgpu::LoadOp::Clear(wgpu::Color { r: 1.0, g: 0.5, b: 0.0, a: 1.0 }),
+                    load: wgpu::LoadOp::Clear(wgpu::Color {
+                        r: 1.0,
+                        g: 0.5,
+                        b: 0.0,
+                        a: 1.0,
+                    }),
                     store: wgpu::StoreOp::Store,
                 },
             })],
             ..Default::default()
         });
         gpu.queue.submit([encoder.finish()]);
-        gpu.device.poll(wgpu::PollType::wait_indefinitely()).expect("gpu finished");
+        gpu.device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .expect("gpu finished");
 
         let [b, g, r, a] = surface.read_pixel(3, 5).expect("pixel");
         assert_eq!((b, r, a), (0, 255, 255));

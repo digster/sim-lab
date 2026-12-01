@@ -79,7 +79,8 @@ pub fn experiments_root() -> PathBuf {
     if let Some(path) = std::env::var_os("SIMLAB_EXPERIMENTS") {
         return PathBuf::from(path);
     }
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../experiments")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../experiments")
         .canonicalize()
         .unwrap_or_else(|_| PathBuf::from("experiments"))
 }

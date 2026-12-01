@@ -337,16 +337,25 @@ impl AlgorithmManifest {
             issues.push(Issue::error("shader.camera.distance", "must be positive"));
         }
         if !(-89.0..=89.0).contains(&camera.pitch) {
-            issues.push(Issue::error("shader.camera.pitch", "must be between -89 and 89 degrees"));
+            issues.push(Issue::error(
+                "shader.camera.pitch",
+                "must be between -89 and 89 degrees",
+            ));
         }
         if !(1.0..=170.0).contains(&camera.fov) {
             issues.push(Issue::error("shader.camera.fov", "must be between 1 and 170 degrees"));
         }
         if let Some(background) = &options.background {
             if !self.files.contains(background) {
-                issues.push(Issue::error("shader.background", format!("\"{background}\" must also be listed in files")));
+                issues.push(Issue::error(
+                    "shader.background",
+                    format!("\"{background}\" must also be listed in files"),
+                ));
             } else if shader_stage(background) != Some(ShaderStage::GlslFragment) {
-                issues.push(Issue::error("shader.background", "must be a .frag file (WGSL uses an fs_background entry point)"));
+                issues.push(Issue::error(
+                    "shader.background",
+                    "must be a .frag file (WGSL uses an fs_background entry point)",
+                ));
             }
         }
     }
@@ -389,7 +398,10 @@ impl AlgorithmManifest {
                     issues.push(Issue::error("files", "mix of GLSL and WGSL shaders; use one language"));
                 }
                 if stages.iter().filter(|s| **s == ShaderStage::Wgsl).count() > 1 {
-                    issues.push(Issue::error("files", "use a single .wgsl file holding all entry points"));
+                    issues.push(Issue::error(
+                        "files",
+                        "use a single .wgsl file holding all entry points",
+                    ));
                 }
             }
             _ => {}
@@ -406,7 +418,10 @@ impl AlgorithmManifest {
         }
         for (field, file) in listed {
             if !is_inside(file) {
-                issues.push(Issue::error(field, format!("\"{file}\" must be a relative path inside the folder")));
+                issues.push(Issue::error(
+                    field,
+                    format!("\"{file}\" must be a relative path inside the folder"),
+                ));
             } else if !dir.join(file).is_file() {
                 issues.push(Issue::error(field, format!("\"{file}\" does not exist")));
             }
@@ -428,12 +443,21 @@ impl AlgorithmManifest {
                 issues.push(Issue::error(&field, format!("duplicate name \"{name}\"")));
             }
             match param {
-                ParamSpec::Float { min, max, default, step, .. } => {
+                ParamSpec::Float {
+                    min,
+                    max,
+                    default,
+                    step,
+                    ..
+                } => {
                     // partial_cmp so NaN bounds count as wrong, too.
                     if min.partial_cmp(max) != Some(std::cmp::Ordering::Less) {
                         issues.push(Issue::error(&field, format!("min ({min}) must be below max ({max})")));
                     } else if !(min..=max).contains(&default) {
-                        issues.push(Issue::error(&field, format!("default {default} is outside {min}..{max}")));
+                        issues.push(Issue::error(
+                            &field,
+                            format!("default {default} is outside {min}..{max}"),
+                        ));
                     }
                     if step.is_some_and(|s| s <= 0.0) {
                         issues.push(Issue::error(&field, "step must be positive"));
@@ -443,12 +467,18 @@ impl AlgorithmManifest {
                     if min >= max {
                         issues.push(Issue::error(&field, format!("min ({min}) must be below max ({max})")));
                     } else if !(min..=max).contains(&default) {
-                        issues.push(Issue::error(&field, format!("default {default} is outside {min}..{max}")));
+                        issues.push(Issue::error(
+                            &field,
+                            format!("default {default} is outside {min}..{max}"),
+                        ));
                     }
                 }
                 ParamSpec::Color { default, .. } => {
                     if parse_hex_color(default).is_none() {
-                        issues.push(Issue::error(&field, format!("default \"{default}\" must look like \"#3fa7d6\"")));
+                        issues.push(Issue::error(
+                            &field,
+                            format!("default \"{default}\" must look like \"#3fa7d6\""),
+                        ));
                     }
                 }
                 ParamSpec::Bool { .. } => {}
@@ -463,7 +493,11 @@ pub fn parse_hex_color(text: &str) -> Option<[f32; 3]> {
     if hex.len() != 6 || !hex.is_ascii() {
         return None;
     }
-    let channel = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).ok().map(|v| f32::from(v) / 255.0);
+    let channel = |i: usize| {
+        u8::from_str_radix(&hex[i..i + 2], 16)
+            .ok()
+            .map(|v| f32::from(v) / 255.0)
+    };
     Some([channel(0)?, channel(2)?, channel(4)?])
 }
 
@@ -477,7 +511,10 @@ pub fn is_identifier(name: &str) -> bool {
 /// True for a relative path that cannot climb out of its folder.
 fn is_inside(file: &str) -> bool {
     let path = Path::new(file);
-    !file.is_empty() && path.components().all(|c| matches!(c, Component::Normal(_) | Component::CurDir))
+    !file.is_empty()
+        && path
+            .components()
+            .all(|c| matches!(c, Component::Normal(_) | Component::CurDir))
 }
 
 #[cfg(test)]
@@ -548,8 +585,15 @@ default = 0.5
         let m = AlgorithmManifest::parse(&text).unwrap();
         let dir = dir_with(&[]);
         let errs = errors(&m.validate(dir.path()));
-        assert!(errs.contains(&r#"files: "water.frag" does not exist"#.to_owned()), "{errs:?}");
-        assert!(errs.iter().any(|e| e.contains("../secret.frag") && e.contains("inside the folder")), "{errs:?}");
+        assert!(
+            errs.contains(&r#"files: "water.frag" does not exist"#.to_owned()),
+            "{errs:?}"
+        );
+        assert!(
+            errs.iter()
+                .any(|e| e.contains("../secret.frag") && e.contains("inside the folder")),
+            "{errs:?}"
+        );
     }
 
     #[test]
@@ -565,7 +609,10 @@ files = ["main.rs"]
         )
         .unwrap();
         let dir = dir_with(&["main.rs"]);
-        assert_eq!(errors(&m.validate(dir.path())), vec!["run: a native algorithm needs a run command"]);
+        assert_eq!(
+            errors(&m.validate(dir.path())),
+            vec!["run: a native algorithm needs a run command"]
+        );
     }
 
     #[test]
@@ -654,8 +701,10 @@ default = "blue"
     #[test]
     fn background_must_be_a_listed_fragment_shader() {
         let dir = dir_with(&["water.vert", "water.frag", "sky.frag"]);
-        let ok = GERSTNER.replace(r#"["water.vert", "water.frag"]"#, r#"["water.vert", "water.frag", "sky.frag"]"#)
-            + "\n[shader]\nbackground = \"sky.frag\"\n";
+        let ok = GERSTNER.replace(
+            r#"["water.vert", "water.frag"]"#,
+            r#"["water.vert", "water.frag", "sky.frag"]"#,
+        ) + "\n[shader]\nbackground = \"sky.frag\"\n";
         assert!(errors(&AlgorithmManifest::parse(&ok).unwrap().validate(dir.path())).is_empty());
 
         let unlisted = format!("{GERSTNER}\n[shader]\nbackground = \"sky.frag\"\n");

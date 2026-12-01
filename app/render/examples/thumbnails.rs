@@ -22,7 +22,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     for experiment in &library.experiments {
         for algorithm in &experiment.algorithms {
-            let is_shader = algorithm.manifest.as_ref().is_some_and(|m| m.runtime == Runtime::Shader);
+            let is_shader = algorithm
+                .manifest
+                .as_ref()
+                .is_some_and(|m| m.runtime == Runtime::Shader);
             if !is_shader || (algorithm.thumbnail.is_some() && !force) {
                 continue;
             }

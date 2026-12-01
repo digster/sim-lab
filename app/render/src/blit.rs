@@ -217,7 +217,11 @@ impl BlitPass {
         fit: Fit,
     ) {
         let scale = placement_scale(source.size, target_size, fit);
-        queue.write_buffer(&source.placement, 0, bytemuck::cast_slice(&[scale[0], scale[1], 0.0, 0.0]));
+        queue.write_buffer(
+            &source.placement,
+            0,
+            bytemuck::cast_slice(&[scale[0], scale[1], 0.0, 0.0]),
+        );
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("simlab blit"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {

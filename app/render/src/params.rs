@@ -139,16 +139,31 @@ mod tests {
     use super::*;
 
     fn float(name: &str, default: f64) -> ParamSpec {
-        ParamSpec::Float { name: name.into(), label: None, min: 0.0, max: 10.0, default, step: None }
+        ParamSpec::Float {
+            name: name.into(),
+            label: None,
+            min: 0.0,
+            max: 10.0,
+            default,
+            step: None,
+        }
     }
 
     #[test]
     fn offsets_follow_std140_rules() {
         let layout = ParamsLayout::new(&[
             float("a", 1.0),
-            ParamSpec::Color { name: "c".into(), label: None, default: "#ff0000".into() },
+            ParamSpec::Color {
+                name: "c".into(),
+                label: None,
+                default: "#ff0000".into(),
+            },
             float("b", 2.0),
-            ParamSpec::Bool { name: "on".into(), label: None, default: true },
+            ParamSpec::Bool {
+                name: "on".into(),
+                label: None,
+                default: true,
+            },
         ]);
         let offsets: Vec<_> = layout.fields.iter().map(|f| (f.name.as_str(), f.offset)).collect();
         // a@0; vec3 aligns to 16; b fills the vec3's last 4 bytes; on@32.
@@ -168,8 +183,18 @@ mod tests {
     fn packs_values_with_defaults_and_coercion() {
         let layout = ParamsLayout::new(&[
             float("a", 1.5),
-            ParamSpec::Color { name: "c".into(), label: None, default: "#ff0000".into() },
-            ParamSpec::Int { name: "n".into(), label: None, min: 0, max: 5, default: 2 },
+            ParamSpec::Color {
+                name: "c".into(),
+                label: None,
+                default: "#ff0000".into(),
+            },
+            ParamSpec::Int {
+                name: "n".into(),
+                label: None,
+                min: 0,
+                max: 5,
+                default: 2,
+            },
         ]);
         let mut values = ParamValues::new();
         values.insert("n".into(), ParamValue::Number(9.0)); // clamped to 5

@@ -100,7 +100,10 @@ mod tests {
         assert_eq!(ok.content.as_deref(), Some("fn main() {}"));
         assert_eq!(ok.language, "wgsl");
 
-        assert_eq!(read_source(dir.path(), "b.bin").error.as_deref(), Some("not a text file"));
+        assert_eq!(
+            read_source(dir.path(), "b.bin").error.as_deref(),
+            Some("not a text file")
+        );
         assert!(read_source(dir.path(), "missing.rs").error.is_some());
     }
 

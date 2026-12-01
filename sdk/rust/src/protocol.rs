@@ -13,11 +13,7 @@ use serde::{Deserialize, Serialize};
 pub enum ToProgram {
     /// A new shared surface exists (the pane changed size). Fetch it through
     /// the rendezvous service and render into it from now on.
-    Surface {
-        generation: u32,
-        width: u32,
-        height: u32,
-    },
+    Surface { generation: u32, width: u32, height: u32 },
     /// Pointer input from the output pane, in surface pixels, origin top-left.
     Pointer {
         kind: PointerKind,
@@ -47,11 +43,7 @@ pub enum FromProgram {
     Rendering { generation: u32, frame: u64 },
     /// The program received a pointer event (P0 uses this to prove input
     /// reaches the separate process).
-    PointerAck {
-        kind: PointerKind,
-        x: f32,
-        y: f32,
-    },
+    PointerAck { kind: PointerKind, x: f32, y: f32 },
 }
 
 impl ToProgram {

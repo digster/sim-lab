@@ -22,21 +22,20 @@
 use std::cell::RefCell;
 use std::ffi::c_void;
 
-use objc2::{ClassType, MainThreadMarker};
 use objc2::rc::Retained;
+use objc2::{ClassType, MainThreadMarker};
 use objc2_app_kit::{
     NSAutoresizingMaskOptions, NSBitmapImageFileType, NSBitmapImageRep, NSEvent, NSEventType, NSImage, NSView,
     NSWindow, NSWindowOrderingMode,
 };
-use objc2_web_kit::WKWebView;
 use objc2_foundation::{
     NSDictionary, NSEdgeInsets, NSError, NSNumber, NSObjectNSKeyValueCoding, NSObjectProtocol, NSPoint, NSRect, NSSize,
     NSString,
 };
 use objc2_quartz_core::{CAMetalLayer, CATransaction};
+use objc2_web_kit::WKWebView;
 
 use crate::state::PaneRect;
-
 
 /// Encodes an NSImage's first bitmap as PNG.
 fn png_from_image(image: &NSImage) -> Option<Vec<u8>> {
@@ -221,7 +220,6 @@ impl NativeLayer {
         self.view.convertPoint_toView(local, None)
     }
 
-
     /// Asks WebKit for a snapshot of the page and calls `done` with it as PNG
     /// bytes (or `None`). WebKit renders the snapshot itself, so no Screen
     /// Recording permission is involved; the cut-out comes out transparent.
@@ -280,7 +278,12 @@ impl NativeLayer {
         } else {
             self.webview.bounds().size.height - in_webview.origin.y - in_webview.size.height
         };
-        [in_webview.origin.x - ox, top - oy, in_webview.size.width, in_webview.size.height]
+        [
+            in_webview.origin.x - ox,
+            top - oy,
+            in_webview.size.width,
+            in_webview.size.height,
+        ]
     }
 
     pub fn report(&self) -> LayerReport {

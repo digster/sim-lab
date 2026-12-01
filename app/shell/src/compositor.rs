@@ -6,9 +6,9 @@
 //! channel instead of drawing. Otherwise FIFO presentation paces it to the
 //! display.
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, SyncSender};
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use simlab::gpu::{Gpu, metal_instance};
@@ -31,7 +31,9 @@ pub struct PointerInput {
     pub kind: PointerKind,
     pub x: f32,
     pub y: f32,
-    /// DOM `PointerEvent.buttons`.
+    /// DOM `PointerEvent.buttons`. Not used for the camera (see
+    /// `pointer_input`), but part of what native programs receive.
+    #[expect(dead_code, reason = "forwarded to native programs once they run (M2)")]
     pub buttons: u32,
     /// Wheel delta (DOM `deltaY`), for `wheel` events.
     #[serde(default)]
@@ -324,7 +326,12 @@ impl Compositor<'_> {
                         depth_slice: None,
                         resolve_target: None,
                         ops: wgpu::Operations {
-                            load: wgpu::LoadOp::Clear(wgpu::Color { r: 0.03, g: 0.035, b: 0.045, a: 1.0 }),
+                            load: wgpu::LoadOp::Clear(wgpu::Color {
+                                r: 0.03,
+                                g: 0.035,
+                                b: 0.045,
+                                a: 1.0,
+                            }),
                             store: wgpu::StoreOp::Store,
                         },
                     })],
@@ -354,7 +361,10 @@ impl Compositor<'_> {
     }
 
     fn handle(&mut self, command: Command, layer: &LayerHandle) {
-        let announce = matches!(command, Command::SetPaused(_) | Command::Clear { .. } | Command::LoadShader { .. });
+        let announce = matches!(
+            command,
+            Command::SetPaused(_) | Command::Clear { .. } | Command::LoadShader { .. }
+        );
         self.handle_inner(command, layer);
         if announce {
             self.announce();
@@ -520,7 +530,11 @@ impl Stats {
         let status = OutputStatus {
             state,
             fps: self.frames as f32 / elapsed.as_secs_f32(),
-            frame_ms: if self.frames == 0 { 0.0 } else { self.busy.as_secs_f32() * 1000.0 / self.frames as f32 },
+            frame_ms: if self.frames == 0 {
+                0.0
+            } else {
+                self.busy.as_secs_f32() * 1000.0 / self.frames as f32
+            },
             width: size.0,
             height: size.1,
         };

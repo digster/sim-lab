@@ -85,11 +85,20 @@ pub fn spawn(app: AppHandle) {
             let mut report = run(&app, &dir);
             set_floating(&app, false);
             report.passed = report.blocked.is_none() && report.checks.iter().all(|c| c.passed);
-            let _ = std::fs::write(dir.join("report.json"), serde_json::to_string_pretty(&report).unwrap_or_default());
+            let _ = std::fs::write(
+                dir.join("report.json"),
+                serde_json::to_string_pretty(&report).unwrap_or_default(),
+            );
             tracing::info!(passed = report.passed, dir = %dir.display(), "SMOKE DONE");
             if std::env::var_os("SIMLAB_SMOKE_EXIT").is_some() {
                 std::thread::sleep(Duration::from_millis(200));
-                app.exit(if report.blocked.is_some() { 2 } else if report.passed { 0 } else { 1 });
+                app.exit(if report.blocked.is_some() {
+                    2
+                } else if report.passed {
+                    0
+                } else {
+                    1
+                });
             }
         })
         .expect("spawn smoke thread");
@@ -127,7 +136,11 @@ fn set_floating(app: &AppHandle, floating: bool) {
         }
         with_layer(|layer| {
             if let Some(window) = layer.window() {
-                window.setLevel(if floating { NSFloatingWindowLevel } else { NSNormalWindowLevel });
+                window.setLevel(if floating {
+                    NSFloatingWindowLevel
+                } else {
+                    NSNormalWindowLevel
+                });
                 window.orderFrontRegardless();
             }
         });
@@ -224,7 +237,13 @@ fn composite(report: &LayerReport, output: &Image, page: &Image) -> (Image, Opti
     let layer = [px(fx), px(fy), px(fx + fw), px(fy + fh)];
 
     let mut image = Image::filled(px(bounds_w) as u32, px(bounds_h) as u32, [14, 16, 20, 255]);
-    image.paste_scaled(output, layer[0], layer[1], (layer[2] - layer[0]) as u32, (layer[3] - layer[1]) as u32);
+    image.paste_scaled(
+        output,
+        layer[0],
+        layer[1],
+        (layer[2] - layer[0]) as u32,
+        (layer[3] - layer[1]) as u32,
+    );
     image.blend_over(page, 0, page_y);
 
     let centre = ((layer[0] + layer[2]) / 2, (layer[1] + layer[3]) / 2 - page_y);
@@ -244,7 +263,9 @@ fn run(app: &AppHandle, dir: &Path) -> Report {
     let mut report = Report::default();
     let state = app.state::<AppState>();
 
-    if !wait_until(Duration::from_secs(15), || window_visible(app) && state.compositor.get().is_some()) {
+    if !wait_until(Duration::from_secs(15), || {
+        window_visible(app) && state.compositor.get().is_some()
+    }) {
         report.blocked = Some("the window is not visible (screen locked, display asleep, another Space)".into());
         return report;
     }
@@ -280,10 +301,18 @@ fn run(app: &AppHandle, dir: &Path) -> Report {
     let geometry = match (&layer, pane) {
         (Some(l), Some(p)) => {
             let [x, y, w, h] = l.frame_in_page;
-            let off = [(x - p.x).abs(), (y - p.y).abs(), (w - p.width).abs(), (h - p.height).abs()]
-                .into_iter()
-                .fold(0.0, f64::max);
-            (off <= 0.5 && l.layer_is_metal && l.below_webview && !l.hidden, format!("max edge difference {off:.2} pt; {l:?}"))
+            let off = [
+                (x - p.x).abs(),
+                (y - p.y).abs(),
+                (w - p.width).abs(),
+                (h - p.height).abs(),
+            ]
+            .into_iter()
+            .fold(0.0, f64::max);
+            (
+                off <= 0.5 && l.layer_is_metal && l.below_webview && !l.hidden,
+                format!("max edge difference {off:.2} pt; {l:?}"),
+            )
         }
         _ => (false, "no layer report or pane rect".into()),
     };
@@ -323,7 +352,11 @@ fn run(app: &AppHandle, dir: &Path) -> Report {
         if let Some(after) = &after {
             report.keep(dir, "smoke-after-drag.png", after);
         }
-        report.check("a drag in the pane orbits the camera", moved, "paused captures before and after a 120 pt drag");
+        report.check(
+            "a drag in the pane orbits the camera",
+            moved,
+            "paused captures before and after a 120 pt drag",
+        );
     }
 
     // 4. Leaving the screen hides the layer.
@@ -331,6 +364,10 @@ fn run(app: &AppHandle, dir: &Path) -> Report {
     let hidden = wait_until(Duration::from_secs(3), || {
         state.pane.lock().unwrap().is_none() && layer_report(app).is_some_and(|l| l.hidden)
     });
-    report.check("leaving the algorithm screen hides the native layer", hidden, "pane rect cleared, view hidden");
+    report.check(
+        "leaving the algorithm screen hides the native layer",
+        hidden,
+        "pane rect cleared, view hidden",
+    );
     report
 }

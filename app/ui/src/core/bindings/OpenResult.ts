@@ -9,6 +9,7 @@ export type OpenResult = { running: boolean,
  */
 message?: string, 
 /**
- * True when dragging orbits a camera (mesh shaders).
+ * True when dragging orbits a camera (mesh shaders, or a `[shader]`
+ * camera).
  */
 camera: boolean, };

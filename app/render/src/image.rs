@@ -129,7 +129,11 @@ impl Image {
                 };
                 let a = u32::from(src[3]);
                 let mix = |s: u8, d: u8| ((u32::from(s) * a + u32::from(d) * (255 - a) + 127) / 255) as u8;
-                self.put(dx as u32, dy as u32, [mix(src[0], dst[0]), mix(src[1], dst[1]), mix(src[2], dst[2]), 255]);
+                self.put(
+                    dx as u32,
+                    dy as u32,
+                    [mix(src[0], dst[0]), mix(src[1], dst[1]), mix(src[2], dst[2]), 255],
+                );
             }
         }
     }
@@ -161,14 +165,25 @@ impl Image {
     /// Largest per-channel difference, or `None` if sizes differ. Used to
     /// compare renders with reference images.
     pub fn max_difference(&self, other: &Image) -> Option<u8> {
-        (self.width == other.width && self.height == other.height)
-            .then(|| self.rgba.iter().zip(&other.rgba).map(|(a, b)| a.abs_diff(*b)).max().unwrap_or(0))
+        (self.width == other.width && self.height == other.height).then(|| {
+            self.rgba
+                .iter()
+                .zip(&other.rgba)
+                .map(|(a, b)| a.abs_diff(*b))
+                .max()
+                .unwrap_or(0)
+        })
     }
 
     /// Mean absolute per-channel difference, or `None` if sizes differ.
     pub fn mean_difference(&self, other: &Image) -> Option<f64> {
         (self.width == other.width && self.height == other.height).then(|| {
-            let total: u64 = self.rgba.iter().zip(&other.rgba).map(|(a, b)| u64::from(a.abs_diff(*b))).sum();
+            let total: u64 = self
+                .rgba
+                .iter()
+                .zip(&other.rgba)
+                .map(|(a, b)| u64::from(a.abs_diff(*b)))
+                .sum();
             total as f64 / self.rgba.len().max(1) as f64
         })
     }
@@ -226,7 +241,9 @@ pub fn read_texture(device: &wgpu::Device, queue: &wgpu::Queue, texture: &wgpu::
         .poll(wgpu::PollType::wait_indefinitely())
         .map_err(|e| ImageError::Readback(e.to_string()))?;
     let image = {
-        let data = slice.get_mapped_range().map_err(|e| ImageError::Readback(format!("{e:?}")))?;
+        let data = slice
+            .get_mapped_range()
+            .map_err(|e| ImageError::Readback(format!("{e:?}")))?;
         from_padded_rows(width, height, bytes_per_row, &data, bgra)
     };
     buffer.unmap();
@@ -256,7 +273,11 @@ mod tests {
         top.put(1, 0, [9, 9, 9, 0]);
         base.blend_over(&top, 1, 1);
         assert_eq!(base.pixel(1, 1), Some([255, 255, 255, 255]));
-        assert_eq!(base.pixel(2, 1), Some([0, 0, 200, 255]), "transparent pixels leave the base");
+        assert_eq!(
+            base.pixel(2, 1),
+            Some([0, 0, 200, 255]),
+            "transparent pixels leave the base"
+        );
 
         let mut canvas = Image::filled(4, 4, [0, 0, 0, 255]);
         canvas.paste_scaled(&Image::filled(1, 1, [7, 7, 7, 255]), 1, 1, 2, 2);

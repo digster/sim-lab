@@ -21,10 +21,10 @@ use mach2::bootstrap::{bootstrap_check_in, bootstrap_look_up, bootstrap_port};
 use mach2::kern_return::KERN_SUCCESS;
 use mach2::mach_port::{mach_port_allocate, mach_port_deallocate, mach_port_mod_refs};
 use mach2::message::{
-    MACH_MSG_PORT_DESCRIPTOR, MACH_MSG_TIMEOUT_NONE, MACH_MSG_TYPE_COPY_SEND,
-    MACH_MSG_TYPE_MAKE_SEND_ONCE, MACH_MSG_TYPE_MOVE_SEND, MACH_MSG_TYPE_MOVE_SEND_ONCE,
-    MACH_MSGH_BITS, MACH_MSGH_BITS_COMPLEX, MACH_RCV_MSG, MACH_RCV_TIMEOUT, MACH_SEND_MSG,
-    MACH_SEND_TIMEOUT, mach_msg, mach_msg_body_t, mach_msg_header_t, mach_msg_port_descriptor_t,
+    MACH_MSG_PORT_DESCRIPTOR, MACH_MSG_TIMEOUT_NONE, MACH_MSG_TYPE_COPY_SEND, MACH_MSG_TYPE_MAKE_SEND_ONCE,
+    MACH_MSG_TYPE_MOVE_SEND, MACH_MSG_TYPE_MOVE_SEND_ONCE, MACH_MSGH_BITS, MACH_MSGH_BITS_COMPLEX, MACH_RCV_MSG,
+    MACH_RCV_TIMEOUT, MACH_SEND_MSG, MACH_SEND_TIMEOUT, mach_msg, mach_msg_body_t, mach_msg_header_t,
+    mach_msg_port_descriptor_t,
 };
 use mach2::port::{MACH_PORT_NULL, MACH_PORT_RIGHT_RECEIVE, mach_port_t};
 use mach2::traps::mach_task_self;
@@ -170,11 +170,7 @@ impl RendezvousServer {
     /// Answers requests forever on the calling thread. `current` returns the
     /// surface to hand out; `on_granted` runs after a successful reply, so the
     /// app knows which generation the child now renders into.
-    pub fn serve(
-        &self,
-        current: impl Fn() -> Option<SurfaceGrant>,
-        on_granted: impl Fn(&SurfaceGrant),
-    ) -> ! {
+    pub fn serve(&self, current: impl Fn() -> Option<SurfaceGrant>, on_granted: impl Fn(&SurfaceGrant)) -> ! {
         loop {
             match self.serve_one(&current) {
                 Ok(Some(grant)) => on_granted(&grant),
@@ -184,10 +180,7 @@ impl RendezvousServer {
         }
     }
 
-    fn serve_one(
-        &self,
-        current: &impl Fn() -> Option<SurfaceGrant>,
-    ) -> Result<Option<SurfaceGrant>, RendezvousError> {
+    fn serve_one(&self, current: &impl Fn() -> Option<SurfaceGrant>) -> Result<Option<SurfaceGrant>, RendezvousError> {
         let mut buf = RecvBuffer::<RequestMsg>::zeroed();
         // SAFETY: the buffer is large enough for a request plus trailer.
         let code = unsafe {
@@ -352,7 +345,11 @@ fn exchange(server: mach_port_t, reply_port: mach_port_t) -> Result<SurfaceGrant
 
     let reply = &buf.msg;
     let is_complex = reply.header.msgh_bits & MACH_MSGH_BITS_COMPLEX != 0;
-    let descriptors = if is_complex { reply.body.msgh_descriptor_count } else { 0 };
+    let descriptors = if is_complex {
+        reply.body.msgh_descriptor_count
+    } else {
+        0
+    };
     if reply.header.msgh_id != REPLY_ID || descriptors != 1 || reply.surface.type_ != MACH_MSG_PORT_DESCRIPTOR as u8 {
         return Err(RendezvousError::BadReply {
             id: reply.header.msgh_id,

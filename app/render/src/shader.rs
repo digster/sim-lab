@@ -18,8 +18,8 @@ use std::borrow::Cow;
 use std::fmt;
 
 use simlab_core::ParamSpec;
-use simlab_core::params::ParamValues;
 use simlab_core::ShaderOptions;
+use simlab_core::params::ParamValues;
 use wgpu::naga;
 
 use crate::frame::{FrameInputs, FrameUniforms, OrbitCamera};
@@ -128,10 +128,13 @@ struct Stages {
 }
 
 fn validate(module: &naga::Module, file: &str, prelude: &Prelude) -> Result<(), CompileError> {
-    naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::default())
-        .validate(module)
-        .map(|_| ())
-        .map_err(|e| CompileError::located(file, prelude, e.location(&prelude.source), error_chain(e.as_inner())))
+    naga::valid::Validator::new(
+        naga::valid::ValidationFlags::all(),
+        naga::valid::Capabilities::default(),
+    )
+    .validate(module)
+    .map(|_| ())
+    .map_err(|e| CompileError::located(file, prelude, e.location(&prelude.source), error_chain(e.as_inner())))
 }
 
 fn parse_glsl(file: &SourceText, stage: GlslStage, layout: &ParamsLayout) -> Result<Stage, CompileError> {
@@ -160,17 +163,29 @@ fn parse_glsl(file: &SourceText, stage: GlslStage, layout: &ParamsLayout) -> Res
 }
 
 /// Parses the algorithm's files into stages (see the module docs).
-fn parse_stages(sources: &[SourceText], layout: &ParamsLayout, options: &ShaderOptions) -> Result<Stages, CompileError> {
+fn parse_stages(
+    sources: &[SourceText],
+    layout: &ParamsLayout,
+    options: &ShaderOptions,
+) -> Result<Stages, CompileError> {
     let by_ext = |ext: &str| sources.iter().find(|s| s.name.ends_with(ext));
 
     if let Some(file) = by_ext(".wgsl") {
         let prelude = prelude::wgsl(layout, &file.text);
         let module = naga::front::wgsl::parse_str(&prelude.source).map_err(|e| {
-            CompileError::located(&file.name, &prelude, e.location(&prelude.source), e.message().to_owned())
+            CompileError::located(
+                &file.name,
+                &prelude,
+                e.location(&prelude.source),
+                e.message().to_owned(),
+            )
         })?;
         validate(&module, &file.name, &prelude)?;
         let has = |name: &str, stage: naga::ShaderStage| {
-            module.entry_points.iter().any(|ep| ep.name == name && ep.stage == stage)
+            module
+                .entry_points
+                .iter()
+                .any(|ep| ep.name == name && ep.stage == stage)
         };
         if !has("fs_main", naga::ShaderStage::Fragment) {
             return Err(CompileError {
@@ -448,16 +463,18 @@ impl ShaderAlgorithm {
                 size,
             });
         }
-        let depth_attachment = self.depth.as_ref().filter(|_| self.mesh.is_some()).map(|d| {
-            wgpu::RenderPassDepthStencilAttachment {
-                view: &d.view,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Discard,
-                }),
-                stencil_ops: None,
-            }
-        });
+        let depth_attachment =
+            self.depth
+                .as_ref()
+                .filter(|_| self.mesh.is_some())
+                .map(|d| wgpu::RenderPassDepthStencilAttachment {
+                    view: &d.view,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.0),
+                        store: wgpu::StoreOp::Discard,
+                    }),
+                    stencil_ops: None,
+                });
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("simlab shader"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {

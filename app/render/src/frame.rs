@@ -130,7 +130,12 @@ mod tests {
 
     #[test]
     fn camera_orbits_and_clamps() {
-        let mut cam = OrbitCamera::new(&CameraOptions { yaw: 0.0, pitch: 0.0, distance: 10.0, ..Default::default() });
+        let mut cam = OrbitCamera::new(&CameraOptions {
+            yaw: 0.0,
+            pitch: 0.0,
+            distance: 10.0,
+            ..Default::default()
+        });
         assert!((cam.eye() - Vec3::new(0.0, 0.0, 10.0)).length() < 1e-4);
         cam.drag(0.0, 1000.0);
         assert_eq!(cam.pitch, 89.0);

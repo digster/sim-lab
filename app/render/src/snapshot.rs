@@ -4,11 +4,11 @@
 use simlab_core::params::{ParamValues, resolve};
 use simlab_core::{Algorithm, Runtime};
 
+use crate::COLOR_FORMAT;
 use crate::frame::{FrameInputs, Pointer};
 use crate::image::{Image, ImageError};
 use crate::offscreen::OffscreenTarget;
 use crate::shader::{CompileError, ShaderAlgorithm, SourceText};
-use crate::COLOR_FORMAT;
 
 #[derive(Debug, thiserror::Error)]
 pub enum SnapshotError {
@@ -39,7 +39,10 @@ pub fn shader_sources(algorithm: &Algorithm) -> Result<Vec<SourceText>, Snapshot
         .map(|f| {
             std::fs::read_to_string(algorithm.dir.join(f))
                 .map(|text| SourceText { name: f.clone(), text })
-                .map_err(|source| SnapshotError::Read { file: f.clone(), source })
+                .map_err(|source| SnapshotError::Read {
+                    file: f.clone(),
+                    source,
+                })
         })
         .collect()
 }

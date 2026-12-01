@@ -54,8 +54,19 @@ fn close(px: [u8; 4], rgb: [u8; 3]) -> bool {
 fn wgsl_fullscreen_reads_params() {
     let gpu = gpu();
     let params = vec![
-        ParamSpec::Color { name: "tint".into(), label: None, default: "#ff8000".into() },
-        ParamSpec::Float { name: "gain".into(), label: None, min: 0.0, max: 1.0, default: 1.0, step: None },
+        ParamSpec::Color {
+            name: "tint".into(),
+            label: None,
+            default: "#ff8000".into(),
+        },
+        ParamSpec::Float {
+            name: "gain".into(),
+            label: None,
+            min: 0.0,
+            max: 1.0,
+            default: 1.0,
+            step: None,
+        },
     ];
     let shader = "@fragment\nfn fs_main() -> @location(0) vec4<f32> {\n    return vec4<f32>(params.tint * params.gain, 1.0);\n}\n";
     let mut alg = compile(&gpu, &[src("tint.wgsl", shader)], &params).expect("compiles");
@@ -82,7 +93,10 @@ fn glsl_fullscreen_uses_shadertoy_conventions() {
     let top_right = img.pixel(63, 0).unwrap();
     assert!(bottom_left[0] < 8 && bottom_left[1] < 8, "{bottom_left:?}");
     assert!(top_right[0] > 245 && top_right[1] > 245, "{top_right:?}");
-    assert!(close([0, 0, top_right[2], 0], [0, 0, 128]), "iTime = 1 gives blue 0.5: {top_right:?}");
+    assert!(
+        close([0, 0, top_right[2], 0], [0, 0, 128]),
+        "iTime = 1 gives blue 0.5: {top_right:?}"
+    );
 }
 
 #[test]
@@ -136,7 +150,11 @@ fn glsl_mesh_mode_draws_the_grid_through_the_camera() {
     // centre is on the plane (red), the top rows are sky (cleared black).
     let centre = img.pixel(32, 24).unwrap();
     assert_eq!(centre[0], 255, "plane at the centre: {centre:?}");
-    assert!(close(img.pixel(32, 0).unwrap(), [0, 0, 0]), "sky at the top: {:?}", img.pixel(32, 0));
+    assert!(
+        close(img.pixel(32, 0).unwrap(), [0, 0, 0]),
+        "sky at the top: {:?}",
+        img.pixel(32, 0)
+    );
 }
 
 #[test]
@@ -158,8 +176,16 @@ fn mesh_mode_background_fills_what_the_mesh_does_not_cover() {
     )
     .expect("compiles");
     let img = render(&gpu, &mut alg, (64, 48), &ParamValues::new());
-    assert!(close(img.pixel(32, 0).unwrap(), [0, 0, 255]), "sky behind: {:?}", img.pixel(32, 0));
-    assert!(close(img.pixel(32, 30).unwrap(), [255, 0, 0]), "mesh in front: {:?}", img.pixel(32, 30));
+    assert!(
+        close(img.pixel(32, 0).unwrap(), [0, 0, 255]),
+        "sky behind: {:?}",
+        img.pixel(32, 0)
+    );
+    assert!(
+        close(img.pixel(32, 30).unwrap(), [255, 0, 0]),
+        "mesh in front: {:?}",
+        img.pixel(32, 30)
+    );
 }
 
 #[test]

@@ -68,7 +68,11 @@ mod tests {
         for _ in 0..2 {
             rgba.extend([0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255]);
         }
-        let img = Image { width: 4, height: 2, rgba };
+        let img = Image {
+            width: 4,
+            height: 2,
+            rgba,
+        };
         let small = shrink(&img, 2, 1);
         assert_eq!(small.pixel(0, 0), Some([0, 0, 0, 255]));
         assert_eq!(small.pixel(1, 0), Some([255, 255, 255, 255]));
@@ -76,7 +80,11 @@ mod tests {
 
     #[test]
     fn saves_at_most_max_width() {
-        let img = Image { width: 1280, height: 800, rgba: vec![128; 1280 * 800 * 4] };
+        let img = Image {
+            width: 1280,
+            height: 800,
+            rgba: vec![128; 1280 * 800 * 4],
+        };
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("thumbnail.png");
         save(&img, &path).unwrap();

@@ -35,14 +35,29 @@ fn seed_shaders_match_their_reference_images() {
             if manifest.runtime != Runtime::Shader {
                 continue;
             }
-            assert!(algorithm.runnable(), "{}/{}: {:?}", experiment.id, algorithm.id, algorithm.issues);
+            assert!(
+                algorithm.runnable(),
+                "{}/{}: {:?}",
+                experiment.id,
+                algorithm.id,
+                algorithm.issues
+            );
             let image = render_shader(&gpu.device, &gpu.queue, algorithm, SIZE, TIME, &ParamValues::new())
                 .unwrap_or_else(|e| panic!("{}/{}: {e}", experiment.id, algorithm.id));
 
             // Not blank: some spread of brightness across the frame.
-            let lum: Vec<u32> = image.rgba.chunks(4).map(|p| u32::from(p[0]) + u32::from(p[1]) + u32::from(p[2])).collect();
+            let lum: Vec<u32> = image
+                .rgba
+                .chunks(4)
+                .map(|p| u32::from(p[0]) + u32::from(p[1]) + u32::from(p[2]))
+                .collect();
             let (min, max) = (lum.iter().min().unwrap(), lum.iter().max().unwrap());
-            assert!(max - min > 60, "{}/{} renders an almost flat image", experiment.id, algorithm.id);
+            assert!(
+                max - min > 60,
+                "{}/{} renders an almost flat image",
+                experiment.id,
+                algorithm.id
+            );
 
             let reference = repo()
                 .join("app/render/tests/reference")

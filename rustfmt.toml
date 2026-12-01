@@ -1,0 +1,2 @@
+# Shared by every crate in the workspace (and kept by scripts/check.sh).
+max_width = 120

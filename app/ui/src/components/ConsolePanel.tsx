@@ -19,10 +19,9 @@ export type ConsoleEntry = ConsoleLine & { id: number };
 
 export function ConsolePanel({ lines, onClear }: { lines: ConsoleEntry[]; onClear: () => void }) {
   const end = useRef<HTMLDivElement>(null);
-  // Keep the newest line in view.
+  // Keep the newest line in view. Block body: scroll methods return a
+  // Promise in newer browsers, and an effect may only return a cleanup.
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll when lines change.
-  // Block body: scroll methods return a Promise in newer browsers, and an
-  // effect must return nothing but a cleanup function.
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
   }, [lines]);

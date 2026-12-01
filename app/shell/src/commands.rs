@@ -2,9 +2,9 @@
 //! waits on the compositor runs on a blocking worker, never the main thread.
 
 use serde::Serialize;
+use simlab_core::library::{AlgorithmDetail, ExperimentDetail, ExperimentSummary, ThumbnailRef};
 use simlab_core::params::{ParamValues, defaults, resolve};
 use simlab_core::{Runtime, ShaderOptions};
-use simlab_core::library::{AlgorithmDetail, ExperimentDetail, ExperimentSummary, ThumbnailRef};
 use simlab_render::SourceText;
 use tauri::{AppHandle, Manager, State};
 use ts_rs::TS;
@@ -127,7 +127,12 @@ fn open_blocking(app: &AppHandle, experiment: String, algorithm: String) -> Resu
         let alg = lib
             .algorithm(&experiment, &algorithm)
             .ok_or(CommandError::NoAlgorithm(experiment.clone(), algorithm.clone()))?;
-        Ok((alg.manifest.clone(), alg.dir.clone(), alg.runnable(), alg.title().to_owned()))
+        Ok((
+            alg.manifest.clone(),
+            alg.dir.clone(),
+            alg.runnable(),
+            alg.title().to_owned(),
+        ))
     })?;
     *state.open.lock().unwrap() = Some(OpenAlgorithm {
         experiment: experiment.clone(),
@@ -156,10 +161,9 @@ fn open_blocking(app: &AppHandle, experiment: String, algorithm: String) -> Resu
                 .iter()
                 .filter(|f| simlab_core::manifest::shader_stage(f).is_some())
                 .filter_map(|f| {
-                    std::fs::read_to_string(dir.join(f)).ok().map(|text| SourceText {
-                        name: f.clone(),
-                        text,
-                    })
+                    std::fs::read_to_string(dir.join(f))
+                        .ok()
+                        .map(|text| SourceText { name: f.clone(), text })
                 })
                 .collect();
             let options = manifest.shader.clone().unwrap_or_else(ShaderOptions::default);
@@ -312,7 +316,10 @@ fn capture_blocking(app: &AppHandle) -> Result<ThumbnailRef> {
     let (dir, manifest) = with_library(&state, |lib| {
         let alg = lib
             .algorithm(&open.experiment, &open.algorithm)
-            .ok_or(CommandError::NoAlgorithm(open.experiment.clone(), open.algorithm.clone()))?;
+            .ok_or(CommandError::NoAlgorithm(
+                open.experiment.clone(),
+                open.algorithm.clone(),
+            ))?;
         Ok((alg.dir.clone(), alg.manifest.clone()))
     })?;
     let frame = state
@@ -322,7 +329,12 @@ fn capture_blocking(app: &AppHandle) -> Result<ThumbnailRef> {
         .ok_or_else(|| CommandError::Failed("no frame to capture; is the output running?".into()))?;
     let path = thumbnail::target_path(&dir, manifest.as_ref());
     thumbnail::save(&frame, &path).map_err(|e| CommandError::Failed(e.to_string()))?;
-    events::console(app, Level::Info, "app", format!("thumbnail saved to {}", path.display()));
+    events::console(
+        app,
+        Level::Info,
+        "app",
+        format!("thumbnail saved to {}", path.display()),
+    );
     state.rescan();
     with_library(&state, |lib| {
         lib.algorithm(&open.experiment, &open.algorithm)

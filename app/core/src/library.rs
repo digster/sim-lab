@@ -190,7 +190,10 @@ impl Algorithm {
         };
         let thumbnail = find_thumbnail(dir, manifest.as_ref());
         if manifest.is_some() && thumbnail.is_none() {
-            issues.push(Issue::warning("thumbnail", "no thumbnail yet; capture one from the output"));
+            issues.push(Issue::warning(
+                "thumbnail",
+                "no thumbnail yet; capture one from the output",
+            ));
         }
         Self {
             id,
@@ -346,7 +349,9 @@ fn read_text(path: &Path) -> std::io::Result<String> {
 }
 
 fn folder_name(dir: &Path) -> String {
-    dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+    dir.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }
 
 /// Visible subfolders, sorted by name for stable results.
@@ -388,16 +393,26 @@ mod tests {
         root
     }
 
-    const SHADER: &str = "title = \"T\"\nlanguage = \"wgsl\"\nruntime = \"shader\"\noutput = \"surface\"\nfiles = [\"a.wgsl\"]\n";
+    const SHADER: &str =
+        "title = \"T\"\nlanguage = \"wgsl\"\nruntime = \"shader\"\noutput = \"surface\"\nfiles = [\"a.wgsl\"]\n";
 
     #[test]
     fn scans_experiments_and_algorithms_in_order() {
         let root = tree(&[
-            ("water/experiment.toml", "title = \"Water Rendering\"\ntags = [\"graphics\"]\ncover = \"gerstner\""),
-            ("water/gerstner/algorithm.toml", &format!("{SHADER}order = 2\n").replace("\"T\"", "\"Gerstner Waves\"")),
+            (
+                "water/experiment.toml",
+                "title = \"Water Rendering\"\ntags = [\"graphics\"]\ncover = \"gerstner\"",
+            ),
+            (
+                "water/gerstner/algorithm.toml",
+                &format!("{SHADER}order = 2\n").replace("\"T\"", "\"Gerstner Waves\""),
+            ),
             ("water/gerstner/a.wgsl", ""),
             ("water/gerstner/thumbnail.png", "png"),
-            ("water/sines/algorithm.toml", &format!("{SHADER}order = 1\n").replace("\"T\"", "\"Sum of Sines\"")),
+            (
+                "water/sines/algorithm.toml",
+                &format!("{SHADER}order = 1\n").replace("\"T\"", "\"Sum of Sines\""),
+            ),
             ("water/sines/a.wgsl", ""),
             ("water/assets/readme.txt", "not an algorithm"),
             ("aurora/experiment.toml", "title = \"Aurora\""),
@@ -444,7 +459,12 @@ mod tests {
         assert!(bad_meaning.manifest.is_some());
         assert!(!bad_meaning.runnable());
         let summary = bad_meaning.summary("exp");
-        assert!(summary.issues.iter().any(|i| i.severity == Severity::Error && i.field == "output"));
+        assert!(
+            summary
+                .issues
+                .iter()
+                .any(|i| i.severity == Severity::Error && i.field == "output")
+        );
 
         let broken = lib.experiment("broken").unwrap();
         assert_eq!(broken.title(), "broken");
@@ -461,7 +481,10 @@ mod tests {
     fn detail_reads_listed_files() {
         let root = tree(&[
             ("exp/experiment.toml", "title = \"Exp\""),
-            ("exp/alg/algorithm.toml", &format!("{SHADER}\n[[params]]\nname = \"k\"\ntype = \"bool\"\ndefault = true\n")),
+            (
+                "exp/alg/algorithm.toml",
+                &format!("{SHADER}\n[[params]]\nname = \"k\"\ntype = \"bool\"\ndefault = true\n"),
+            ),
             ("exp/alg/a.wgsl", "@fragment fn fs_main() {}"),
         ]);
         let lib = Library::scan(root.path()).unwrap();
@@ -470,7 +493,10 @@ mod tests {
         assert_eq!(detail.files[0].content.as_deref(), Some("@fragment fn fs_main() {}"));
         assert_eq!(detail.params.len(), 1);
         assert!(detail.summary.thumbnail.is_none());
-        assert!(detail.summary.issues.iter().any(|i| i.field == "thumbnail"), "missing thumbnail is a warning");
+        assert!(
+            detail.summary.issues.iter().any(|i| i.field == "thumbnail"),
+            "missing thumbnail is a warning"
+        );
         assert!(detail.summary.runnable, "warnings do not block running");
     }
 
@@ -478,7 +504,10 @@ mod tests {
     fn named_thumbnail_wins_over_defaults() {
         let root = tree(&[
             ("exp/experiment.toml", "title = \"Exp\""),
-            ("exp/alg/algorithm.toml", &format!("{SHADER}thumbnail = \"shots/cover.jpg\"\n")),
+            (
+                "exp/alg/algorithm.toml",
+                &format!("{SHADER}thumbnail = \"shots/cover.jpg\"\n"),
+            ),
             ("exp/alg/a.wgsl", ""),
             ("exp/alg/thumbnail.png", "png"),
             ("exp/alg/shots/cover.jpg", "jpg"),

@@ -70,10 +70,31 @@ mod tests {
 
     fn specs() -> Vec<ParamSpec> {
         vec![
-            ParamSpec::Float { name: "steepness".into(), label: None, min: 0.0, max: 1.0, default: 0.5, step: None },
-            ParamSpec::Int { name: "waves".into(), label: None, min: 1, max: 8, default: 4 },
-            ParamSpec::Bool { name: "foam".into(), label: None, default: true },
-            ParamSpec::Color { name: "deep".into(), label: None, default: "#003355".into() },
+            ParamSpec::Float {
+                name: "steepness".into(),
+                label: None,
+                min: 0.0,
+                max: 1.0,
+                default: 0.5,
+                step: None,
+            },
+            ParamSpec::Int {
+                name: "waves".into(),
+                label: None,
+                min: 1,
+                max: 8,
+                default: 4,
+            },
+            ParamSpec::Bool {
+                name: "foam".into(),
+                label: None,
+                default: true,
+            },
+            ParamSpec::Color {
+                name: "deep".into(),
+                label: None,
+                default: "#003355".into(),
+            },
         ]
     }
 
@@ -106,6 +127,9 @@ mod tests {
         let v: ParamValues = serde_json::from_str(r##"{"a": 0.5, "b": true, "c": "#ff0000"}"##).unwrap();
         assert_eq!(v["a"], ParamValue::Number(0.5));
         assert_eq!(v["b"], ParamValue::Bool(true));
-        assert_eq!(serde_json::to_string(&v).unwrap(), r##"{"a":0.5,"b":true,"c":"#ff0000"}"##);
+        assert_eq!(
+            serde_json::to_string(&v).unwrap(),
+            r##"{"a":0.5,"b":true,"c":"#ff0000"}"##
+        );
     }
 }

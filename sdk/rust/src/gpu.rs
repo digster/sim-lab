@@ -32,11 +32,7 @@ impl Gpu {
     }
 
     /// A device able to present to `surface`, created from `instance`.
-    pub fn new(
-        instance: wgpu::Instance,
-        surface: Option<&wgpu::Surface<'_>>,
-        label: &str,
-    ) -> Result<Self, GpuError> {
+    pub fn new(instance: wgpu::Instance, surface: Option<&wgpu::Surface<'_>>, label: &str) -> Result<Self, GpuError> {
         let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::HighPerformance,
             compatible_surface: surface,
