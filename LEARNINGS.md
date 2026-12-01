@@ -160,6 +160,8 @@ In the jsdom test environment, `Uint8Array` comes from jsdom's realm and Node's 
 
 `Error.stack` reports positions in the code that ran, not in what it was generated from. TypeScript sketches run reformatted JavaScript, so the worker maps stack positions through the file's inline source map itself before reporting an error.
 
-## A packaged app does not need the Tauri CLI
+## Packaging with the Tauri CLI
 
-A Mac `.app` is a folder: `Contents/MacOS/<binary>`, `Contents/Info.plist`, `Contents/Resources/icon.icns`. With the interface compiled into the binary (feature `custom-protocol`), `sips`, `iconutil`, `plutil` and an ad-hoc `codesign` build it (`scripts/package.sh`). `open -n -W --env …` launches it through LaunchServices with a Finder-like environment, which is how the packaged app's smoke check proves the login-shell `PATH` lookup works.
+- The CLI finds `tauri.conf.json` by searching the directory it runs in; run from `app/ui` it finds no app at all, so `scripts/package.sh` runs it from `app/shell`. The build hook runs where its `cwd` says (`"../ui"`, relative to the config).
+- A release binary built without the embedded interface falls back to `devUrl` and works as long as the Vite dev server happens to run. Check a packaged build with the dev server stopped.
+- `open -n -W --env …` launches an app through LaunchServices with a Finder-like environment (a minimal `PATH`), which is how the packaged app's smoke check proves the login-shell `PATH` lookup works.

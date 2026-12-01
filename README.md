@@ -38,7 +38,7 @@ A release build with the interface bundled into the app:
 scripts/run.sh
 ```
 
-The Mac app bundle, `target/release/bundle/macos/Sim Lab.app` (add `--smoke` to open it the way Finder does and run the smoke check inside it; see [docs/packaged-app.md](docs/packaged-app.md)):
+The Mac app and a disk image, with the Tauri CLI: `target/release/bundle/macos/Sim Lab.app` and `target/release/bundle/dmg/` (add `--smoke` to open the app the way Finder does and run the smoke check inside it; see [docs/packaged-app.md](docs/packaged-app.md)):
 
 ```bash
 scripts/package.sh

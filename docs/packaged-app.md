@@ -1,6 +1,11 @@
 # The packaged app
 
-`scripts/package.sh` builds `target/release/bundle/macos/Sim Lab.app`: the release binary with the interface built into it, an `Info.plist`, an icon set, and an ad-hoc signature. It uses only cargo, pnpm and tools that ship with macOS. The app reads its library from this checkout's `experiments/` folder (the path is compiled in), so it is for the Mac it was built on.
+`scripts/package.sh` builds the app with the Tauri CLI (`@tauri-apps/cli`, a dev dependency of `app/ui`, run from `app/shell` where it finds `tauri.conf.json`):
+
+- `target/release/bundle/macos/Sim Lab.app`
+- `target/release/bundle/dmg/Sim Lab_<version>_<arch>.dmg` (the app and an Applications link)
+
+The CLI builds the interface first (`build.beforeBuildCommand`), builds the release binary with the interface inside it, and bundles it with the icons in `app/shell/icons` (made from `icon.png` with `tauri icon`, keeping only the Mac sizes). It signs ad hoc (`bundle.macOS.signingIdentity: "-"`) and skips notarization. The app reads its library from this checkout's `experiments/` folder (the path is compiled in), so it is for the Mac it was built on.
 
 ## Automated check
 
@@ -8,9 +13,9 @@
 scripts/package.sh --smoke
 ```
 
-builds the bundle, opens it through LaunchServices the way Finder does (`open -n`, so the app gets the minimal environment a Finder launch gets, not the terminal's), runs the smoke check inside it and prints each result. Because it is a LaunchServices launch, it covers what most often breaks in a packaged app:
+builds the bundles, opens the app through LaunchServices the way Finder does (`open -n`, so the app gets the minimal environment a Finder launch gets, not the terminal's), runs the smoke check inside it and prints each result. Because it is a LaunchServices launch, it covers what most often breaks in a packaged app:
 
-- the interface loads from inside the binary (no dev server);
+- the interface loads from inside the binary (stop the Vite dev server first to be sure: a binary built without it would quietly load from a running dev server);
 - `cargo`, `uv` and `ffmpeg` are found through the login shell's `PATH` (the seeds build, recording and video output work);
 - the native output pane lines up with the page (geometry and pixels), in one pane and in a comparison;
 - editing, captures, keys, web and TypeScript sketches, video output, native programs.
@@ -29,6 +34,5 @@ What the automated check cannot see. Run through it after changes to packaging, 
 
 ## Limits
 
-- Ad-hoc signed: it runs on the Mac that built it. Another Mac would need a Developer ID signature and notarization, which this script does not do.
+- Ad-hoc signed: it runs on the Mac that built it. Another Mac would need a Developer ID signature and notarization: set `bundle.macOS.signingIdentity` to the identity and provide the `APPLE_*` variables the CLI asks for.
 - The library path is compiled in. To point a Finder-launched app elsewhere, set `SIMLAB_EXPERIMENTS` for GUI apps (`launchctl setenv SIMLAB_EXPERIMENTS /path`) or open it with `open --env SIMLAB_EXPERIMENTS=/path "Sim Lab.app"`.
-- The official Tauri CLI (`tauri build`) would also produce the bundle (and a `.dmg`); it is not a dependency of this project.

@@ -129,7 +129,7 @@ Rust types the interface sees derive `ts_rs::TS`. `cargo test` writes them to `a
 - `scripts/check.sh [--smoke]`: all checks; `--smoke` also runs the desktop app's smoke check.
 - `pnpm --dir app/ui dev`: the interface in a browser against the mock core (`src/core/mock.ts`), which records calls on `window.__simlabMock` for Playwright. `__simlabMock.touch(experiment, algorithm, file, text)` changes a file as another editor would; a shader containing `#error` fails to compile.
 - `cargo run -q -p simlab-core --bin simlab-new -- templates`: lists the scaffold's templates (see README.md for creating experiments and algorithms).
-- `scripts/package.sh [--smoke]`: the Mac app bundle, assembled with macOS's own tools (no Tauri CLI); `--smoke` opens it through LaunchServices and runs the smoke check inside it. Manual checklist: [docs/packaged-app.md](docs/packaged-app.md).
+- `scripts/package.sh [--smoke]`: the `.app` and `.dmg`, built by the Tauri CLI (`app/ui`'s dev dependency, run from `app/shell`); `--smoke` opens the app through LaunchServices and runs the smoke check inside it. Manual checklist: [docs/packaged-app.md](docs/packaged-app.md).
 - Every experiment and algorithm folder has a `README.md` explainer (rule in CLAUDE.md; the scaffold writes a stub).
 - Vite allows one dev server per project; Playwright reuses a running one.
 - Reference images and thumbnails: see README.md, Tests.
