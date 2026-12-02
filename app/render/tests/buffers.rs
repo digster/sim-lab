@@ -4,7 +4,7 @@
 
 use simlab::gpu::Gpu;
 use simlab_core::params::{ParamValue, ParamValues};
-use simlab_core::{BufferFilter, BufferFormat, BufferOptions, BufferWrap, ParamSpec, ResetOn, ShaderOptions, Steps};
+use simlab_core::{BufferFilter, BufferFormat, BufferOptions, BufferWrap, ParamSpec, ShaderOptions, Steps};
 use simlab_render::{
     COLOR_FORMAT, CompileError, FrameInputs, Image, OffscreenTarget, Pointer, ShaderAlgorithm, SourceText,
 };
@@ -310,7 +310,7 @@ fn steps_follow_a_parameter_and_changes_can_start_over() {
     ];
     let mut opts = options(vec![buffer("count", Some("count.frag"))], 1);
     opts.steps = Some(Steps::Param("speed".into()));
-    opts.reset_on = vec![ResetOn::Params, ResetOn::Camera];
+    opts.reset_on = vec!["params".into(), "camera".into()];
     let mut alg = compile(
         &gpu,
         &[src("count.frag", COUNT), src("image.frag", SHOW_COUNT)],
@@ -347,6 +347,48 @@ fn steps_follow_a_parameter_and_changes_can_start_over() {
     values.insert("speed".into(), ParamValue::Number(0.0));
     alg.set_params(&gpu.queue, &values);
     assert_eq!(count_of(&frame(&gpu, &mut alg, size, 4, None)), 1.0);
+}
+
+#[test]
+fn only_the_named_parameters_start_over() {
+    let gpu = gpu();
+    let float = |name: &str| ParamSpec::Float {
+        name: name.into(),
+        label: None,
+        min: 0.0,
+        max: 4.0,
+        default: 1.0,
+        step: None,
+    };
+    let mut opts = options(vec![buffer("count", Some("count.frag"))], 2);
+    opts.reset_on = vec!["light".into()];
+    let mut alg = compile(
+        &gpu,
+        &[src("count.frag", COUNT), src("image.frag", SHOW_COUNT)],
+        &[float("light"), float("exposure")],
+        &opts,
+    )
+    .unwrap();
+    let size = (8, 8);
+    assert_eq!(count_of(&frame(&gpu, &mut alg, size, 1, None)), 2.0);
+    let mut values = ParamValues::new();
+    values.insert("exposure".into(), ParamValue::Number(2.0));
+    alg.set_params(&gpu.queue, &values);
+    assert_eq!(
+        count_of(&frame(&gpu, &mut alg, size, 2, None)),
+        4.0,
+        "exposure only changes the display"
+    );
+    values.insert("light".into(), ParamValue::Number(3.0));
+    alg.set_params(&gpu.queue, &values);
+    assert_eq!(
+        count_of(&frame(&gpu, &mut alg, size, 3, None)),
+        2.0,
+        "light starts over"
+    );
+    // The camera is not listed: moving it carries on.
+    alg.drag(5.0, 0.0, 1.0, size);
+    assert_eq!(count_of(&frame(&gpu, &mut alg, size, 4, None)), 4.0);
 }
 
 #[test]

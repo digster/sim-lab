@@ -43,7 +43,7 @@ files = ["velocity.frag", "pressure.frag", "image.frag"]
 
 [shader]
 steps = 4                 # buffer passes run 4 times per displayed frame; or the name of an int parameter
-reset_on = ["params"]     # also start over when a parameter changes ("camera": when the view moves)
+reset_on = ["params"]     # also start over when a parameter changes; or "camera", or parameter names
 
 [[shader.buffers]]
 name = "velocity"         # sampled as `velocity` in every pass
@@ -76,7 +76,7 @@ A pass's `iResolution` is its buffer's size, and `iMouse` is the pointer in its 
 - In the image pass, sample by coordinates in 0..1 rather than `texelFetch`: snapshots and recordings draw the image at their own size, while the buffers keep the pane's.
 - `texture` (and WGSL's `textureSample`) need uniform control flow; inside branches and loops, use `textureLod` or `texelFetch` (`textureSampleLevel`, `textureLoad`).
 
-**Starting over.** The buffers are cleared (to zero) and `iStep` goes back to 0 when the algorithm opens or restarts (**Restart**), when a save re-runs it, when the pane changes size (pane-sized buffers only; fixed sizes keep their state), and on what `reset_on` lists: `"params"` (any change except to the `steps` parameter itself) or `"camera"` (orbit, zoom, pan). After a reset one step runs even while paused, so the image is never empty. Snapshots and recordings never step or reset anything: they redraw the moment shown.
+**Starting over.** The buffers are cleared (to zero) and `iStep` goes back to 0 when the algorithm opens or restarts (**Restart**), when a save re-runs it, when the pane changes size (pane-sized buffers only; fixed sizes keep their state), and on what `reset_on` lists: `"params"` (any change except to the `steps` parameter itself), `"camera"` (orbit, zoom, pan), or the names of particular parameters (`reset_on = ["camera", "bounces"]` restarts a path tracer when its bounces change, but not its exposure). After a reset one step runs even while paused, so the image is never empty. Snapshots and recordings never step or reset anything: they redraw the moment shown.
 
 **Speed.** `steps` runs per displayed frame, so a simulation runs faster on a 120 Hz display than at 60 Hz; tie motion to the step count, not to `iTime`, when that matters. `steps = "speed"` names an `int` parameter (between 0 and 64): 0 holds the simulation still while the image keeps drawing.
 

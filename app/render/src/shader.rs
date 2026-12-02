@@ -26,8 +26,9 @@ use std::collections::HashMap;
 use std::fmt;
 
 use simlab_core::manifest::{MAX_BUFFER_SIDE, MAX_STEPS};
+use simlab_core::manifest::{RESET_ON_CAMERA, RESET_ON_PARAMS};
 use simlab_core::params::{ParamValue, ParamValues, resolve};
-use simlab_core::{BufferFilter, BufferFormat, BufferOptions, BufferWrap, ParamSpec, ResetOn, ShaderOptions, Steps};
+use simlab_core::{BufferFilter, BufferFormat, BufferOptions, BufferWrap, ParamSpec, ShaderOptions, Steps};
 use wgpu::naga;
 
 use crate::frame::{FrameInputs, FrameUniforms, OrbitCamera, PlaneView, Pointer};
@@ -439,7 +440,10 @@ pub struct ShaderAlgorithm {
     stride: u64,
     steps: Steps,
     reset_on_camera: bool,
+    /// Any parameter change (but the `steps` one) starts over.
     reset_on_params: bool,
+    /// These parameters' changes start over.
+    reset_on_names: Vec<String>,
     /// Steps run since the buffers were last cleared (`iStep`).
     step: u32,
     /// Steps the next `encode` runs, planned by `update`.
@@ -737,8 +741,14 @@ impl ShaderAlgorithm {
             texture_groups: HashMap::new(),
             stride,
             steps: options.steps.clone().unwrap_or(Steps::Count(1)),
-            reset_on_camera: options.reset_on.contains(&ResetOn::Camera),
-            reset_on_params: options.reset_on.contains(&ResetOn::Params),
+            reset_on_camera: options.reset_on.iter().any(|r| r == RESET_ON_CAMERA),
+            reset_on_params: options.reset_on.iter().any(|r| r == RESET_ON_PARAMS),
+            reset_on_names: options
+                .reset_on
+                .iter()
+                .filter(|r| *r != RESET_ON_CAMERA && *r != RESET_ON_PARAMS)
+                .cloned()
+                .collect(),
             step: 0,
             pending: 0,
             clear: false,
@@ -801,18 +811,18 @@ impl ShaderAlgorithm {
     pub fn set_params(&mut self, queue: &wgpu::Queue, values: &ParamValues) {
         queue.write_buffer(&self.params_buffer, 0, &self.layout.pack(values));
         let values = resolve(&self.params, values);
-        if self.reset_on_params {
-            // A speed control (the `steps` parameter) never starts over.
-            let speed = match &self.steps {
-                Steps::Param(name) => Some(name.as_str()),
-                Steps::Count(_) => None,
-            };
-            if values
-                .iter()
-                .any(|(name, v)| Some(name.as_str()) != speed && self.values.get(name) != Some(v))
-            {
-                self.reset_requested = true;
-            }
+        // A speed control (the `steps` parameter) never starts over unless
+        // it is named on its own.
+        let speed = match &self.steps {
+            Steps::Param(name) => Some(name.as_str()),
+            Steps::Count(_) => None,
+        };
+        let restarts = values.iter().any(|(name, v)| {
+            self.values.get(name) != Some(v)
+                && ((self.reset_on_params && Some(name.as_str()) != speed) || self.reset_on_names.contains(name))
+        });
+        if restarts {
+            self.reset_requested = true;
         }
         self.values = values;
     }

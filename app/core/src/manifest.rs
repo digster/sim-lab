@@ -195,9 +195,11 @@ pub struct ShaderOptions {
     #[ts(optional)]
     pub steps: Option<Steps>,
     /// What else clears the buffers and starts over, besides opening,
-    /// restarting, saving and (for pane-sized buffers) resizing.
+    /// restarting, saving and (for pane-sized buffers) resizing:
+    /// `"camera"` (the view moves), `"params"` (any parameter but the
+    /// `steps` one) or a parameter's name (that parameter changes).
     #[serde(default)]
-    pub reset_on: Vec<ResetOn>,
+    pub reset_on: Vec<String>,
 }
 
 /// `[[shader.buffers]]`: one off-screen image and the pass that draws it.
@@ -296,16 +298,9 @@ pub enum Steps {
     Param(String),
 }
 
-/// `[shader] reset_on`: changes that clear the buffers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "lowercase")]
-#[ts(export)]
-pub enum ResetOn {
-    /// Orbiting, zooming or panning the view (progressive renderers).
-    Camera,
-    /// Any parameter change.
-    Params,
-}
+/// `[shader] reset_on` entries other than parameter names.
+pub const RESET_ON_CAMERA: &str = "camera";
+pub const RESET_ON_PARAMS: &str = "params";
 
 /// The most steps (runs of every buffer pass) per displayed frame.
 pub const MAX_STEPS: u32 = 64;
@@ -846,6 +841,14 @@ impl AlgorithmManifest {
                 ));
             }
         }
+        for name in &options.reset_on {
+            if name != RESET_ON_CAMERA && name != RESET_ON_PARAMS && !self.params.iter().any(|p| p.name() == name) {
+                issues.push(Issue::error(
+                    "shader.reset_on",
+                    format!("\"{name}\" is not \"camera\", \"params\" or a parameter's name"),
+                ));
+            }
+        }
         match &options.steps {
             Some(Steps::Count(n)) if !(1..=MAX_STEPS).contains(n) => issues.push(Issue::error(
                 "shader.steps",
@@ -1220,7 +1223,7 @@ default = 8
         );
         let options = m.shader.as_ref().unwrap();
         assert_eq!(options.steps, Some(Steps::Param("speed".into())));
-        assert_eq!(options.reset_on, [ResetOn::Params]);
+        assert_eq!(options.reset_on, ["params"]);
         let state = &options.buffers[0];
         assert_eq!(
             (state.format, state.filter, state.wrap, state.repeat),
@@ -1263,6 +1266,7 @@ files = ["life.wgsl"]
 
 [shader]
 steps = "rate"
+reset_on = ["camera", "rate", "zoom"]
 
 [[shader.buffers]]
 name = "cells"
@@ -1289,6 +1293,15 @@ default = 0.5
             "{errs:?}"
         );
         assert!(errs.iter().any(|e| e.contains("\"rate\" must be an int")), "{errs:?}");
+        assert!(
+            errs.iter().any(|e| e.contains("\"zoom\" is not \"camera\"")),
+            "{errs:?}"
+        );
+        assert_eq!(
+            errs.iter().filter(|e| e.contains("reset_on")).count(),
+            1,
+            "camera and a parameter are fine: {errs:?}"
+        );
     }
 
     #[test]

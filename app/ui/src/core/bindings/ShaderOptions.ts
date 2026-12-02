@@ -2,7 +2,6 @@
 import type { BufferOptions } from "./BufferOptions";
 import type { CameraOptions } from "./CameraOptions";
 import type { PlaneOptions } from "./PlaneOptions";
-import type { ResetOn } from "./ResetOn";
 import type { Steps } from "./Steps";
 
 /**
@@ -43,6 +42,8 @@ buffers: Array<BufferOptions>,
 steps?: Steps, 
 /**
  * What else clears the buffers and starts over, besides opening,
- * restarting, saving and (for pane-sized buffers) resizing.
+ * restarting, saving and (for pane-sized buffers) resizing:
+ * `"camera"` (the view moves), `"params"` (any parameter but the
+ * `steps` one) or a parameter's name (that parameter changes).
  */
-reset_on: Array<ResetOn>, };
+reset_on: Array<string>, };
