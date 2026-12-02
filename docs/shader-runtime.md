@@ -13,12 +13,25 @@ Mesh mode can add a background drawn behind the mesh: in GLSL, name a `.frag` fi
 
 Drag in the pane to orbit the camera and scroll to zoom. Full-screen shaders can use the camera too (ray marchers); set its starting pose in `[shader] camera`.
 
+### Plane view (2D shaders)
+
+A full-screen shader that draws something flat (a fractal, a function plot) can ask for a plane view instead of the orbit camera: dragging then pans, and scrolling zooms around the pointer.
+
+```toml
+[shader]
+plane = { center = [-0.6, 0.0], height = 2.6 }   # the point at the pane's centre; plane units the pane's height spans
+```
+
+The shader turns a pixel into a plane point with `planePoint(fragCoord)` (GLSL) or `plane_point(position.xy)` (WGSL); the plane's y axis points up in both. One pixel is `planeHeight / iResolution.y` plane units across, handy for anti-aliasing. Re-running after an edit keeps the view. Plane points are 32-bit floats, so zooming stops being sharp below a height of about 1e-4 around points of size 1.
+
+
 ```toml
 [shader]
 grid = 400          # mesh mode: vertices per side
 size = 400.0        # mesh mode: plane size in world units
 background = "sky.frag"
 camera = { distance = 34.0, yaw = 30.0, pitch = 16.0, target = [0.0, 0.0, 0.0], fov = 50.0 }
+# plane = { center = [0.0, 0.0], height = 2.0 }   # full-screen only: pan and zoom instead of orbiting
 ```
 
 ## Several files
@@ -54,6 +67,8 @@ They show as `shared/scene.glsl` tabs in the code pane, and saving one (in the a
 | `cameraPosition` | `vec3` | The camera in world space |
 | `position`, `uv` | `in vec3`, `in vec2` | Vertex shaders (mesh mode): the grid point and its 0..1 coordinates |
 | `keyDown(code)` | `bool` | Whether a key is held (see [Keys](#keys)) |
+| `planePoint(pixel)` | `vec2` | The plane point under a pixel (bottom-left origin, like `fragCoord` and `iMouse.xy`); see [Plane view](#plane-view-2d-shaders) |
+| `planeCenter`, `planeHeight` | `vec2`, `float` | The plane view: its centre, and the plane units the height spans |
 | `KEY_LEFT`, `KEY_UP`, `KEY_RIGHT`, `KEY_DOWN`, `KEY_SPACE`, `KEY_ENTER`, `KEY_SHIFT` | `int` | Key codes |
 | each parameter | see below | By its `name` from `[[params]]` |
 
@@ -69,6 +84,8 @@ They show as `shared/scene.glsl` tabs in the code pane, and saving one (in the a
 | `frame.view`, `frame.projection`, `frame.view_projection`, `frame.inverse_view_projection` | The orbit camera |
 | `frame.camera` | Camera position (xyz) |
 | `key_down(code)`, `KEY_LEFT`, … | Whether a key is held (`u32` codes; see [Keys](#keys)) |
+| `plane_point(pixel)` | The plane point under a pixel (top-left origin, like `position.xy` and `frame.mouse.xy`) |
+| `frame.plane` | The plane view: centre x, y, and the plane units the height spans |
 | `params.<name>` | Each parameter |
 | `VertexInput` | Mesh mode: `@location(0) position`, `@location(1) uv` |
 

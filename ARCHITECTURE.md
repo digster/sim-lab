@@ -134,7 +134,9 @@ Opens compile on worker threads, so a slow compile could finish after a newer op
 
 ## The shader runtime (`app/render/src/shader.rs`)
 
-Compilation goes through naga directly (wgpu's `glsl` and `naga-ir` features) so errors carry a location, mapped back past the prelude into the user's file. Pipeline creation runs in a wgpu error scope, so interface mismatches become errors, not panics (devices also log uncaptured errors instead of panicking). The prelude (`prelude.rs`) declares a 320-byte frame block (`frame.rs`) and a params block laid out by `params.rs` with the std140/WGSL rules both languages share. Modes, names and conventions: [docs/shader-runtime.md](docs/shader-runtime.md).
+Pointer input reaches a shader through two methods, `ShaderAlgorithm::drag` and `wheel`: they orbit the camera (`OrbitCamera`), or, with `[shader] plane` in full-screen mode, pan and zoom a `PlaneView` around the pointer (both in `frame.rs`; the plane is in the frame block, read by `planePoint` / `plane_point`). The compositor passes drawable pixels and the layer's size; `keep_view` carries both views over a re-run. `OpenResult.pan` tells the interface which hint to show.
+
+Compilation goes through naga directly (wgpu's `glsl` and `naga-ir` features) so errors carry a location, mapped back past the prelude into the user's file. Pipeline creation runs in a wgpu error scope, so interface mismatches become errors, not panics (devices also log uncaptured errors instead of panicking). The prelude (`prelude.rs`) declares a 352-byte frame block (`frame.rs`) and a params block laid out by `params.rs` with the std140/WGSL rules both languages share. Modes, names and conventions: [docs/shader-runtime.md](docs/shader-runtime.md).
 
 ## Data flow
 

@@ -34,6 +34,7 @@ pub mod watch;
 pub use issue::{Issue, Severity};
 pub use library::{Algorithm, Experiment, Library, LibraryError};
 pub use manifest::{
-    AlgorithmManifest, CameraOptions, ExperimentManifest, Motion, Output, ParamSpec, Runtime, ShaderOptions,
+    AlgorithmManifest, CameraOptions, ExperimentManifest, Motion, Output, ParamSpec, PlaneOptions, Preset, Runtime,
+    ShaderOptions,
 };
 pub use params::{ParamValue, ParamValues};

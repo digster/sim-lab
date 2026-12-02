@@ -184,6 +184,49 @@ fn wgsl_files_join_into_one_module() {
 }
 
 #[test]
+fn plane_view_pans_and_zooms_around_the_pointer() {
+    let gpu = gpu();
+    // White where the plane point's x is positive: the boundary is x = 0.
+    let glsl =
+        "void main() {\n    float x = planePoint(fragCoord).x;\n    fragColor = vec4(vec3(step(0.0, x)), 1.0);\n}\n";
+    let wgsl = "@fragment\nfn fs_main(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> {\n    return vec4<f32>(vec3<f32>(step(0.0, plane_point(p.xy).x)), 1.0);\n}\n";
+    let options = ShaderOptions {
+        plane: Some(simlab_core::PlaneOptions {
+            center: [0.0, 0.0],
+            height: 2.0,
+        }),
+        ..ShaderOptions::default()
+    };
+    for file in [src("half.frag", glsl), src("half.wgsl", wgsl)] {
+        let mut alg = ShaderAlgorithm::compile(&gpu.device, COLOR_FORMAT, &[file], &[], &options).expect("compiles");
+        let size = (64, 32);
+        let white = |img: &Image, x: u32| img.pixel(x, 16).unwrap()[0] > 128;
+        let img = render(&gpu, &mut alg, size, &ParamValues::new());
+        assert!(!white(&img, 30) && white(&img, 34), "the boundary starts at the centre");
+
+        // Drag right by 16 pixels: the plane moves with the pointer.
+        alg.drag(16.0, 0.0, 2.0, size);
+        let img = render(&gpu, &mut alg, size, &ParamValues::new());
+        assert!(!white(&img, 46) && white(&img, 50), "the boundary followed the drag");
+
+        // Zoom in around the boundary itself: it stays where it is.
+        alg.wheel(-400.0, 48.0, 16.0, size);
+        let img = render(&gpu, &mut alg, size, &ParamValues::new());
+        assert!(
+            !white(&img, 46) && white(&img, 50),
+            "zooming kept the point under the pointer"
+        );
+        assert!(alg.plane.as_ref().unwrap().height < 1.0);
+    }
+
+    // Without [shader] plane, dragging orbits as before.
+    let mut orbit = compile(&gpu, &[src("o.frag", glsl)], &[]).expect("compiles");
+    let yaw = orbit.camera.yaw;
+    orbit.drag(20.0, 0.0, 2.0, (64, 32));
+    assert!(orbit.plane.is_none() && orbit.camera.yaw != yaw);
+}
+
+#[test]
 fn wgsl_without_fs_main_is_explained() {
     let gpu = gpu();
     let err = compile(&gpu, &[src("a.wgsl", "fn helper() -> f32 { return 1.0; }\n")], &[])

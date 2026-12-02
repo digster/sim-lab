@@ -179,6 +179,32 @@ pub struct ShaderOptions {
     #[serde(default)]
     #[ts(optional)]
     pub background: Option<String>,
+    /// Full-screen shaders: a flat view of a plane that dragging pans and
+    /// the wheel zooms (around the pointer), instead of an orbit camera.
+    #[serde(default)]
+    #[ts(optional)]
+    pub plane: Option<PlaneOptions>,
+}
+
+/// `[shader] plane`: the starting view of a flat, pannable plane. Shaders
+/// map a pixel to a point on it with `planePoint` / `plane_point`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields, default)]
+#[ts(export)]
+pub struct PlaneOptions {
+    /// The plane point at the centre of the pane.
+    pub center: [f32; 2],
+    /// How many plane units the pane's height spans (smaller is closer).
+    pub height: f32,
+}
+
+impl Default for PlaneOptions {
+    fn default() -> Self {
+        Self {
+            center: [0.0, 0.0],
+            height: 2.0,
+        }
+    }
 }
 
 impl ShaderOptions {
@@ -197,6 +223,7 @@ impl Default for ShaderOptions {
             size: Self::default_size(),
             camera: CameraOptions::default(),
             background: None,
+            plane: None,
         }
     }
 }
@@ -405,6 +432,20 @@ impl AlgorithmManifest {
         }
         if !(1.0..=170.0).contains(&camera.fov) {
             issues.push(Issue::error("shader.camera.fov", "must be between 1 and 170 degrees"));
+        }
+        if let Some(plane) = &options.plane {
+            if !(plane.height.is_finite() && plane.height > 0.0) {
+                issues.push(Issue::error("shader.plane.height", "must be positive"));
+            }
+            if !plane.center.iter().all(|c| c.is_finite()) {
+                issues.push(Issue::error("shader.plane.center", "must be two finite numbers"));
+            }
+            if options.background.is_some() {
+                issues.push(Issue::warning(
+                    "shader.plane",
+                    "a plane view is for full-screen shaders; mesh mode orbits its camera",
+                ));
+            }
         }
         if let Some(background) = &options.background {
             if !self.files.contains(background) {

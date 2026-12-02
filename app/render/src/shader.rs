@@ -22,7 +22,7 @@ use simlab_core::ShaderOptions;
 use simlab_core::params::ParamValues;
 use wgpu::naga;
 
-use crate::frame::{FrameInputs, FrameUniforms, OrbitCamera};
+use crate::frame::{FrameInputs, FrameUniforms, OrbitCamera, PlaneView};
 use crate::mesh::GridMesh;
 use crate::params::ParamsLayout;
 use crate::prelude::{self, GlslStage, Prelude};
@@ -280,6 +280,10 @@ pub struct ShaderAlgorithm {
     /// would reallocate on every switch.
     depth: Vec<DepthTarget>,
     pub camera: OrbitCamera,
+    /// `[shader] plane` in full-screen mode: pointer input pans and zooms
+    /// this instead of orbiting the camera. Shaders without it still see a
+    /// default view (centre 0, height 2).
+    pub plane: Option<PlaneView>,
 }
 
 /// How many depth buffers of different sizes are kept.
@@ -444,7 +448,36 @@ impl ShaderAlgorithm {
             mesh,
             depth: Vec::new(),
             camera: OrbitCamera::new(&options.camera),
+            plane: options.plane.as_ref().filter(|_| !mesh_mode).map(PlaneView::new),
         })
+    }
+
+    /// A pointer drag of (`dx`, `dy`) pixels on a target of `size`: pans
+    /// the plane view, or orbits the camera (by points, so `pixel_ratio`
+    /// keeps the speed the same on any display).
+    pub fn drag(&mut self, dx: f32, dy: f32, pixel_ratio: f32, size: (u32, u32)) {
+        match &mut self.plane {
+            Some(plane) => plane.pan(dx, dy, size),
+            None => self.camera.drag(dx / pixel_ratio, dy / pixel_ratio),
+        }
+    }
+
+    /// A wheel `delta` at pixel (`x`, `y`): zooms the plane view around the
+    /// pointer, or the orbit camera towards its target.
+    pub fn wheel(&mut self, delta: f32, x: f32, y: f32, size: (u32, u32)) {
+        match &mut self.plane {
+            Some(plane) => plane.zoom_at(delta, x, y, size),
+            None => self.camera.zoom(delta),
+        }
+    }
+
+    /// Carries the view over from the version this one replaces (a re-run
+    /// after an edit): the camera, and the plane view if both have one.
+    pub fn keep_view(&mut self, previous: &ShaderAlgorithm) {
+        self.camera = previous.camera.clone();
+        if let (Some(plane), Some(old)) = (&mut self.plane, &previous.plane) {
+            *plane = old.clone();
+        }
     }
 
     /// True when drawing a grid mesh with the orbit camera.
@@ -458,7 +491,8 @@ impl ShaderAlgorithm {
 
     /// Uploads this frame's time, size, pointer and camera.
     pub fn update(&self, queue: &wgpu::Queue, inputs: &FrameInputs) {
-        let uniforms = FrameUniforms::new(inputs, &self.camera);
+        let plane = self.plane.clone().unwrap_or_default();
+        let uniforms = FrameUniforms::new(inputs, &self.camera, &plane);
         queue.write_buffer(&self.frame_buffer, 0, bytemuck::bytes_of(&uniforms));
     }
 

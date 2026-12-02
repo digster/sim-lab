@@ -39,7 +39,7 @@ experiments/fractals/
 | `build`, `run` | native | Commands run in the folder. |
 | `params` | | `[[params]]` tables: the controls under the output. |
 | `presets` | | `[[presets]]` tables: named sets of parameter values. |
-| `shader` | | `[shader]`: options of the shader runtime ([docs](shader-runtime.md)). |
+| `shader` | | `[shader]`: options of the shader runtime: mesh `grid` and `size`, orbit `camera`, `background`, a 2D `plane` view ([docs](shader-runtime.md)). |
 | `tags` | | Searchable, like the experiment's. |
 | `order` | | Sort key within the experiment (lower first, then by title). |
 | `thumbnail` | | Image file; default `thumbnail.png` (or `.jpg`, `.webp`). The camera button in the output pane makes one. |

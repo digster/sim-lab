@@ -96,6 +96,7 @@ pub fn glsl(stage: GlslStage, params: &ParamsLayout, files: &[UserFile<'_>]) -> 
          \x20   mat4 inverseViewProjection;\n\
          \x20   vec4 _simlab_camera;\n\
          \x20   uvec4 _simlab_keys;\n\
+         \x20   vec4 _simlab_plane;\n\
          };\n",
     );
     text.push_str("layout(set = 0, binding = 1, std140) uniform SimLabParams {\n");
@@ -112,7 +113,10 @@ pub fn glsl(stage: GlslStage, params: &ParamsLayout, files: &[UserFile<'_>]) -> 
          #define cameraPosition _simlab_camera.xyz\n\
          bool keyDown(int code) { return code >= 0 && code < 128 && (_simlab_keys[code >> 5] & (1u << uint(code & 31))) != 0u; }\n\
          const int KEY_SPACE = 32; const int KEY_ENTER = 13; const int KEY_SHIFT = 16;\n\
-         const int KEY_LEFT = 37; const int KEY_UP = 38; const int KEY_RIGHT = 39; const int KEY_DOWN = 40;\n",
+         const int KEY_LEFT = 37; const int KEY_UP = 38; const int KEY_RIGHT = 39; const int KEY_DOWN = 40;\n\
+         #define planeCenter _simlab_plane.xy\n\
+         #define planeHeight _simlab_plane.z\n\
+         vec2 planePoint(vec2 pixel) { return _simlab_plane.xy + (pixel - 0.5 * _simlab_resolution.xy) / _simlab_resolution.y * _simlab_plane.z; }\n",
     );
     match stage {
         GlslStage::Fragment => text.push_str(
@@ -141,9 +145,11 @@ pub fn wgsl(params: &ParamsLayout, files: &[UserFile<'_>]) -> Prelude {
          \x20   inverse_view_projection: mat4x4<f32>,\n\
          \x20   camera: vec4<f32>,\n\
          \x20   keys: vec4<u32>,\n\
+         \x20   plane: vec4<f32>,\n\
          }\n\
          @group(0) @binding(0) var<uniform> frame: SimLabFrame;\n\
          fn key_down(code: u32) -> bool { return code < 128u && (frame.keys[code >> 5u] & (1u << (code & 31u))) != 0u; }\n\
+         fn plane_point(pixel: vec2<f32>) -> vec2<f32> { let r = frame.resolution.xy; return frame.plane.xy + vec2<f32>(pixel.x - 0.5 * r.x, 0.5 * r.y - pixel.y) / r.y * frame.plane.z; }\n\
          const KEY_SPACE: u32 = 32u; const KEY_ENTER: u32 = 13u; const KEY_SHIFT: u32 = 16u;\n\
          const KEY_LEFT: u32 = 37u; const KEY_UP: u32 = 38u; const KEY_RIGHT: u32 = 39u; const KEY_DOWN: u32 = 40u;\n\
          struct SimLabParams {\n",

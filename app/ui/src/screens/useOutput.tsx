@@ -103,7 +103,8 @@ export function useOutput(
           setWebPaused(false);
         },
         (error: unknown) =>
-          seq === openSeq.current && setOpen({ running: false, message: String(error), camera: false }),
+          seq === openSeq.current &&
+          setOpen({ running: false, message: String(error), camera: false, pan: false }),
       );
     },
     [core, slot, experimentId, algorithmId],
