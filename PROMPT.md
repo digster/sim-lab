@@ -48,3 +48,7 @@
 ## 2026-12-01 (cloud session: planning new experiments)
 
 - Plan on adding some cool experiments in our app. I am guessing we mostly wouldn't have to rebuild the app, but warn me in case we do (since they will just be added in the experiments folder). Let me know once the plan is done, I'll give the go ahead.
+
+## 2026-12-02 (same cloud session)
+
+- (Screenshot of the plan's "Rebuild" section, which listed what the plan avoided so the app need not be rebuilt.) Please don't limit your plan based on this. We are okay with the rebuild if required. I was just inquiring.
