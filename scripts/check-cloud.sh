@@ -43,6 +43,9 @@ CC_aarch64_apple_darwin=clang \
 echo "== Python SDK"
 (cd sdk/python && uv run --quiet pytest -q)
 
+echo "== Experiments' own tests"
+node --experimental-strip-types --no-warnings experiments/grid-pathfinding/tests/paths.test.mjs
+
 echo "== Interface: lint, types, unit tests, end-to-end"
 pnpm --dir app/ui install --frozen-lockfile
 pnpm --dir app/ui lint

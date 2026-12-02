@@ -1,0 +1,65 @@
+title = "Dijkstra"
+description = "Uniform-cost search: expand the cell closest to the start, again and again, until the goal comes out. It knows nothing about where the goal is, so it floods outwards evenly in every direction, and always finds a shortest path."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "../shared/grid.ts"]
+tags = ["shortest path", "uninformed"]
+order = 1
+
+[[params]]
+name = "map"
+label = "Map"
+type = "choice"
+options = ["Scattered blocks", "Random walls", "Maze", "Rooms", "Empty"]
+default = "Scattered blocks"
+
+[[params]]
+name = "seed"
+label = "Map seed"
+type = "int"
+min = 1
+max = 999
+default = 7
+
+[[params]]
+name = "diagonal"
+label = "Diagonal moves"
+type = "bool"
+default = true
+
+# Not used by this algorithm; kept so the parameters match its siblings'.
+[[params]]
+name = "heuristic"
+label = "Heuristic (unused here)"
+type = "choice"
+options = ["Octile", "Manhattan", "Euclidean", "Zero"]
+default = "Octile"
+
+[[params]]
+name = "speed"
+label = "Steps per frame"
+type = "int"
+min = 1
+max = 400
+default = 12
+
+[[params]]
+name = "cellSize"
+label = "Cell size (points)"
+type = "int"
+min = 6
+max = 40
+default = 14
+
+[[presets]]
+name = "Maze"
+values = { map = "Maze", cellSize = 12 }
+
+[[presets]]
+name = "Open field"
+values = { map = "Empty" }
+
+[[presets]]
+name = "Rooms"
+values = { map = "Rooms" }
