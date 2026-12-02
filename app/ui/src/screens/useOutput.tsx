@@ -25,6 +25,7 @@ import type {
   Slot,
 } from "../core/api";
 import type { ParamSpec } from "../core/bindings/ParamSpec";
+import type { Preset } from "../core/bindings/Preset";
 import { defaultParams, keepParams } from "../lib/format";
 import { type AsyncState, useAsync } from "../lib/useAsync";
 import type { RunnerEvents, WebRunner } from "../web/runner";
@@ -43,6 +44,9 @@ export interface Output {
   web: boolean;
   webError: string | null;
   changeParam(name: string, value: ParamValue): void;
+  /** The algorithm's presets, and applying one (the values it names). */
+  presets: Preset[];
+  applyPreset(values: ParamValues): void;
   resetParams(): void;
   setPaused(paused: boolean): void;
   restart(): void;
@@ -99,7 +103,8 @@ export function useOutput(
           setWebPaused(false);
         },
         (error: unknown) =>
-          seq === openSeq.current && setOpen({ running: false, message: String(error), camera: false }),
+          seq === openSeq.current &&
+          setOpen({ running: false, message: String(error), camera: false, pan: false }),
       );
     },
     [core, slot, experimentId, algorithmId],
@@ -185,6 +190,12 @@ export function useOutput(
     webError,
     changeParam: (name, value) => {
       const next = { ...values, [name]: value };
+      setValues(next);
+      pushParams(next);
+    },
+    presets: detail.data?.presets ?? [],
+    applyPreset: (preset) => {
+      const next = { ...values, ...preset };
       setValues(next);
       pushParams(next);
     },

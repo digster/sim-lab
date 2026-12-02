@@ -1,0 +1,4 @@
+title = "Grid Pathfinding"
+description = "Four searches for the shortest route across a grid of walls, animated cell by cell: Dijkstra's even flood, A*'s aim at the goal, greedy best-first's dash, and Jump Point Search skipping whole corridors. Same maps, same controls, very different amounts of work. Draw walls and drag the endpoints."
+tags = ["algorithms", "search", "graphs"]
+cover = "a-star"

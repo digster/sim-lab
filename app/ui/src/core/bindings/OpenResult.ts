@@ -9,10 +9,15 @@ export type OpenResult = { running: boolean,
  */
 message?: string, 
 /**
- * True when dragging orbits a camera (mesh shaders, or a `[shader]`
- * camera).
+ * True when dragging moves the view: orbits a camera (mesh shaders, or
+ * a `[shader]` camera) or pans a plane (`[shader] plane`).
  */
 camera: boolean, 
+/**
+ * True when dragging pans and the wheel zooms a flat plane view
+ * (`[shader] plane`) rather than orbiting.
+ */
+pan: boolean, 
 /**
  * For a `web` algorithm: the module its sketch starts from.
  */

@@ -25,7 +25,7 @@ builds the bundles, opens the app through LaunchServices the way Finder does (`o
 What the automated check cannot see. Run through it after changes to packaging, the window, or process handling.
 
 1. **Finder launch.** Double-click `Sim Lab.app` in Finder. The Dock shows the Sim Lab icon, the menu bar says "Sim Lab", the window opens at 1440 × 900 on a dark background with no white flash.
-2. **Gallery.** The Water Rendering card shows its cover thumbnail; search and tags work.
+2. **Gallery.** All seven experiment cards show their cover thumbnails; search and tags work.
 3. **A native program from Finder.** Open Game-Style Water: the console shows `$ cargo build --release`, then it runs. (If it says `cargo` is not installed, the login shell's `PATH` was not found: see LEARNINGS.md, "Apps started from Finder have a minimal PATH".)
 4. **Quit while a program runs.** With FFT Ocean running, quit with ⌘Q. Then `pgrep -fl main.py` in a terminal prints nothing: the program's whole process group was stopped.
 5. **Show in Finder.** Save a snapshot; the notice's **Show in Finder** reveals it in `~/Pictures/Sim Lab`.

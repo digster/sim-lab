@@ -48,7 +48,40 @@ export function formatParam(spec: ParamSpec, value: ParamValue | undefined): str
       return v ? "On" : "Off";
     case "color":
       return String(v);
+    case "choice":
+      // The dropdown shows the option already.
+      return "";
   }
+}
+
+/** Whether a value equals what a preset sets (floats within rounding of their step). */
+function sameValue(spec: ParamSpec | undefined, a: ParamValue | undefined, b: ParamValue): boolean {
+  if (a === undefined) return false;
+  if (spec?.type === "float" && typeof a === "number" && typeof b === "number") {
+    const step = spec.step ?? (spec.max - spec.min) / 200;
+    return Math.abs(a - b) <= step / 2;
+  }
+  return a === b;
+}
+
+/** The first preset every one of whose values the current `values` hold; null for none. */
+export function activePreset(
+  specs: ParamSpec[],
+  presets: { name: string; values: { [key: string]: ParamValue | undefined } }[],
+  values: Record<string, ParamValue>,
+): string | null {
+  const match = presets.find((p) =>
+    Object.entries(p.values).every(
+      ([name, v]) =>
+        v !== undefined &&
+        sameValue(
+          specs.find((s) => s.name === name),
+          values[name],
+          v,
+        ),
+    ),
+  );
+  return match?.name ?? null;
 }
 
 /** Default values for every parameter. */
@@ -69,7 +102,9 @@ export function keepParams(
     specs.map((s) => {
       const old = previous[s.name];
       const same = old !== undefined && typeof old === typeof s.default;
-      return [s.name, same ? old : s.default];
+      // A choice keeps its option only while the manifest still offers it.
+      const offered = s.type !== "choice" || s.options.includes(String(old));
+      return [s.name, same && offered ? old : s.default];
     }),
   );
 }

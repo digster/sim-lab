@@ -1,0 +1,64 @@
+title = "Jump Point Search"
+description = "A* for uniform grids that skips symmetric paths: from each cell it jumps straight or diagonally until something interesting happens (a wall ends and opens a new direction), and only queues those jump points. Same shortest paths as A*, a fraction of the queue."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "../shared/grid.ts"]
+tags = ["shortest path", "informed", "symmetry breaking"]
+order = 4
+
+[[params]]
+name = "map"
+label = "Map"
+type = "choice"
+options = ["Scattered blocks", "Random walls", "Maze", "Rooms", "Empty"]
+default = "Scattered blocks"
+
+[[params]]
+name = "seed"
+label = "Map seed"
+type = "int"
+min = 1
+max = 999
+default = 7
+
+[[params]]
+name = "diagonal"
+label = "Diagonal moves"
+type = "bool"
+default = true
+
+[[params]]
+name = "heuristic"
+label = "Heuristic"
+type = "choice"
+options = ["Octile", "Manhattan", "Euclidean", "Zero"]
+default = "Octile"
+
+[[params]]
+name = "speed"
+label = "Steps per frame"
+type = "int"
+min = 1
+max = 400
+default = 12
+
+[[params]]
+name = "cellSize"
+label = "Cell size (points)"
+type = "int"
+min = 6
+max = 40
+default = 14
+
+[[presets]]
+name = "Maze"
+values = { map = "Maze", cellSize = 12 }
+
+[[presets]]
+name = "Open field"
+values = { map = "Empty" }
+
+[[presets]]
+name = "Rooms"
+values = { map = "Rooms" }

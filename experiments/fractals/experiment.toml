@@ -1,0 +1,4 @@
+title = "Fractals"
+description = "Shapes with detail at every scale: escape-time sets you can pan and zoom into, a 3D fractal found by its distance estimate, and the Buddhabrot's map of where escaping orbits go."
+tags = ["math", "graphics"]
+cover = "mandelbulb"

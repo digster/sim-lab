@@ -1,0 +1,74 @@
+title = "Next-Event Estimation"
+description = "Path tracing that, at every bounce, also aims a shadow ray at the light (next-event estimation) and blends the two ways of finding it with multiple importance sampling. The same picture as naive path tracing, with far less noise for the same number of samples."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["sample.frag", "../shared/cornell.glsl", "../shared/display.frag"]
+tags = ["monte carlo", "global illumination", "importance sampling"]
+order = 3
+
+[shader]
+camera = { distance = 3.5, pitch = 0.0, yaw = 0.0, target = [0.0, 1.0, 0.0], fov = 45.0 }
+steps = "samples"
+reset_on = ["camera", "lightSize", "bounces", "sampling"]
+
+# The running sum of every sample (rgb) and their count (a): 32-bit floats,
+# read texel by texel.
+[[shader.buffers]]
+name = "accum"
+file = "sample.frag"
+format = "rgba32float"
+filter = "nearest"
+
+[[params]]
+name = "samples"
+label = "Samples per frame"
+type = "int"
+min = 0
+max = 16
+default = 2
+
+[[params]]
+name = "lightSize"
+label = "Light size"
+type = "float"
+min = 0.06
+max = 1.6
+default = 0.5
+step = 0.01
+
+[[params]]
+name = "exposure"
+label = "Exposure"
+type = "float"
+min = 0.2
+max = 4.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "bounces"
+label = "Bounces"
+type = "int"
+min = 1
+max = 16
+default = 6
+
+[[params]]
+name = "sampling"
+label = "Finding the light"
+type = "choice"
+options = ["Both, weighted (MIS)", "Shadow rays only"]
+default = "Both, weighted (MIS)"
+
+[[presets]]
+name = "Small light"
+values = { lightSize = 0.12 }
+
+[[presets]]
+name = "Big light"
+values = { lightSize = 1.4 }
+
+[[presets]]
+name = "Without MIS"
+values = { sampling = "Shadow rays only", lightSize = 1.4 }

@@ -443,8 +443,23 @@ mod tests {
         assert!(!exit.success());
         std::thread::sleep(Duration::from_millis(100));
         // SAFETY: signal 0 only checks whether the process exists.
-        let alive = unsafe { libc::kill(child, 0) } == 0;
-        assert!(!alive, "the background child survived the stop");
+        let exists = unsafe { libc::kill(child, 0) } == 0;
+        assert!(!exists || is_zombie(child), "the background child survived the stop");
+    }
+
+    /// A process that was killed but not yet reaped. The orphaned child is
+    /// reparented to PID 1, which in some Linux containers never reaps, so it
+    /// stays a zombie there; `kill(pid, 0)` still finds it. macOS has no
+    /// `/proc`, and launchd reaps, so there this is always false.
+    fn is_zombie(pid: i32) -> bool {
+        std::fs::read_to_string(format!("/proc/{pid}/stat"))
+            .ok()
+            // The state follows the parenthesised command name: "pid (comm) Z ...".
+            .and_then(|stat| {
+                stat.rsplit_once(')')
+                    .map(|(_, rest)| rest.trim_start().starts_with('Z'))
+            })
+            .unwrap_or(false)
     }
 
     #[test]

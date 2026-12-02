@@ -33,7 +33,7 @@ import threading
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Iterator
 
-__all__ = ["Program", "FrameFile", "VideoWriter", "PointerEvent", "KeyEvent", "connect", "HEADER", "MAGIC"]
+__all__ = ["Program", "FrameFile", "VideoWriter", "PointerEvent", "KeyEvent", "connect", "encode_png", "HEADER", "MAGIC"]
 
 MAGIC = b"SLFR"
 VERSION = 1
@@ -184,6 +184,30 @@ class VideoWriter:
                 os.remove(self._partial)
 
 
+def encode_png(image: Any, width: int | None = None, height: int | None = None) -> bytes:
+    """An RGBA PNG of ``image``: a ``(height, width, 3 or 4)`` uint8 array, or
+    RGBA bytes with ``width`` and ``height``. Needs only the standard library
+    (zlib), so programs need not depend on Pillow."""
+    import struct as _struct
+    import zlib
+
+    shape = getattr(image, "shape", None)
+    if shape is not None:
+        height, width = int(shape[0]), int(shape[1])
+    if not width or not height:
+        raise ValueError("give the size of raw RGBA bytes")
+    data = bytes(_rgba_bytes(image, width, height))
+    stride = width * 4
+    # Each row starts with filter type 0 (none).
+    raw = b"".join(b"\x00" + data[y * stride : (y + 1) * stride] for y in range(height))
+
+    def chunk(kind: bytes, body: bytes) -> bytes:
+        return _struct.pack(">I", len(body)) + kind + body + _struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)
+
+    header = _struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b"")
+
+
 def _rgba_bytes(image: Any, width: int, height: int) -> bytes | memoryview:
     shape = getattr(image, "shape", None)
     if shape is not None:
@@ -231,6 +255,23 @@ class Program:
         if not out:
             raise RuntimeError("SIMLAB_OUT is not set: run this program from Sim Lab")
         return VideoWriter(os.path.join(out, name), width, height, fps)
+
+    def image(self, image: Any, name: str = "image.png") -> str:
+        """Shows a still (``output = "image"``): writes ``image`` (as for
+        ``FrameFile.write``) as a PNG into ``$SIMLAB_OUT``. The file is
+        written under another name and renamed, so the app never reads half
+        of it; writing the same name again replaces the picture (a program
+        that refines an image can call this as often as it likes). Returns
+        the path."""
+        out = os.environ.get("SIMLAB_OUT")
+        if not out:
+            raise RuntimeError("SIMLAB_OUT is not set: run this program from Sim Lab")
+        path = os.path.join(out, name)
+        partial = path + ".partial"
+        with open(partial, "wb") as f:
+            f.write(encode_png(image))
+        os.replace(partial, path)
+        return path
 
     def param(self, name: str, default: Any = None) -> Any:
         return self.params.get(name, default)

@@ -1,0 +1,53 @@
+title = "Lattice Boltzmann"
+description = "A fluid as populations of particles hopping between lattice nodes in nine directions and relaxing towards equilibrium when they collide (D2Q9, BGK). Flow past a cylinder sheds a Kármán vortex street; raise the Reynolds number and it turns turbulent. Drag to draw walls in the flow."
+language = "python"
+runtime = "native"
+output = "frames"
+build = "uv sync --quiet"
+run = "uv run --quiet python main.py"
+files = ["main.py", "pyproject.toml"]
+tags = ["mesoscopic", "kinetic", "vortex street"]
+order = 3
+
+[[params]]
+name = "reynolds"
+label = "Reynolds number"
+type = "float"
+min = 20.0
+max = 250.0
+default = 150.0
+step = 1.0
+
+[[params]]
+name = "obstacle"
+label = "Obstacle"
+type = "choice"
+options = ["Cylinder", "Flat plate", "Two cylinders", "None (draw your own)"]
+default = "Cylinder"
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["Vorticity", "Speed", "Smoke streaks"]
+default = "Vorticity"
+
+[[params]]
+name = "speed"
+label = "Steps per frame"
+type = "int"
+min = 1
+max = 30
+default = 8
+
+[[presets]]
+name = "Laminar (Re 30)"
+values = { reynolds = 30.0, obstacle = "Cylinder" }
+
+[[presets]]
+name = "Vortex street (Re 150)"
+values = { reynolds = 150.0, obstacle = "Cylinder" }
+
+[[presets]]
+name = "Flat plate"
+values = { reynolds = 200.0, obstacle = "Flat plate", show = "Smoke streaks" }

@@ -1,0 +1,4 @@
+title = "Pattern Formation"
+description = "Spots, stripes, mazes and moving creatures that arise from simple local rules: chemicals that react and spread, cells that count their neighbours, a continuous cellular automaton, and slime-mould agents following their own trails."
+tags = ["simulation", "biology", "emergence"]
+cover = "gray-scott"

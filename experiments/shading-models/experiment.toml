@@ -1,0 +1,4 @@
+title = "Shading Models"
+description = "How light leaves a surface: one ball, one light and one studio, lit by five models from classic Blinn-Phong to microfacet metals, brushed metal, car paint and soap-film iridescence. Compare them side by side with linked cameras."
+tags = ["graphics", "materials"]
+cover = "cook-torrance"

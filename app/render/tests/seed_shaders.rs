@@ -4,6 +4,13 @@
 //! A missing reference is written (and the test passes, saying so). After an
 //! intended visual change, refresh them all with
 //! `SIMLAB_UPDATE_REFERENCE=1 cargo test -p simlab-render --test seed_shaders`.
+//!
+//! References are Metal renders, so they are written only on macOS. Off macOS
+//! (a software Vulkan device such as SwiftShader in a Linux container) the
+//! existing references are still compared: the water seeds differ from Metal
+//! by a mean of 0.07 to 0.18 there, well inside the tolerance. A shader with
+//! no reference yet is rendered and checked for a non-blank image; its
+//! reference is written on the next run on a Mac.
 
 use std::path::PathBuf;
 
@@ -27,6 +34,7 @@ fn seed_shaders_match_their_reference_images() {
     let library = Library::scan(&repo().join("experiments")).expect("experiments folder");
     let gpu = Gpu::new_headless("seed shader tests").expect("a Metal device");
     let update = std::env::var_os("SIMLAB_UPDATE_REFERENCE").is_some();
+    let metal = cfg!(target_os = "macos");
     let mut checked = 0;
 
     for experiment in &library.experiments {
@@ -62,7 +70,12 @@ fn seed_shaders_match_their_reference_images() {
             let reference = repo()
                 .join("app/render/tests/reference")
                 .join(format!("{}--{}.png", experiment.id, algorithm.id));
-            if update || !reference.exists() {
+            if !metal && (update || !reference.exists()) {
+                eprintln!(
+                    "no Metal reference for {} yet; a run on a Mac writes it",
+                    reference.display()
+                );
+            } else if update || !reference.exists() {
                 image.save_png(&reference).unwrap();
                 eprintln!("wrote reference {}", reference.display());
             } else {

@@ -13,7 +13,12 @@ use simlab_render::snapshot::render_shader;
 fn shader_templates_compile_and_render() {
     let root = tempfile::tempdir().unwrap();
     let exp = create_experiment(root.path(), "Templates", "", &[]).unwrap();
-    let shaders = [Template::GlslFullscreen, Template::WgslFullscreen, Template::GlslMesh];
+    let shaders = [
+        Template::GlslFullscreen,
+        Template::WgslFullscreen,
+        Template::GlslMesh,
+        Template::GlslBuffers,
+    ];
     let ids: Vec<String> = shaders
         .iter()
         .map(|t| create_algorithm(&root.path().join(&exp), &t.info().label, *t, Path::new("/sdk")).unwrap())

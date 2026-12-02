@@ -4,4 +4,4 @@
  * One tunable value, shown as a control in the parameters panel and passed
  * to the algorithm (as a shader uniform, or in `SIMLAB_PARAMS`).
  */
-export type ParamSpec = { "type": "float", name: string, label?: string, min: number, max: number, default: number, step?: number, } | { "type": "int", name: string, label?: string, min: number, max: number, default: number, } | { "type": "bool", name: string, label?: string, default: boolean, } | { "type": "color", name: string, label?: string, default: string, };
+export type ParamSpec = { "type": "float", name: string, label?: string, min: number, max: number, default: number, step?: number, } | { "type": "int", name: string, label?: string, min: number, max: number, default: number, } | { "type": "bool", name: string, label?: string, default: boolean, } | { "type": "color", name: string, label?: string, default: string, } | { "type": "choice", name: string, label?: string, options: Array<string>, default: string, };

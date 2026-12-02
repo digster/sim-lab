@@ -122,6 +122,32 @@ test.describe("algorithm view", () => {
     await expect(page.getByRole("checkbox", { name: "Foam" })).toBeChecked();
   });
 
+  test("a dropdown sends its option and a preset sets several values", async ({ page }) => {
+    await openAlgorithm(page, "Water Rendering", "Gerstner Waves");
+    const preset = page.getByRole("combobox", { name: "Preset" });
+    // The defaults match no preset.
+    await expect(preset).toHaveValue("");
+    await preset.selectOption("Storm");
+    await expect(page.getByRole("slider", { name: "Steepness" })).toHaveValue("0.9");
+    await expect(page.getByRole("combobox", { name: "Sky" })).toHaveValue("Dusk");
+    await expect(preset).toHaveValue("Storm");
+    await expect
+      .poll(async () => (await callsNamed(page, "setParams")).at(-1)?.args[0])
+      .toMatchObject({
+        steepness: 0.9,
+        wavelength: 18,
+        sky: "Dusk",
+        foam: true,
+      });
+
+    // Changing a value it sets leaves the preset (Custom again).
+    await page.getByRole("combobox", { name: "Sky" }).selectOption("Day");
+    await expect(preset).toHaveValue("");
+    await expect
+      .poll(async () => (await callsNamed(page, "setParams")).at(-1)?.args[0])
+      .toMatchObject({ sky: "Day" });
+  });
+
   test("status, pause and thumbnail capture", async ({ page }) => {
     await openAlgorithm(page, "Water Rendering", "Sum of Sines");
     await expect(page.getByText(/Live · 60 fps/)).toBeVisible();

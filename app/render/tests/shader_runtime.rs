@@ -124,6 +124,109 @@ fn wgsl_errors_point_into_the_users_file() {
 }
 
 #[test]
+fn glsl_libraries_come_before_every_stage() {
+    let gpu = gpu();
+    // A shared library (no final newline) used by the fragment stage.
+    let library = "vec3 orange() { return vec3(1.0, 0.5, 0.0); }";
+    let shader = "void main() {\n    fragColor = vec4(orange(), 1.0);\n}\n";
+    let mut alg = compile(
+        &gpu,
+        &[src("../shared/colors.glsl", library), src("main.frag", shader)],
+        &[],
+    )
+    .expect("compiles");
+    let img = render(&gpu, &mut alg, (4, 4), &ParamValues::new());
+    assert!(close(img.pixel(1, 1).unwrap(), [255, 128, 0]), "{:?}", img.pixel(1, 1));
+
+    // An error in the library is reported in the library, at its own line.
+    let broken = "float ok() { return 1.0; }\nfloat bad() { return missingName; }\n";
+    let err = compile(
+        &gpu,
+        &[src("../shared/colors.glsl", broken), src("main.frag", shader)],
+        &[],
+    )
+    .err()
+    .expect("fails");
+    assert_eq!(err.file.as_deref(), Some("../shared/colors.glsl"), "{err}");
+    assert_eq!(err.line, Some(2), "{err}");
+    // And one in the stage's own file at its line, past the library's.
+    let err = compile(
+        &gpu,
+        &[
+            src("../shared/colors.glsl", library),
+            src("main.frag", "void main() {\n    fragColor = nope;\n}\n"),
+        ],
+        &[],
+    )
+    .err()
+    .expect("fails");
+    assert_eq!((err.file.as_deref(), err.line), (Some("main.frag"), Some(2)), "{err}");
+}
+
+#[test]
+fn wgsl_files_join_into_one_module() {
+    let gpu = gpu();
+    let library = "fn teal() -> vec3<f32> {\n    return vec3<f32>(0.0, 0.5, 0.5);\n}\n";
+    let main = "@fragment\nfn fs_main() -> @location(0) vec4<f32> {\n    return vec4<f32>(teal(), 1.0);\n}\n";
+    let mut alg = compile(&gpu, &[src("../shared/lib.wgsl", library), src("main.wgsl", main)], &[]).expect("compiles");
+    let img = render(&gpu, &mut alg, (4, 4), &ParamValues::new());
+    assert!(close(img.pixel(2, 2).unwrap(), [0, 128, 128]), "{:?}", img.pixel(2, 2));
+
+    let broken = "@fragment\nfn fs_main() -> @location(0) vec4<f32> {\n    return vec4<f32>(teal(), oops);\n}\n";
+    let err = compile(
+        &gpu,
+        &[src("../shared/lib.wgsl", library), src("main.wgsl", broken)],
+        &[],
+    )
+    .err()
+    .expect("fails");
+    assert_eq!((err.file.as_deref(), err.line), (Some("main.wgsl"), Some(3)), "{err}");
+}
+
+#[test]
+fn plane_view_pans_and_zooms_around_the_pointer() {
+    let gpu = gpu();
+    // White where the plane point's x is positive: the boundary is x = 0.
+    let glsl =
+        "void main() {\n    float x = planePoint(fragCoord).x;\n    fragColor = vec4(vec3(step(0.0, x)), 1.0);\n}\n";
+    let wgsl = "@fragment\nfn fs_main(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> {\n    return vec4<f32>(vec3<f32>(step(0.0, plane_point(p.xy).x)), 1.0);\n}\n";
+    let options = ShaderOptions {
+        plane: Some(simlab_core::PlaneOptions {
+            center: [0.0, 0.0],
+            height: 2.0,
+        }),
+        ..ShaderOptions::default()
+    };
+    for file in [src("half.frag", glsl), src("half.wgsl", wgsl)] {
+        let mut alg = ShaderAlgorithm::compile(&gpu.device, COLOR_FORMAT, &[file], &[], &options).expect("compiles");
+        let size = (64, 32);
+        let white = |img: &Image, x: u32| img.pixel(x, 16).unwrap()[0] > 128;
+        let img = render(&gpu, &mut alg, size, &ParamValues::new());
+        assert!(!white(&img, 30) && white(&img, 34), "the boundary starts at the centre");
+
+        // Drag right by 16 pixels: the plane moves with the pointer.
+        alg.drag(16.0, 0.0, 2.0, size);
+        let img = render(&gpu, &mut alg, size, &ParamValues::new());
+        assert!(!white(&img, 46) && white(&img, 50), "the boundary followed the drag");
+
+        // Zoom in around the boundary itself: it stays where it is.
+        alg.wheel(-400.0, 48.0, 16.0, size);
+        let img = render(&gpu, &mut alg, size, &ParamValues::new());
+        assert!(
+            !white(&img, 46) && white(&img, 50),
+            "zooming kept the point under the pointer"
+        );
+        assert!(alg.plane.as_ref().unwrap().height < 1.0);
+    }
+
+    // Without [shader] plane, dragging orbits as before.
+    let mut orbit = compile(&gpu, &[src("o.frag", glsl)], &[]).expect("compiles");
+    let yaw = orbit.camera.yaw;
+    orbit.drag(20.0, 0.0, 2.0, (64, 32));
+    assert!(orbit.plane.is_none() && orbit.camera.yaw != yaw);
+}
+
+#[test]
 fn wgsl_without_fs_main_is_explained() {
     let gpu = gpu();
     let err = compile(&gpu, &[src("a.wgsl", "fn helper() -> f32 { return 1.0; }\n")], &[])

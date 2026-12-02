@@ -14,13 +14,15 @@ output = "surface"                     # surface | frames | image | video
 files = ["src/main.rs", "src/water.wgsl", "Cargo.toml"]
 ```
 
+`files` may also list files from the experiment's `shared/` folder as `../shared/<file>`: they show in the code pane, and saving one restarts every algorithm that lists it. The program reaches them by that relative path (for example `sys.path.insert(0, "../shared")` in Python).
+
 Commands run through `sh -c` in the algorithm's folder, with your login shell's `PATH`. Missing tools (the first word of `build` or `run`, and ffmpeg for `video`) are shown on the algorithm's card. The build runs every time the algorithm opens (incremental builds are quick) and has a 10-minute limit; two opens of the same algorithm close together build one after the other, never at once.
 
 ## Environment
 
 | Variable | Set for | Meaning |
 |----------|---------|---------|
-| `SIMLAB_PARAMS` | all | Initial parameter values, a JSON object by name |
+| `SIMLAB_PARAMS` | all | Initial parameter values, a JSON object by name (a `choice` is its option's text) |
 | `SIMLAB_WIDTH`, `SIMLAB_HEIGHT` | all | The output pane's size in pixels at start |
 | `SIMLAB_SURFACE_SERVICE` | `output = "surface"` | Where to fetch the shared GPU surfaces |
 | `SIMLAB_FRAMES` | `output = "frames"` | Where to create the frame file |
@@ -68,7 +70,7 @@ Create the file at `SIMLAB_FRAMES` with a 32-byte header and two RGBA8 buffers (
 
 ### `image`: stills
 
-Write PNG files into `SIMLAB_OUT`; the newest one is shown. The program may exit when done.
+Write PNG files into `SIMLAB_OUT`; the newest one is shown (it is checked a few times a second, and a file that changes is shown again). The program may exit when done, or keep refining the picture. Python: `lab.image(array)` writes a `(height, width, 3 or 4)` uint8 array as `image.png`, through a temporary name, so the app never reads half a file; call it again to replace the picture (`simlab.encode_png` gives the bytes alone).
 
 ### `video`: clips played on a loop
 

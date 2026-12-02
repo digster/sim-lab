@@ -1,0 +1,53 @@
+title = "Multi-Scale Turing Patterns"
+description = "Activation and inhibition at many sizes at once: every cell compares a near average with a wider one at several scales and moves towards whichever scale disagrees least. Noise organises into nested, organic patterns, coloured by the scale in charge. Click and drag to push the pattern."
+language = "python"
+runtime = "native"
+output = "frames"
+build = "uv sync --quiet"
+run = "uv run --quiet python main.py"
+files = ["main.py", "pyproject.toml"]
+tags = ["turing patterns", "multi-scale", "fft"]
+order = 3
+
+[[params]]
+name = "scales"
+label = "Scales"
+type = "int"
+min = 2
+max = 7
+default = 5
+
+[[params]]
+name = "speed"
+label = "Step size"
+type = "float"
+min = 0.2
+max = 3.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "symmetry"
+label = "Symmetry"
+type = "choice"
+options = ["None", "Mirror", "Four-fold"]
+default = "None"
+
+[[params]]
+name = "palette"
+label = "Palette"
+type = "choice"
+options = ["Lichen", "Ember", "Ice"]
+default = "Lichen"
+
+[[presets]]
+name = "Coarse and calm"
+values = { scales = 3, speed = 0.6 }
+
+[[presets]]
+name = "Finely nested"
+values = { scales = 7, speed = 1.0 }
+
+[[presets]]
+name = "Kaleidoscope"
+values = { symmetry = "Four-fold", scales = 6 }

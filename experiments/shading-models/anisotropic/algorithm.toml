@@ -1,0 +1,63 @@
+title = "Anisotropic GGX"
+description = "Brushed and spun metals reflect differently along and across their grooves: the microfacets are rougher in one direction than the other, so highlights stretch into streaks. GGX with two roughnesses, along a tangent that circles the ball or runs pole to pole. Drag to orbit."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["material.frag", "../shared/scene.glsl"]
+tags = ["physically based", "microfacet", "anisotropy"]
+order = 3
+
+[shader]
+camera = { distance = 4.4, pitch = 14.0, yaw = 25.0, target = [0.0, -0.15, 0.0], fov = 45.0 }
+
+[[params]]
+name = "baseColor"
+label = "Base colour"
+type = "color"
+default = "#d4d6d9"
+
+[[params]]
+name = "roughness"
+label = "Roughness"
+type = "float"
+min = 0.05
+max = 1.0
+default = 0.4
+step = 0.01
+
+[[params]]
+name = "anisotropy"
+label = "Anisotropy"
+type = "float"
+min = -0.95
+max = 0.95
+default = 0.8
+step = 0.01
+
+[[params]]
+name = "grain"
+label = "Grain direction"
+type = "choice"
+options = ["Around the ball", "Pole to pole"]
+default = "Around the ball"
+
+[[params]]
+name = "marks"
+label = "Brush marks"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.4
+step = 0.01
+
+[[presets]]
+name = "Brushed aluminium"
+values = { baseColor = "#d4d6d9", roughness = 0.4, anisotropy = 0.8, grain = "Around the ball" }
+
+[[presets]]
+name = "Spun copper"
+values = { baseColor = "#f4a07c", roughness = 0.35, anisotropy = 0.9, grain = "Pole to pole" }
+
+[[presets]]
+name = "Isotropic (for comparison)"
+values = { anisotropy = 0.0, marks = 0.0 }

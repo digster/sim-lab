@@ -1,0 +1,68 @@
+title = "Buddhabrot"
+description = "Instead of colouring each point c by its escape time, follow the orbits of the points that escape and count where they pass. The density of all those paths is a ghostly figure; three iteration limits in three colours make the Nebulabrot. A still that sharpens as samples add up."
+language = "python"
+runtime = "native"
+output = "image"
+build = "uv sync --quiet"
+run = "uv run --quiet python main.py"
+files = ["main.py", "pyproject.toml"]
+tags = ["orbits", "probability", "complex numbers"]
+order = 4
+
+[[params]]
+name = "colouring"
+label = "Colouring"
+type = "choice"
+options = ["Nebulabrot (3 limits)", "Buddhabrot (1 limit)"]
+default = "Nebulabrot (3 limits)"
+
+[[params]]
+name = "limit"
+label = "Iteration limit"
+type = "int"
+min = 20
+max = 5000
+default = 2000
+
+[[params]]
+name = "orbits"
+label = "Orbits counted"
+type = "choice"
+options = ["Escaping (Buddhabrot)", "Trapped (Anti-Buddhabrot)"]
+default = "Escaping (Buddhabrot)"
+
+[[params]]
+name = "samples"
+label = "Samples (millions)"
+type = "int"
+min = 1
+max = 500
+default = 40
+
+[[params]]
+name = "exposure"
+label = "Exposure"
+type = "float"
+min = 0.2
+max = 4.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "orientation"
+label = "Orientation"
+type = "choice"
+options = ["Sitting", "Lying"]
+default = "Sitting"
+
+[[presets]]
+name = "Nebulabrot"
+values = { colouring = "Nebulabrot (3 limits)", limit = 2000, orbits = "Escaping (Buddhabrot)" }
+
+[[presets]]
+name = "Low-limit ghost"
+values = { colouring = "Buddhabrot (1 limit)", limit = 50, orbits = "Escaping (Buddhabrot)" }
+
+[[presets]]
+name = "Anti-Buddhabrot"
+values = { colouring = "Buddhabrot (1 limit)", limit = 500, orbits = "Trapped (Anti-Buddhabrot)" }

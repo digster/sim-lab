@@ -1,15 +1,15 @@
-//! One place that sets up a wgpu device on Metal, so the app, the renderer
-//! and the tests all make the same choices.
+//! One place that sets up a wgpu device (Metal on macOS), so the app, the
+//! renderer and the tests all make the same choices.
 
 #[derive(Debug, thiserror::Error)]
 pub enum GpuError {
-    #[error("no Metal adapter: {0}")]
+    #[error("no GPU adapter: {0}")]
     Adapter(#[from] wgpu::RequestAdapterError),
     #[error("could not open the device: {0}")]
     Device(#[from] wgpu::RequestDeviceError),
 }
 
-/// A Metal-only wgpu instance with one device and queue.
+/// A wgpu instance with one device and queue.
 pub struct Gpu {
     pub instance: wgpu::Instance,
     pub adapter: wgpu::Adapter,
@@ -20,15 +20,31 @@ pub struct Gpu {
 /// A Metal-only instance. Environment overrides (`WGPU_*`) still apply, which
 /// helps when debugging validation issues.
 pub fn metal_instance() -> wgpu::Instance {
+    instance_for(wgpu::Backends::METAL)
+}
+
+/// The instance off-screen work uses: Metal on macOS. Elsewhere (Linux
+/// containers running the GPU tests) Vulkan or GL, typically a software
+/// device such as SwiftShader or lavapipe found through `VK_ICD_FILENAMES`.
+pub fn headless_instance() -> wgpu::Instance {
+    if cfg!(target_os = "macos") {
+        metal_instance()
+    } else {
+        instance_for(wgpu::Backends::VULKAN | wgpu::Backends::GL)
+    }
+}
+
+fn instance_for(backends: wgpu::Backends) -> wgpu::Instance {
     let mut desc = wgpu::InstanceDescriptor::new_without_display_handle_from_env();
-    desc.backends = wgpu::Backends::METAL;
+    desc.backends = backends;
     wgpu::Instance::new(desc)
 }
 
 impl Gpu {
-    /// A device for off-screen work (the renderer process and tests).
+    /// A device for off-screen work (the renderer process and tests): Metal
+    /// on macOS, see [`headless_instance`] elsewhere.
     pub fn new_headless(label: &str) -> Result<Self, GpuError> {
-        Self::new(metal_instance(), None, label)
+        Self::new(headless_instance(), None, label)
     }
 
     /// A device able to present to `surface`, created from `instance`.

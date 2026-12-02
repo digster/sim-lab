@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { describeError, describeErrorMapped, locate } from "./locate";
+import { describeError, describeErrorMapped, locate, sharedBase } from "./locate";
 import { SERVED } from "./sourcemap.test-data";
 
 const base = "lab://localhost/web/water/ripples/";
@@ -17,6 +17,14 @@ describe("sketch error locations", () => {
     const stack =
       "Error: boom\n    at draw (blob:http://localhost:5173/1234-abcd:7:11)\n    at frame (http://x/y.ts:1:1)";
     expect(locate(stack, "", blob)).toBe("main.js:7:11");
+  });
+
+  it("names errors in the experiment's shared files as the manifest lists them", () => {
+    const shared = "lab://localhost/web/water/shared/";
+    const stack = `step@${shared}grid.js:8:3\ndraw@${base}main.js:40:3`;
+    expect(locate(stack, base, entry)).toBe("../shared/grid.js:8:3");
+    expect(sharedBase(base)).toBe(shared);
+    expect(sharedBase("")).toBe("");
   });
 
   it("finds nothing outside the sketch", () => {

@@ -1,7 +1,8 @@
-//! Per-frame inputs every shader sees, and the orbit camera.
+//! Per-frame inputs every shader sees, the orbit camera, and the flat plane
+//! view that 2D shaders pan and zoom.
 
-use glam::{Mat4, Vec3};
-use simlab_core::CameraOptions;
+use glam::{Mat4, Vec2, Vec3};
+use simlab_core::{CameraOptions, PlaneOptions};
 
 /// The `frame` uniform block. Layout is shared with the GLSL and WGSL
 /// preludes in `prelude.rs`; keep them in step.
@@ -24,6 +25,9 @@ pub struct FrameUniforms {
     /// Keys held while the output pane has focus: bit `code` set for each
     /// held key code (see [`key_code`]).
     pub keys: [u32; 4],
+    /// The plane view: centre x, y, and the height the pane spans, in plane
+    /// units (see [`PlaneView`]); unused fourth component.
+    pub plane: [f32; 4],
 }
 
 /// Held keys as a 128-bit set of classic key codes.
@@ -109,7 +113,7 @@ pub struct FrameInputs {
 }
 
 impl FrameUniforms {
-    pub fn new(inputs: &FrameInputs, camera: &OrbitCamera) -> Self {
+    pub fn new(inputs: &FrameInputs, camera: &OrbitCamera, plane: &PlaneView) -> Self {
         let (w, h) = (inputs.width.max(1) as f32, inputs.height.max(1) as f32);
         let aspect = w / h;
         let view = camera.view();
@@ -127,7 +131,61 @@ impl FrameUniforms {
             inverse_view_projection: view_projection.inverse().to_cols_array(),
             camera: [eye.x, eye.y, eye.z, 1.0],
             keys: inputs.keys.0,
+            plane: [plane.center.x, plane.center.y, plane.height, 0.0],
         }
+    }
+}
+
+/// A flat view of a plane, for 2D shaders (`[shader] plane`): dragging pans
+/// it, the wheel zooms around the pointer. Pixels here have a top-left
+/// origin, like pointer input; the plane's y axis points up.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlaneView {
+    /// The plane point at the centre of the target.
+    pub center: Vec2,
+    /// Plane units the target's height spans.
+    pub height: f32,
+}
+
+impl Default for PlaneView {
+    fn default() -> Self {
+        Self::new(&PlaneOptions::default())
+    }
+}
+
+impl PlaneView {
+    /// Never closer or further than this, so the view cannot collapse to
+    /// nothing or overflow (f32 runs out of precision long before 1e-7).
+    const HEIGHT_RANGE: (f32, f32) = (1e-7, 1e7);
+
+    pub fn new(options: &PlaneOptions) -> Self {
+        Self {
+            center: Vec2::from(options.center),
+            height: options.height,
+        }
+    }
+
+    /// The plane point under pixel (`x`, `y`) of a target of `size`.
+    pub fn point(&self, x: f32, y: f32, size: (u32, u32)) -> Vec2 {
+        let (w, h) = (size.0.max(1) as f32, size.1.max(1) as f32);
+        self.center + Vec2::new(x - 0.5 * w, 0.5 * h - y) / h * self.height
+    }
+
+    /// Moves the plane with a drag of (`dx`, `dy`) pixels, so the point
+    /// under the pointer stays under it.
+    pub fn pan(&mut self, dx: f32, dy: f32, size: (u32, u32)) {
+        let h = size.1.max(1) as f32;
+        self.center -= Vec2::new(dx, -dy) / h * self.height;
+    }
+
+    /// Zooms by a wheel `delta` (positive = away) around pixel (`x`, `y`),
+    /// which keeps showing the same plane point.
+    pub fn zoom_at(&mut self, delta: f32, x: f32, y: f32, size: (u32, u32)) {
+        let anchor = self.point(x, y, size);
+        let (low, high) = Self::HEIGHT_RANGE;
+        let height = (self.height * (delta * 0.002).exp()).clamp(low, high);
+        self.center = anchor + (self.center - anchor) * (height / self.height);
+        self.height = height;
     }
 }
 
@@ -188,9 +246,35 @@ mod tests {
     use super::*;
 
     #[test]
-    fn layout_is_336_bytes() {
-        // 3 vec4 + 4 mat4 + 1 vec4 + 1 uvec4, as declared by both preludes.
-        assert_eq!(std::mem::size_of::<FrameUniforms>(), 336);
+    fn layout_is_352_bytes() {
+        // 3 vec4 + 4 mat4 + 1 vec4 + 1 uvec4 + 1 vec4, as declared by both preludes.
+        assert_eq!(std::mem::size_of::<FrameUniforms>(), 352);
+    }
+
+    #[test]
+    fn plane_pans_with_the_pointer_and_zooms_around_it() {
+        let size = (400, 200);
+        let mut plane = PlaneView::new(&PlaneOptions {
+            center: [1.0, 0.0],
+            height: 2.0,
+        });
+        // Centre pixel is the centre; up is +y; the height spans 2 units.
+        assert_eq!(plane.point(200.0, 100.0, size), Vec2::new(1.0, 0.0));
+        assert_eq!(plane.point(200.0, 0.0, size), Vec2::new(1.0, 1.0));
+        assert_eq!(plane.point(400.0, 100.0, size), Vec2::new(3.0, 0.0));
+
+        // A drag carries the point under the pointer along with it.
+        let grabbed = plane.point(250.0, 80.0, size);
+        plane.pan(30.0, -10.0, size);
+        assert!((plane.point(280.0, 70.0, size) - grabbed).length() < 1e-5);
+
+        // Zooming keeps the point under the pointer and scales the view.
+        let under = plane.point(90.0, 40.0, size);
+        plane.zoom_at(-500.0, 90.0, 40.0, size);
+        assert!((plane.point(90.0, 40.0, size) - under).length() < 1e-5);
+        assert!((plane.height - 2.0 * (-1.0f32).exp()).abs() < 1e-5);
+        plane.zoom_at(1e9, 0.0, 0.0, size);
+        assert_eq!(plane.height, 1e7, "clamped");
     }
 
     #[test]

@@ -44,3 +44,14 @@
 - Merge and push
 - (Screenshot of the FFT Ocean screen in the app.) There is no way to read the readme or the documentation file in the app.
 - Merge and push
+
+## 2026-12-01 (cloud session: planning new experiments)
+
+- Plan on adding some cool experiments in our app. I am guessing we mostly wouldn't have to rebuild the app, but warn me in case we do (since they will just be added in the experiments folder). Let me know once the plan is done, I'll give the go ahead.
+
+## 2026-12-02 (same cloud session)
+
+- (Screenshot of the plan's "Rebuild" section, which listed what the plan avoided so the app need not be rebuilt.) Please don't limit your plan based on this. We are okay with the rebuild if required. I was just inquiring.
+- Go ahead with all of it and keep working, I will check everything at the end.
+- what is this command for - scripts/check.sh --smoke
+- for cloud sessions it makes sense to push by yourself.
