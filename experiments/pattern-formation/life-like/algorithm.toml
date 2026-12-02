@@ -1,0 +1,78 @@
+title = "Life-like Cellular Automata"
+description = "A grid of cells, each alive or dead, all updated at once from how many of their eight neighbours are alive. Conway's Game of Life is one rule (born with 3, survives with 2 or 3); changing those numbers gives explosive, maze-building, coral-growing or crystal-annealing worlds. Click and drag to draw."
+language = "wgsl"
+runtime = "shader"
+output = "surface"
+files = ["life.wgsl"]
+tags = ["cellular automata", "gpu simulation"]
+order = 2
+
+[shader]
+steps = "speed"
+reset_on = ["density"]
+
+# Each cell: alive (r), age while alive (g), a fading trail after death (b).
+[[shader.buffers]]
+name = "cells"
+format = "rgba8"
+filter = "nearest"
+wrap = "repeat"
+scale = 0.25
+
+[[params]]
+name = "rule"
+label = "Rule"
+type = "choice"
+options = ["Life (B3/S23)", "HighLife (B36/S23)", "Day & Night (B3678/S34678)", "Seeds (B2/S)", "Maze (B3/S12345)", "Coral (B3/S45678)", "Anneal (B4678/S35678)", "Diamoeba (B35678/S5678)"]
+default = "Life (B3/S23)"
+
+[[params]]
+name = "speed"
+label = "Generations per frame"
+type = "int"
+min = 0
+max = 8
+default = 1
+
+[[params]]
+name = "every"
+label = "Frames per generation"
+type = "int"
+min = 1
+max = 12
+default = 3
+
+[[params]]
+name = "density"
+label = "Starting density"
+type = "float"
+min = 0.02
+max = 0.9
+default = 0.3
+step = 0.01
+
+[[params]]
+name = "trails"
+label = "Trails"
+type = "bool"
+default = true
+
+[[presets]]
+name = "Game of Life"
+values = { rule = "Life (B3/S23)", density = 0.3, every = 3 }
+
+[[presets]]
+name = "Maze builder"
+values = { rule = "Maze (B3/S12345)", density = 0.05, every = 1 }
+
+[[presets]]
+name = "Day & Night"
+values = { rule = "Day & Night (B3678/S34678)", density = 0.5, every = 2 }
+
+[[presets]]
+name = "Annealing"
+values = { rule = "Anneal (B4678/S35678)", density = 0.5, every = 1 }
+
+[[presets]]
+name = "Seeds (explodes)"
+values = { rule = "Seeds (B2/S)", density = 0.03, every = 3 }

@@ -1,0 +1,92 @@
+title = "Gray-Scott Reaction-Diffusion"
+description = "Two chemicals spread at different rates and react: U is fed in, V eats U to multiply and slowly dies. Depending on two rates, the feed F and the kill k, the same equations grow coral, spots that divide like cells, worms or mazes. Click and drag to add V."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["reaction.frag", "image.frag"]
+tags = ["reaction-diffusion", "turing patterns", "gpu simulation"]
+order = 1
+
+[shader]
+steps = "speed"
+reset_on = ["seed"]
+
+# The two concentrations, U in red and V in green, on a torus. 32-bit floats:
+# the changes per step are too small for 16 bits near U = 1.
+[[shader.buffers]]
+name = "chem"
+file = "reaction.frag"
+format = "rgba32float"
+filter = "nearest"
+wrap = "repeat"
+scale = 0.5
+
+[[params]]
+name = "feed"
+label = "Feed rate F"
+type = "float"
+min = 0.01
+max = 0.1
+default = 0.0545
+step = 0.0005
+
+[[params]]
+name = "kill"
+label = "Kill rate k"
+type = "float"
+min = 0.045
+max = 0.07
+default = 0.062
+step = 0.0005
+
+[[params]]
+name = "speed"
+label = "Steps per frame"
+type = "int"
+min = 0
+max = 32
+default = 12
+
+[[params]]
+name = "look"
+label = "Look"
+type = "choice"
+options = ["Embossed", "Chemical V", "Ink"]
+default = "Embossed"
+
+[[params]]
+name = "seed"
+label = "Starting pattern"
+type = "choice"
+options = ["Random patches", "One square", "Noise everywhere"]
+default = "Random patches"
+
+[[params]]
+name = "tint"
+label = "Colour"
+type = "color"
+default = "#3fa7d6"
+
+[[presets]]
+name = "Coral"
+values = { feed = 0.0545, kill = 0.062 }
+
+[[presets]]
+name = "Mitosis (dividing spots)"
+values = { feed = 0.0367, kill = 0.0649 }
+
+[[presets]]
+name = "Worms"
+values = { feed = 0.078, kill = 0.061 }
+
+[[presets]]
+name = "Maze"
+values = { feed = 0.029, kill = 0.057 }
+
+[[presets]]
+name = "Solitons (still spots)"
+values = { feed = 0.03, kill = 0.062 }
+
+[[presets]]
+name = "Pulsating waves"
+values = { feed = 0.014, kill = 0.054 }
