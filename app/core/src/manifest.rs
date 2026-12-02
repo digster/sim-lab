@@ -123,6 +123,16 @@ pub enum ParamSpec {
         label: Option<String>,
         default: String,
     },
+    /// One of a list of named options, shown as a dropdown. Programs and
+    /// sketches get the option's text; shaders get its index (an `int`).
+    Choice {
+        name: String,
+        #[serde(default)]
+        #[ts(optional)]
+        label: Option<String>,
+        options: Vec<String>,
+        default: String,
+    },
 }
 
 impl ParamSpec {
@@ -131,9 +141,21 @@ impl ParamSpec {
             ParamSpec::Float { name, .. }
             | ParamSpec::Int { name, .. }
             | ParamSpec::Bool { name, .. }
-            | ParamSpec::Color { name, .. } => name,
+            | ParamSpec::Color { name, .. }
+            | ParamSpec::Choice { name, .. } => name,
         }
     }
+}
+
+/// `[[presets]]` in `algorithm.toml`: a named set of parameter values,
+/// offered in a dropdown above the parameters. Parameters it does not name
+/// keep their current values.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct Preset {
+    pub name: String,
+    pub values: crate::params::ParamValues,
 }
 
 /// `[shader]` in `algorithm.toml`: settings for the shader runtime. Only
@@ -231,6 +253,8 @@ pub struct AlgorithmManifest {
     pub run: Option<String>,
     #[serde(default)]
     pub params: Vec<ParamSpec>,
+    #[serde(default)]
+    pub presets: Vec<Preset>,
     /// Shader runtime settings (grid mesh, camera).
     #[serde(default)]
     #[ts(optional)]
@@ -353,6 +377,7 @@ impl AlgorithmManifest {
         self.validate_runtime(&mut issues);
         self.validate_files(dir, &mut issues);
         self.validate_params(&mut issues);
+        self.validate_presets(&mut issues);
         self.validate_shader_options(&mut issues);
         issues
     }
@@ -522,9 +547,63 @@ impl AlgorithmManifest {
                         ));
                     }
                 }
+                ParamSpec::Choice { options, default, .. } => {
+                    let mut seen = HashSet::new();
+                    if options.is_empty() {
+                        issues.push(Issue::error(&field, "list at least one option"));
+                    }
+                    for option in options {
+                        if option.trim().is_empty() {
+                            issues.push(Issue::error(&field, "options must not be empty"));
+                        } else if !seen.insert(option.as_str()) {
+                            issues.push(Issue::error(&field, format!("duplicate option \"{option}\"")));
+                        }
+                    }
+                    if !options.is_empty() && !options.contains(default) {
+                        issues.push(Issue::error(
+                            &field,
+                            format!("default \"{default}\" is not one of the options"),
+                        ));
+                    }
+                }
                 ParamSpec::Bool { .. } => {}
             }
         }
+    }
+
+    /// Every preset names known parameters with values that fit them as
+    /// they are (in range, the right kind, a listed option).
+    fn validate_presets(&self, issues: &mut Vec<Issue>) {
+        let mut names = HashSet::new();
+        for (i, preset) in self.presets.iter().enumerate() {
+            let field = format!("presets[{i}]");
+            if preset.name.trim().is_empty() {
+                issues.push(Issue::error(&field, "name must not be empty"));
+            } else if !names.insert(preset.name.as_str()) {
+                issues.push(Issue::error(&field, format!("duplicate preset \"{}\"", preset.name)));
+            }
+            if preset.values.is_empty() {
+                issues.push(Issue::warning(&field, "sets no values"));
+            }
+            for (name, value) in &preset.values {
+                match self.params.iter().find(|p| p.name() == name) {
+                    None => issues.push(Issue::error(&field, format!("no parameter named \"{name}\""))),
+                    Some(spec) if spec.coerce(Some(value)) != *value => issues.push(Issue::error(
+                        &field,
+                        format!("{name} = {} does not fit the parameter", value_text(value)),
+                    )),
+                    Some(_) => {}
+                }
+            }
+        }
+    }
+}
+
+fn value_text(value: &crate::params::ParamValue) -> String {
+    match value {
+        crate::params::ParamValue::Bool(b) => b.to_string(),
+        crate::params::ParamValue::Number(n) => n.to_string(),
+        crate::params::ParamValue::Text(t) => format!("\"{t}\""),
     }
 }
 
@@ -731,6 +810,81 @@ files = ["main.rs"]
         // Only shared files: no entry of its own.
         let errs = errors(&manifest(r#"["../shared/grid.ts"]"#).validate(&alg));
         assert!(errs[0].contains("needs a JavaScript or TypeScript module"), "{errs:?}");
+    }
+
+    #[test]
+    fn choices_and_presets_are_checked() {
+        let text = r##"
+title = "Patterns"
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["a.frag"]
+
+[[params]]
+name = "feed"
+type = "float"
+min = 0.0
+max = 0.1
+default = 0.055
+
+[[params]]
+name = "show"
+type = "choice"
+options = ["Chemical", "Gradient"]
+default = "Chemical"
+
+[[presets]]
+name = "Coral"
+values = { feed = 0.0545, show = "Gradient" }
+
+[[presets]]
+name = "Mitosis"
+values = { feed = 0.0367 }
+"##;
+        let m = AlgorithmManifest::parse(text).unwrap();
+        assert!(errors(&m.validate(dir_with(&["a.frag"]).path())).is_empty());
+        assert_eq!(
+            m.presets[0].values["show"],
+            crate::params::ParamValue::Text("Gradient".into())
+        );
+
+        let bad = text
+            .replace(r#"default = "Chemical""#, r#"default = "Plasma""#)
+            .replace(r#"show = "Gradient""#, r#"show = "Nope", kill = 1"#)
+            .replace("feed = 0.0367", "feed = 0.5")
+            .replace(r#"name = "Mitosis""#, r#"name = "Coral""#);
+        let m = AlgorithmManifest::parse(&bad).unwrap();
+        let errs = errors(&m.validate(dir_with(&["a.frag"]).path()));
+        assert!(
+            errs.iter().any(|e| e.contains("\"Plasma\" is not one of the options")),
+            "{errs:?}"
+        );
+        assert!(
+            errs.iter().any(|e| e.contains("show = \"Nope\" does not fit")),
+            "{errs:?}"
+        );
+        assert!(
+            errs.iter().any(|e| e.contains("no parameter named \"kill\"")),
+            "{errs:?}"
+        );
+        assert!(errs.iter().any(|e| e.contains("feed = 0.5 does not fit")), "{errs:?}");
+        assert!(
+            errs.iter().any(|e| e.contains("duplicate preset \"Coral\"")),
+            "{errs:?}"
+        );
+
+        let empty = text.replace(
+            r#"options = ["Chemical", "Gradient"]"#,
+            r#"options = ["Chemical", "Chemical", " "]"#,
+        );
+        let errs = errors(
+            &AlgorithmManifest::parse(&empty)
+                .unwrap()
+                .validate(dir_with(&["a.frag"]).path()),
+        );
+        assert!(errs.iter().any(|e| e.contains("duplicate option")), "{errs:?}");
+        assert!(errs.iter().any(|e| e.contains("options must not be empty")), "{errs:?}");
     }
 
     #[test]

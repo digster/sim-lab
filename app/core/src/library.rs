@@ -16,7 +16,8 @@ use ts_rs::TS;
 
 use crate::issue::{Issue, has_errors};
 use crate::manifest::{
-    AlgorithmManifest, ExperimentManifest, Motion, Output, ParamSpec, Runtime, SHARED_FOLDER, is_listable, shared_path,
+    AlgorithmManifest, ExperimentManifest, Motion, Output, ParamSpec, Preset, Runtime, SHARED_FOLDER, is_listable,
+    shared_path,
 };
 use crate::source::{SourceFile, read_source};
 
@@ -313,6 +314,7 @@ impl Algorithm {
                 .map(|m| m.files.iter().map(|f| read_source(&self.dir, f)).collect())
                 .unwrap_or_default(),
             params: m.map(|m| m.params.clone()).unwrap_or_default(),
+            presets: m.map(|m| m.presets.clone()).unwrap_or_default(),
             readme: crate::readme::read(&self.dir),
         }
     }
@@ -375,6 +377,7 @@ pub struct AlgorithmDetail {
     pub summary: AlgorithmSummary,
     pub files: Vec<SourceFile>,
     pub params: Vec<ParamSpec>,
+    pub presets: Vec<Preset>,
     /// The folder's README.md as HTML (see [`crate::readme`]), if it has one.
     #[ts(optional)]
     pub readme: Option<String>,

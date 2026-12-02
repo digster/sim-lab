@@ -17,6 +17,7 @@ import type { ExperimentSummary } from "./bindings/ExperimentSummary";
 import type { LibraryChanged } from "./bindings/LibraryChanged";
 import type { OutputStatus } from "./bindings/OutputStatus";
 import type { ParamSpec } from "./bindings/ParamSpec";
+import type { Preset } from "./bindings/Preset";
 import type { RecordingEvent } from "./bindings/RecordingEvent";
 import type { SourceFile } from "./bindings/SourceFile";
 import type { Template } from "./bindings/Template";
@@ -26,6 +27,7 @@ interface MockAlgorithm {
   summary: Omit<AlgorithmSummary, "experimentId">;
   files: SourceFile[];
   params: ParamSpec[];
+  presets?: Preset[];
   /** A native build that fails with these lines. */
   buildErrors?: string[];
   /** The README as the core renders it (HTML). */
@@ -346,6 +348,12 @@ const gerstnerParams: ParamSpec[] = [
   { type: "float", name: "wavelength", label: "Wavelength", min: 2, max: 60, default: 24, step: 1 },
   { type: "bool", name: "foam", label: "Foam", default: true },
   { type: "color", name: "deep", label: "Deep colour", default: "#0b3d66" },
+  { type: "choice", name: "sky", label: "Sky", options: ["Day", "Dusk"], default: "Day" },
+];
+
+const gerstnerPresets: Preset[] = [
+  { name: "Calm", values: { steepness: 0.2, wavelength: 40 } },
+  { name: "Storm", values: { steepness: 0.9, wavelength: 18, sky: "Dusk" } },
 ];
 
 function alg(
@@ -357,6 +365,7 @@ function alg(
   files: SourceFile[],
   params: ParamSpec[] = [],
   extra: Partial<AlgorithmSummary> = {},
+  presets: Preset[] = [],
 ): MockAlgorithm {
   // Like the core: no manifest output, no motion badge.
   const motion: AlgorithmSummary["motion"] =
@@ -379,6 +388,7 @@ function alg(
     },
     files,
     params,
+    presets,
   };
 }
 
@@ -416,6 +426,7 @@ function fixtures(): MockExperiment[] {
       [file("water.vert", "glsl", GERSTNER_VERT), file("water.frag", "glsl", GERSTNER_FRAG)],
       gerstnerParams,
       { description: "Trochoidal waves displacing a grid mesh." },
+      gerstnerPresets,
     ),
     alg("fft-ocean", "FFT Ocean", "python", "native", "frames", [file("main.py", "python", FFT_MAIN)], [], {
       description: "A Phillips spectrum evolved with inverse FFTs.",
@@ -602,6 +613,7 @@ export function createMockCore(): CoreApi {
         summary: { ...a.summary, experimentId: experiment },
         files: a.files.map((f) => ({ ...f })),
         params: a.params,
+        presets: a.presets ?? [],
         readme: a.readme,
       };
     },

@@ -37,7 +37,7 @@ Code several algorithms of an experiment share goes in the experiment's `shared/
 | `width`, `height` | The canvas size in pixels. |
 | `pixelRatio` | Device pixels per CSS pixel (2 on a Retina display); multiply line widths by it. |
 | `time`, `delta`, `frame` | Seconds since start, seconds since the last frame, frames drawn. Time stops while paused. |
-| `params` | The parameters' current values by name, as the manifest's `[[params]]` declare them. |
+| `params` | The parameters' current values by name, as the manifest's `[[params]]` declare them: numbers, booleans, `"#rrggbb"` colours, and a `choice`'s option text (`lab.params.heuristic === "Octile"`). |
 | `pointer` | `{ x, y, down, inside }`, updated before `pointer(...)` is called. |
 | `keys` | A `Set` of the physical keys held (`lab.keys.has("KeyW")`), updated before `key(...)` is called. |
 

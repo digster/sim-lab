@@ -47,7 +47,8 @@ impl ParamsLayout {
         for spec in specs {
             let kind = match spec {
                 ParamSpec::Float { .. } => FieldKind::F32,
-                ParamSpec::Int { .. } | ParamSpec::Bool { .. } => FieldKind::I32,
+                // Choices are the option's index.
+                ParamSpec::Int { .. } | ParamSpec::Bool { .. } | ParamSpec::Choice { .. } => FieldKind::I32,
                 ParamSpec::Color { .. } => FieldKind::Vec3,
             };
             let (align, size) = if kind == FieldKind::Vec3 { (16, 12) } else { (4, 4) };
@@ -121,7 +122,19 @@ impl ParamsLayout {
                 (FieldKind::I32, ParamValue::Bool(b)) => {
                     bytes[at..at + 4].copy_from_slice(&i32::from(*b).to_le_bytes());
                 }
-                (FieldKind::Vec3, ParamValue::Color(c)) => {
+                (FieldKind::I32, ParamValue::Text(option)) => {
+                    let index = self
+                        .specs
+                        .iter()
+                        .find(|s| s.name() == field.name)
+                        .and_then(|s| match s {
+                            ParamSpec::Choice { options, .. } => options.iter().position(|o| o == option),
+                            _ => None,
+                        })
+                        .unwrap_or(0) as i32;
+                    bytes[at..at + 4].copy_from_slice(&index.to_le_bytes());
+                }
+                (FieldKind::Vec3, ParamValue::Text(c)) => {
                     let rgb = parse_hex_color(c).unwrap_or_default();
                     for (i, channel) in rgb.iter().enumerate() {
                         bytes[at + i * 4..at + i * 4 + 4].copy_from_slice(&channel.to_le_bytes());
@@ -204,5 +217,20 @@ mod tests {
         assert_eq!(f(0), 1.5);
         assert_eq!((f(16), f(20), f(24)), (1.0, 0.0, 0.0));
         assert_eq!(i(28), 5);
+    }
+
+    #[test]
+    fn choices_pack_as_the_option_index() {
+        let layout = ParamsLayout::new(&[ParamSpec::Choice {
+            name: "rule".into(),
+            label: None,
+            options: vec!["Life".into(), "HighLife".into(), "Seeds".into()],
+            default: "HighLife".into(),
+        }]);
+        assert_eq!(layout.glsl_fields(), "    int rule;\n");
+        assert_eq!(layout.pack(&ParamValues::new())[0..4], 1i32.to_le_bytes());
+        let mut values = ParamValues::new();
+        values.insert("rule".into(), ParamValue::Text("Seeds".into()));
+        assert_eq!(layout.pack(&values)[0..4], 2i32.to_le_bytes());
     }
 }

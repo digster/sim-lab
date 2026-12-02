@@ -80,6 +80,10 @@ The code pane keeps unsaved edits as drafts per algorithm for the session (`Code
 
 A `README.md` is not code: `Library::affected` ignores it (it is not in the manifest's `files`), so an edit to it re-runs nothing. `useOutput` sees its path in `library-changed` and only reloads the algorithm's detail, which carries the rendered README.
 
+## Parameters and presets
+
+`[[params]]` are typed specs (`manifest::ParamSpec`: float, int, bool, color, choice). Values cross every boundary as untagged JSON (`params::ParamValue`: bool, number, text), and the core coerces whatever arrives to the specs (`resolve`: clamped, rounded, unknown options and bad colours replaced by the default), so the interface, `SIMLAB_PARAMS` and the shader uniforms never see an invalid value. A `choice` is its option's text everywhere except in shaders, where `ParamsLayout::pack` writes the option's index into an `int`. `[[presets]]` are validated against the specs (each value must already fit) and sent in `AlgorithmDetail.presets`; the interface applies one as a merge into the current values (`useOutput.applyPreset`) and shows which preset the values match (`lib/format.ts`, `activePreset`), so the core needs no preset command.
+
 ## Shared files
 
 An experiment's `shared/` folder holds files several of its algorithms use; an algorithm lists one as `../shared/<path>` (`manifest::shared_path`, `is_listable`; anything else must stay inside the algorithm's folder). Every place that maps a listed name to a file goes through those rules:

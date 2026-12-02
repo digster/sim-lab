@@ -8,6 +8,7 @@ Everything in [the plan](docs/PLAN.md) is built: the three screens; three runtim
 
 - Plan: [docs/PLAN.md](docs/PLAN.md)
 - Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
+- Manifests (`experiment.toml`, `algorithm.toml`): [docs/manifest.md](docs/manifest.md)
 - Writing shader algorithms: [docs/shader-runtime.md](docs/shader-runtime.md)
 - Writing native programs (Rust, C/C++, Python, anything): [docs/native-programs.md](docs/native-programs.md)
 - Writing web sketches (JavaScript or TypeScript on a canvas): [docs/web-runtime.md](docs/web-runtime.md)
@@ -78,7 +79,7 @@ experiments/water-rendering/
    └─ sky.frag
 ```
 
-Manifests are validated strictly: unknown keys, missing files, bad parameter ranges and wrong runtime/output pairs show up on the algorithm's card and in the pane instead of failing silently. [docs/shader-runtime.md](docs/shader-runtime.md) lists what shader code gets from the app.
+Manifests are validated strictly: unknown keys, missing files, bad parameter ranges and wrong runtime/output pairs show up on the algorithm's card and in the pane instead of failing silently. [docs/manifest.md](docs/manifest.md) is the reference for both files (parameters, dropdowns, presets, shared files); [docs/shader-runtime.md](docs/shader-runtime.md) lists what shader code gets from the app.
 
 ## Read, edit, re-run, capture
 

@@ -254,7 +254,9 @@ function CompareColumn({
           <ParamsPanel
             specs={output.specs}
             values={output.values}
+            presets={output.presets}
             onChange={output.changeParam}
+            onPreset={output.applyPreset}
             onReset={output.resetParams}
           />
         ) : (
@@ -633,7 +635,9 @@ export function AlgorithmScreen({
             <ParamsPanel
               specs={primary.specs}
               values={primary.values}
+              presets={primary.presets}
               onChange={primary.changeParam}
+              onPreset={primary.applyPreset}
               onReset={primary.resetParams}
             />
             <ConsolePanel lines={lines} onClear={() => setLines([])} />

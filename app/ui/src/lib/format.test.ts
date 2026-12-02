@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ParamSpec } from "../core/bindings/ParamSpec";
 import {
+  activePreset,
   defaultParams,
   formatDuration,
   formatParam,
@@ -60,5 +61,29 @@ describe("editing helpers", () => {
     expect(slugify("  Gerstner Waves! ")).toBe("gerstner-waves");
     expect(slugify("FFT/Ocean (CPU)")).toBe("fft-ocean-cpu");
     expect(slugify("???")).toBe("");
+  });
+});
+
+describe("presets", () => {
+  const specs: ParamSpec[] = [
+    { type: "float", name: "feed", min: 0, max: 0.1, default: 0.05, step: 0.0001 },
+    { type: "choice", name: "show", options: ["A", "B"], default: "A" },
+  ];
+  const presets = [
+    { name: "Coral", values: { feed: 0.0545 } },
+    { name: "Coral, B", values: { feed: 0.0545, show: "B" } },
+  ];
+
+  it("finds the first preset the values match, floats within half a step", () => {
+    expect(activePreset(specs, presets, { feed: 0.05451, show: "A" })).toBe("Coral");
+    expect(activePreset(specs, presets.slice(1), { feed: 0.0545, show: "B" })).toBe("Coral, B");
+    expect(activePreset(specs, presets, { feed: 0.0547, show: "B" })).toBeNull();
+  });
+
+  it("keeps a choice only while it is still offered", () => {
+    const next: ParamSpec[] = [{ type: "choice", name: "show", options: ["A", "C"], default: "C" }];
+    expect(keepParams(next, { show: "B" })).toEqual({ show: "C" });
+    expect(keepParams(next, { show: "A" })).toEqual({ show: "A" });
+    expect(formatParam(next[0] as ParamSpec, "A")).toBe("");
   });
 });

@@ -22,7 +22,7 @@ Commands run through `sh -c` in the algorithm's folder, with your login shell's 
 
 | Variable | Set for | Meaning |
 |----------|---------|---------|
-| `SIMLAB_PARAMS` | all | Initial parameter values, a JSON object by name |
+| `SIMLAB_PARAMS` | all | Initial parameter values, a JSON object by name (a `choice` is its option's text) |
 | `SIMLAB_WIDTH`, `SIMLAB_HEIGHT` | all | The output pane's size in pixels at start |
 | `SIMLAB_SURFACE_SERVICE` | `output = "surface"` | Where to fetch the shared GPU surfaces |
 | `SIMLAB_FRAMES` | `output = "frames"` | Where to create the frame file |

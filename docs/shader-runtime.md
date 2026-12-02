@@ -93,6 +93,9 @@ Each `[[params]]` entry becomes a control in the Parameters panel and a uniform:
 | `int` | `int` / `i32` | `min`, `max`, `default` |
 | `bool` | `int` / `i32` | 0 or 1 (GPU uniforms have no bool) |
 | `color` | `vec3` / `vec3<f32>` | `default = "#rrggbb"`; display-ready RGB in 0..1 |
+| `choice` | `int` / `i32` | The option's index in `options`, 0 for the first |
+
+`[[presets]]` (named sets of values) work for shaders as for any algorithm; see [manifest.md](manifest.md#presets).
 
 Names must be valid identifiers and must not clash with the names above.
 
