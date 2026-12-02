@@ -75,6 +75,12 @@ export const TEMPLATES: TemplateInfo[] = [
     description: "A grid mesh displaced in a vertex shader, seen through an orbit camera.",
   },
   {
+    id: "glsl-buffers",
+    label: "GLSL stateful shader (buffers)",
+    language: "glsl",
+    description: "A full-screen shader that keeps state between frames in a buffer: simulations on the GPU.",
+  },
+  {
     id: "rust-native",
     label: "Rust program (GPU)",
     language: "rust",
@@ -129,6 +135,16 @@ function fromTemplate(id: string, title: string, template: Template): MockAlgori
         "shader",
         "surface",
         [file("main.wgsl", "wgsl", "@fragment fn fs_main() {}\n")],
+        [speed],
+      );
+    case "glsl-buffers":
+      return alg(
+        id,
+        title,
+        "glsl",
+        "shader",
+        "surface",
+        [file("state.frag", "glsl", SINES_FRAG), file("image.frag", "glsl", SINES_FRAG)],
         [speed],
       );
     case "glsl-mesh":

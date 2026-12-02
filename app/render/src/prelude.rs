@@ -13,7 +13,44 @@ use crate::params::ParamsLayout;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GlslStage {
     Vertex,
+    /// The image the pane shows (or the background behind a mesh).
     Fragment,
+    /// A `[[shader.buffers]]` pass, drawing into its buffer.
+    Buffer,
+}
+
+/// The buffers every stage can sample, in manifest order: buffer `k` is at
+/// bindings `2k` (texture) and `2k + 1` (sampler) of group 1.
+pub type BufferNames<'a> = &'a [&'a str];
+
+/// GLSL declarations for the buffers: a texture and a sampler each, and the
+/// buffer's name as a `sampler2D`, so `texture(state, uv)`,
+/// `texelFetch(state, p, 0)` and `textureSize(state, 0)` work as written.
+fn glsl_buffers(buffers: BufferNames<'_>) -> String {
+    let mut text = String::new();
+    for (k, name) in buffers.iter().enumerate() {
+        let (t, s) = (2 * k, 2 * k + 1);
+        text.push_str(&format!(
+            "layout(set = 1, binding = {t}) uniform texture2D _simlab_buffer_{name};\n\
+             layout(set = 1, binding = {s}) uniform sampler _simlab_sampler_{name};\n\
+             #define {name} sampler2D(_simlab_buffer_{name}, _simlab_sampler_{name})\n"
+        ));
+    }
+    text
+}
+
+/// WGSL declarations for the buffers: `<name>: texture_2d<f32>` and
+/// `<name>_sampler`.
+fn wgsl_buffers(buffers: BufferNames<'_>) -> String {
+    let mut text = String::new();
+    for (k, name) in buffers.iter().enumerate() {
+        let (t, s) = (2 * k, 2 * k + 1);
+        text.push_str(&format!(
+            "@group(1) @binding({t}) var {name}: texture_2d<f32>;\n\
+             @group(1) @binding({s}) var {name}_sampler: sampler;\n"
+        ));
+    }
+    text
 }
 
 /// A user file inside the joined source.
@@ -83,7 +120,7 @@ fn join(prelude: String, files: &[UserFile<'_>], transform: impl Fn(&str) -> Str
 /// GLSL 450 prelude, then `files` (the libraries, then the stage's own
 /// file). A `#version` line in any of them is blanked rather than removed,
 /// so line numbers stay put.
-pub fn glsl(stage: GlslStage, params: &ParamsLayout, files: &[UserFile<'_>]) -> Prelude {
+pub fn glsl(stage: GlslStage, params: &ParamsLayout, buffers: BufferNames<'_>, files: &[UserFile<'_>]) -> Prelude {
     let mut text = String::from(
         "#version 450\n\
          layout(set = 0, binding = 0, std140) uniform SimLabFrame {\n\
@@ -102,13 +139,16 @@ pub fn glsl(stage: GlslStage, params: &ParamsLayout, files: &[UserFile<'_>]) -> 
     text.push_str("layout(set = 0, binding = 1, std140) uniform SimLabParams {\n");
     text.push_str(&params.glsl_fields());
     text.push_str("};\n");
+    text.push_str(&glsl_buffers(buffers));
     // ShaderToy-style names. fragCoord and iMouse use a bottom-left origin,
     // like ShaderToy; gl_FragCoord itself is top-left (WebGPU convention).
+    // iStep counts buffer steps since the buffers were last cleared.
     text.push_str(
         "#define iResolution _simlab_resolution.xyz\n\
          #define iTime _simlab_time.x\n\
          #define iTimeDelta _simlab_time.y\n\
          #define iFrame int(_simlab_time.z)\n\
+         #define iStep int(_simlab_time.w)\n\
          #define iMouse vec4(_simlab_mouse.x, _simlab_resolution.y - _simlab_mouse.y, _simlab_mouse.zw)\n\
          #define cameraPosition _simlab_camera.xyz\n\
          bool keyDown(int code) { return code >= 0 && code < 128 && (_simlab_keys[code >> 5] & (1u << uint(code & 31))) != 0u; }\n\
@@ -123,6 +163,15 @@ pub fn glsl(stage: GlslStage, params: &ParamsLayout, files: &[UserFile<'_>]) -> 
             "#define fragCoord vec2(gl_FragCoord.x, _simlab_resolution.y - gl_FragCoord.y)\n\
              layout(location = 0) out vec4 fragColor;\n",
         ),
+        // A buffer is stored with its rows in fragCoord order (row 0 holds
+        // fragCoord.y = 0), so `texture(buffer, fragCoord / iResolution.xy)`
+        // and `texelFetch(buffer, ivec2(fragCoord), 0)` read back the texel
+        // a pass wrote at fragCoord, in every pass, the image's included,
+        // where that row shows at the bottom as ShaderToy's does.
+        GlslStage::Buffer => text.push_str(
+            "#define fragCoord gl_FragCoord.xy\n\
+             layout(location = 0) out vec4 fragColor;\n",
+        ),
         GlslStage::Vertex => text.push_str(
             "layout(location = 0) in vec3 position;\n\
              layout(location = 1) in vec2 uv;\n",
@@ -133,7 +182,7 @@ pub fn glsl(stage: GlslStage, params: &ParamsLayout, files: &[UserFile<'_>]) -> 
 
 /// WGSL prelude: the `frame` and `params` uniforms, and `VertexInput` for
 /// vertex shaders in mesh mode; then `files`, joined into one module.
-pub fn wgsl(params: &ParamsLayout, files: &[UserFile<'_>]) -> Prelude {
+pub fn wgsl(params: &ParamsLayout, buffers: BufferNames<'_>, files: &[UserFile<'_>]) -> Prelude {
     let mut text = String::from(
         "struct SimLabFrame {\n\
          \x20   resolution: vec4<f32>,\n\
@@ -163,11 +212,15 @@ pub fn wgsl(params: &ParamsLayout, files: &[UserFile<'_>]) -> Prelude {
          \x20   @location(1) uv: vec2<f32>,\n\
          }\n",
     );
+    text.push_str(&wgsl_buffers(buffers));
     join(text, files, str::to_owned)
 }
 
 /// The runtime's own vertex stage for full-screen fragment shaders: one
-/// triangle covering the target, passing `uv` (0..1, bottom-left origin).
+/// triangle covering the target, passing `uv` (0..1). `vs_fullscreen`
+/// (images) gives it a bottom-left origin; `vs_fullscreen_texel` (buffer
+/// passes) a top-left one, the texture's own, so in a buffer pass `uv` is
+/// where `textureSample` reads this texel back.
 pub const FULLSCREEN_VERTEX: &str = "\
 struct FullscreenOut {
     @builtin(position) position: vec4<f32>,
@@ -179,6 +232,14 @@ fn vs_fullscreen(@builtin(vertex_index) i: u32) -> FullscreenOut {
     var out: FullscreenOut;
     out.position = vec4<f32>(uv * 2.0 - 1.0, 0.0, 1.0);
     out.uv = uv;
+    return out;
+}
+@vertex
+fn vs_fullscreen_texel(@builtin(vertex_index) i: u32) -> FullscreenOut {
+    let uv = vec2<f32>(f32((i << 1u) & 2u), f32(i & 2u));
+    var out: FullscreenOut;
+    out.position = vec4<f32>(uv * 2.0 - 1.0, 0.0, 1.0);
+    out.uv = vec2<f32>(uv.x, 1.0 - uv.y);
     return out;
 }
 ";
@@ -202,11 +263,11 @@ mod tests {
     #[test]
     fn line_count_matches_prelude() {
         let layout = ParamsLayout::new(&[]);
-        let p = glsl(GlslStage::Fragment, &layout, &[("a.frag", "void main() {}\n")]);
+        let p = glsl(GlslStage::Fragment, &layout, &[], &[("a.frag", "void main() {}\n")]);
         let user_line = p.source.lines().nth(p.lines as usize).unwrap();
         assert_eq!(user_line, "void main() {}");
 
-        let p = wgsl(&layout, &[("a.wgsl", "fn f() {}\n")]);
+        let p = wgsl(&layout, &[], &[("a.wgsl", "fn f() {}\n")]);
         assert_eq!(p.source.lines().nth(p.lines as usize).unwrap(), "fn f() {}");
     }
 
@@ -217,6 +278,7 @@ mod tests {
         let p = glsl(
             GlslStage::Fragment,
             &layout,
+            &[],
             &[
                 (
                     "../shared/lib.glsl",
@@ -241,6 +303,7 @@ mod tests {
         let p = glsl(
             GlslStage::Vertex,
             &layout,
+            &[],
             &[("a.vert", "#version 450\nvoid main() {}\n")],
         );
         let user: Vec<_> = p.source.lines().skip(p.lines as usize).collect();

@@ -761,7 +761,7 @@ impl Compositor<'_> {
                 }
             }
             Command::SetParams(values) => {
-                if let Active::Shader(alg) = &self.active {
+                if let Active::Shader(alg) = &mut self.active {
                     alg.set_params(&self.gpu.queue, &values);
                 }
                 self.dirty = true;
@@ -779,6 +779,10 @@ impl Compositor<'_> {
                 self.dirty = true;
             }
             Command::Restart => {
+                // A shader with buffers starts its simulation over.
+                if let Active::Shader(alg) = &mut self.active {
+                    alg.restart();
+                }
                 self.clock = Clock::new();
                 self.exited = None;
                 self.dirty = true;

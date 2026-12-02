@@ -32,6 +32,7 @@ pub enum Template {
     GlslFullscreen,
     WgslFullscreen,
     GlslMesh,
+    GlslBuffers,
     RustNative,
     PythonFrames,
     PythonVideo,
@@ -50,10 +51,11 @@ pub struct TemplateInfo {
 }
 
 impl Template {
-    pub const ALL: [Template; 8] = [
+    pub const ALL: [Template; 9] = [
         Template::GlslFullscreen,
         Template::WgslFullscreen,
         Template::GlslMesh,
+        Template::GlslBuffers,
         Template::RustNative,
         Template::PythonFrames,
         Template::PythonVideo,
@@ -77,6 +79,11 @@ impl Template {
                 "GLSL mesh (vertex + fragment)",
                 "glsl",
                 "A grid mesh displaced in a vertex shader, seen through an orbit camera.",
+            ),
+            Template::GlslBuffers => (
+                "GLSL stateful shader (buffers)",
+                "glsl",
+                "A full-screen shader that keeps state between frames in a buffer: simulations on the GPU.",
             ),
             Template::RustNative => (
                 "Rust program (GPU)",
@@ -241,6 +248,16 @@ pub fn create_algorithm(
             ),
             ("surface.vert".into(), templates::GLSL_MESH_VERTEX.into()),
             ("surface.frag".into(), templates::GLSL_MESH_FRAGMENT.into()),
+        ],
+        Template::GlslBuffers => vec![
+            (
+                ALGORITHM_MANIFEST.into(),
+                format!(
+                    "title = {title_q}\nlanguage = \"glsl\"\nruntime = \"shader\"\noutput = \"surface\"\nfiles = [\"state.frag\", \"image.frag\"]\n\n[shader]\nsteps = 4\n\n[[shader.buffers]]\nname = \"state\"\nfile = \"state.frag\"\nscale = 0.5\n{speed}"
+                ),
+            ),
+            ("state.frag".into(), templates::GLSL_BUFFER_STATE.into()),
+            ("image.frag".into(), templates::GLSL_BUFFER_IMAGE.into()),
         ],
         Template::RustNative => {
             let package = format!("simlab-{id}");
@@ -421,6 +438,50 @@ void main() {
     vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
     float light = 0.3 + 0.7 * clamp(dot(n, normalize(vec3(0.4, 1.0, 0.3))), 0.0, 1.0);
     fragColor = vec4(vec3(0.25, 0.55, 0.85) * light, 1.0);
+}
+"#;
+
+    pub const GLSL_BUFFER_STATE: &str = r#"// The buffer pass: it draws the buffer `state` (see algorithm.toml) and
+// runs `steps` times per frame, each time reading the last result. Here
+// heat spreads to the neighbours and slowly cools; wandering sources and
+// the pointer (click and drag) add heat. See docs/shader-runtime.md,
+// "Buffers".
+
+float heatAt(vec2 pixel) {
+    return texture(state, pixel / iResolution.xy).r;
+}
+
+void main() {
+    // Diffusion: the average of the four neighbours.
+    float heat = 0.25 * (heatAt(fragCoord + vec2(1.0, 0.0)) + heatAt(fragCoord - vec2(1.0, 0.0))
+        + heatAt(fragCoord + vec2(0.0, 1.0)) + heatAt(fragCoord - vec2(0.0, 1.0)));
+    heat *= 0.996;
+    // Three sources wander on Lissajous paths.
+    for (int i = 0; i < 3; i++) {
+        float t = iTime * speed * (0.5 + 0.25 * float(i)) + 2.1 * float(i);
+        vec2 p = (0.5 + vec2(0.38 * cos(1.3 * t), 0.36 * sin(t))) * iResolution.xy;
+        vec2 d = fragCoord - p;
+        heat += 0.35 * exp(-dot(d, d) / 18.0);
+    }
+    // The pointer, while pressed.
+    if (iMouse.z > 0.5) {
+        vec2 d = fragCoord - iMouse.xy;
+        heat += exp(-dot(d, d) / 30.0);
+    }
+    fragColor = vec4(min(heat, 8.0), 0.0, 0.0, 1.0);
+}
+"#;
+
+    pub const GLSL_BUFFER_IMAGE: &str = r#"// The image pass: it reads the buffer by uv (so it works at any size)
+// and maps heat to colour. Hold Space to see the raw values.
+
+void main() {
+    float heat = texture(state, fragCoord / iResolution.xy).r;
+    float t = 1.0 - exp(-heat * 0.9);
+    vec3 col = mix(vec3(0.02, 0.03, 0.08), vec3(0.75, 0.12, 0.25), smoothstep(0.0, 0.5, t));
+    col = mix(col, vec3(1.0, 0.75, 0.3), smoothstep(0.45, 0.95, t));
+    if (keyDown(KEY_SPACE)) col = vec3(heat * 0.25);
+    fragColor = vec4(col, 1.0);
 }
 "#;
 

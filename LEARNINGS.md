@@ -185,3 +185,16 @@ wgpu finds no GPU in a cloud container, but the pre-installed Chromium ships Swi
 ## Killed processes can linger as zombies in containers
 
 The runner's process-group test killed a background `sleep` and then found it still alive with `kill(pid, 0)`. It was a zombie: orphans are reparented to PID 1, and the container's PID 1 does not reap them. A liveness check must treat a zombie (`Z` in `/proc/<pid>/stat`) as stopped.
+
+## Stateful shaders: which way up a buffer is
+
+ShaderToy's buffers read back with `texture(buffer, fragCoord / iResolution.xy)` because GL textures and `fragCoord` both start at the bottom. WebGPU textures start at the top, and the app's GLSL `fragCoord` is flipped to a bottom-left origin for the image. Writing a buffer with that flipped `fragCoord` and reading it back the same way gives a vertically mirrored result. Buffer passes therefore define `fragCoord` as `gl_FragCoord` (no flip), and get a `uv` input with a top-left origin (`vs_fullscreen_texel`): rows are stored in fragCoord order and every pass, the image's included, reads back what was written. The pointer still uses the flipped convention so painting lands under it. `app/render/tests/buffers.rs` checks all of this in GLSL and WGSL, at full and half size.
+
+## Captures redraw at another size
+
+Snapshots and recordings draw the current frame again, off-screen, at their own size, between display frames and with time frozen. Anything that reacts to the target size (a pane-sized buffer reallocating, which clears it) must only react when time moves, or every recording frame would wipe the simulation. The image pass of a stateful shader should sample its buffers by 0..1 coordinates, not `texelFetch` at its own pixel, which reads outside a smaller buffer.
+
+## Several steps in one command buffer need several uniform slots
+
+`queue.write_buffer` calls all land before the submitted commands run, so writing a uniform buffer once per step inside one frame leaves every step seeing the last write. Each buffer's frame uniforms have one slot per step, picked with a dynamic offset.
+

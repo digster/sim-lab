@@ -53,7 +53,7 @@ pnpm --dir app/ui dev
 
 ## Add an experiment
 
-**New experiment** in the gallery and **New algorithm** on an experiment's page create the folders from templates (GLSL or WGSL full-screen shader, GLSL mesh, Rust GPU program, Python frames program, Python video clip, JavaScript or TypeScript canvas sketch); each runs as soon as it is created, and comes with a `README.md` to fill in: every experiment and algorithm explains itself (what it is, how it works, its parameters, what to look for). The same from a terminal:
+**New experiment** in the gallery and **New algorithm** on an experiment's page create the folders from templates (GLSL or WGSL full-screen shader, GLSL mesh, GLSL stateful shader with buffers, Rust GPU program, Python frames program, Python video clip, JavaScript or TypeScript canvas sketch); each runs as soon as it is created, and comes with a `README.md` to fill in: every experiment and algorithm explains itself (what it is, how it works, its parameters, what to look for). The same from a terminal:
 
 ```bash
 cargo run -q -p simlab-core --bin simlab-new -- experiment "Reaction Diffusion" --tag simulation

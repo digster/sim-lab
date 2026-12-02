@@ -184,7 +184,137 @@ pub struct ShaderOptions {
     #[serde(default)]
     #[ts(optional)]
     pub plane: Option<PlaneOptions>,
+    /// `[[shader.buffers]]`: off-screen images the shader keeps between
+    /// frames, each drawn by its own pass that can read the previous
+    /// contents of every buffer (ShaderToy's Buffer A, B, ...).
+    #[serde(default)]
+    pub buffers: Vec<BufferOptions>,
+    /// How many times the buffer passes run per displayed frame: a number,
+    /// or the name of an `int` parameter (a speed control).
+    #[serde(default)]
+    #[ts(optional)]
+    pub steps: Option<Steps>,
+    /// What else clears the buffers and starts over, besides opening,
+    /// restarting, saving and (for pane-sized buffers) resizing.
+    #[serde(default)]
+    pub reset_on: Vec<ResetOn>,
 }
+
+/// `[[shader.buffers]]`: one off-screen image and the pass that draws it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct BufferOptions {
+    /// What every pass samples it as (`texture(state, uv)` in GLSL,
+    /// `textureSample(state, state_sampler, uv)` in WGSL).
+    pub name: String,
+    /// GLSL: the `.frag` file (listed in `files`) that draws this buffer.
+    #[serde(default)]
+    #[ts(optional)]
+    pub file: Option<String>,
+    /// WGSL: the fragment entry point that draws it; default `fs_<name>`.
+    #[serde(default)]
+    #[ts(optional)]
+    pub entry: Option<String>,
+    #[serde(default)]
+    pub format: BufferFormat,
+    #[serde(default)]
+    pub filter: BufferFilter,
+    #[serde(default)]
+    pub wrap: BufferWrap,
+    /// Size as a fraction of the output pane (default 1: the pane's size).
+    #[serde(default)]
+    #[ts(optional)]
+    pub scale: Option<f32>,
+    /// A fixed size in texels instead (both or neither).
+    #[serde(default)]
+    #[ts(optional)]
+    pub width: Option<u32>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub height: Option<u32>,
+    /// Times the pass runs in a row each step, each run reading the last
+    /// (an iterative solver's iterations). Default 1.
+    #[serde(default = "BufferOptions::default_repeat")]
+    pub repeat: u32,
+}
+
+impl BufferOptions {
+    fn default_repeat() -> u32 {
+        1
+    }
+
+    /// The WGSL entry point that draws this buffer.
+    pub fn wgsl_entry(&self) -> String {
+        self.entry.clone().unwrap_or_else(|| format!("fs_{}", self.name))
+    }
+}
+
+/// A buffer's texel format.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum BufferFormat {
+    /// Four 16-bit floats: enough for most simulations, and filterable.
+    #[default]
+    Rgba16float,
+    /// Four 32-bit floats: for sums over many frames and stiff solvers.
+    /// Read with `filter = "nearest"` (not every GPU filters it).
+    Rgba32float,
+    /// Four 8-bit values in 0..1.
+    Rgba8,
+}
+
+/// How sampling between texels works.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum BufferFilter {
+    #[default]
+    Linear,
+    Nearest,
+}
+
+/// What sampling outside 0..1 reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum BufferWrap {
+    /// The edge texel.
+    #[default]
+    Clamp,
+    /// The other side (a torus).
+    Repeat,
+}
+
+/// `[shader] steps`: a count, or an `int` parameter's name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(untagged)]
+#[ts(export)]
+pub enum Steps {
+    Count(u32),
+    Param(String),
+}
+
+/// `[shader] reset_on`: changes that clear the buffers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum ResetOn {
+    /// Orbiting, zooming or panning the view (progressive renderers).
+    Camera,
+    /// Any parameter change.
+    Params,
+}
+
+/// The most steps (runs of every buffer pass) per displayed frame.
+pub const MAX_STEPS: u32 = 64;
+/// The most runs of one pass per step.
+pub const MAX_REPEAT: u32 = 256;
+/// The most buffers per algorithm.
+pub const MAX_BUFFERS: usize = 8;
+/// The largest fixed buffer side.
+pub const MAX_BUFFER_SIDE: u32 = 8192;
 
 /// `[shader] plane`: the starting view of a flat, pannable plane. Shaders
 /// map a pixel to a point on it with `planePoint` / `plane_point`.
@@ -224,6 +354,9 @@ impl Default for ShaderOptions {
             camera: CameraOptions::default(),
             background: None,
             plane: None,
+            buffers: Vec::new(),
+            steps: None,
+            reset_on: Vec::new(),
         }
     }
 }
@@ -447,6 +580,7 @@ impl AlgorithmManifest {
                 ));
             }
         }
+        self.validate_buffers(options, issues);
         if let Some(background) = &options.background {
             if !self.files.contains(background) {
                 issues.push(Issue::error(
@@ -609,6 +743,127 @@ impl AlgorithmManifest {
                 }
                 ParamSpec::Bool { .. } => {}
             }
+        }
+    }
+
+    /// `[[shader.buffers]]`, `steps` and `reset_on`: names, files or entry
+    /// points by language, sizes, formats.
+    fn validate_buffers(&self, options: &ShaderOptions, issues: &mut Vec<Issue>) {
+        if options.buffers.is_empty() {
+            if options.steps.is_some() || !options.reset_on.is_empty() {
+                issues.push(Issue::warning(
+                    "shader",
+                    "steps and reset_on only matter with [[shader.buffers]]",
+                ));
+            }
+            return;
+        }
+        if options.buffers.len() > MAX_BUFFERS {
+            issues.push(Issue::error("shader.buffers", format!("at most {MAX_BUFFERS} buffers")));
+        }
+        let wgsl = self.files.iter().any(|f| shader_stage(f) == Some(ShaderStage::Wgsl));
+        let mut names = HashSet::new();
+        let mut files = HashSet::new();
+        for (i, buffer) in options.buffers.iter().enumerate() {
+            let field = format!("shader.buffers[{i}]");
+            let name = &buffer.name;
+            if !is_identifier(name) {
+                issues.push(Issue::error(
+                    &field,
+                    format!("name \"{name}\" must be letters, digits and _ (not starting with a digit)"),
+                ));
+            } else if !names.insert(name.as_str()) {
+                issues.push(Issue::error(&field, format!("duplicate buffer \"{name}\"")));
+            } else if self.params.iter().any(|p| p.name() == name) {
+                issues.push(Issue::error(&field, format!("\"{name}\" is also a parameter's name")));
+            }
+            match (wgsl, &buffer.file, &buffer.entry) {
+                (false, None, _) => issues.push(Issue::error(&field, "a GLSL buffer needs file = \"<name>.frag\"")),
+                (false, Some(_), Some(_)) => {
+                    issues.push(Issue::error(&field, "entry is for WGSL; GLSL buffers name a file"))
+                }
+                (false, Some(file), None) => {
+                    if !self.files.contains(file) {
+                        issues.push(Issue::error(&field, format!("\"{file}\" must also be listed in files")));
+                    } else if shader_stage(file) != Some(ShaderStage::GlslFragment) {
+                        issues.push(Issue::error(&field, "file must be a .frag file"));
+                    } else if options.background.as_ref() == Some(file) || !files.insert(file.as_str()) {
+                        issues.push(Issue::error(&field, format!("\"{file}\" already draws something else")));
+                    }
+                }
+                (true, Some(_), _) => issues.push(Issue::error(
+                    &field,
+                    "WGSL buffers are entry points (entry = \"fs_<name>\"), not files",
+                )),
+                (true, None, Some(entry)) if !is_identifier(entry) => {
+                    issues.push(Issue::error(&field, format!("entry \"{entry}\" is not a WGSL name")))
+                }
+                (true, None, _) => {}
+            }
+            if buffer.format == BufferFormat::Rgba32float && buffer.filter == BufferFilter::Linear {
+                issues.push(Issue::error(
+                    &field,
+                    "rgba32float buffers need filter = \"nearest\" (not every GPU filters 32-bit floats)",
+                ));
+            }
+            match (buffer.scale, buffer.width, buffer.height) {
+                (Some(_), Some(_), _) | (Some(_), _, Some(_)) => {
+                    issues.push(Issue::error(&field, "give a scale or a width and height, not both"))
+                }
+                (Some(scale), None, None) if !(scale > 0.0 && scale <= 4.0) => {
+                    issues.push(Issue::error(&field, "scale must be above 0 and at most 4"))
+                }
+                (None, Some(w), Some(h))
+                    if !(1..=MAX_BUFFER_SIDE).contains(&w) || !(1..=MAX_BUFFER_SIDE).contains(&h) =>
+                {
+                    issues.push(Issue::error(
+                        &field,
+                        format!("width and height must be between 1 and {MAX_BUFFER_SIDE}"),
+                    ))
+                }
+                (None, Some(_), None) | (None, None, Some(_)) => {
+                    issues.push(Issue::error(&field, "give both width and height"))
+                }
+                _ => {}
+            }
+            if !(1..=MAX_REPEAT).contains(&buffer.repeat) {
+                issues.push(Issue::error(
+                    &field,
+                    format!("repeat must be between 1 and {MAX_REPEAT}"),
+                ));
+            }
+        }
+        if !wgsl {
+            let image = self.files.iter().any(|f| {
+                shader_stage(f) == Some(ShaderStage::GlslFragment)
+                    && !options.buffers.iter().any(|b| b.file.as_ref() == Some(f))
+                    && options.background.as_ref() != Some(f)
+            });
+            if !image {
+                issues.push(Issue::error(
+                    "files",
+                    "the image pass needs a .frag of its own, besides the buffers' files",
+                ));
+            }
+        }
+        match &options.steps {
+            Some(Steps::Count(n)) if !(1..=MAX_STEPS).contains(n) => issues.push(Issue::error(
+                "shader.steps",
+                format!("must be between 1 and {MAX_STEPS}"),
+            )),
+            Some(Steps::Param(name)) => match self.params.iter().find(|p| p.name() == name) {
+                Some(ParamSpec::Int { min, max, .. }) if *min >= 0 && *max <= i64::from(MAX_STEPS) => {}
+                Some(ParamSpec::Int { .. }) => issues.push(Issue::error(
+                    "shader.steps",
+                    format!("parameter \"{name}\" must stay within 0..{MAX_STEPS}"),
+                )),
+                Some(_) => issues.push(Issue::error(
+                    "shader.steps",
+                    format!("parameter \"{name}\" must be an int"),
+                )),
+                None => issues.push(Issue::error("shader.steps", format!("no parameter named \"{name}\""))),
+            },
+            _ => {}
         }
     }
 
@@ -926,6 +1181,114 @@ values = { feed = 0.0367 }
         );
         assert!(errs.iter().any(|e| e.contains("duplicate option")), "{errs:?}");
         assert!(errs.iter().any(|e| e.contains("options must not be empty")), "{errs:?}");
+    }
+
+    #[test]
+    fn buffers_are_checked_by_language() {
+        let glsl = r##"
+title = "Gray-Scott"
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["state.frag", "image.frag"]
+
+[shader]
+steps = "speed"
+reset_on = ["params"]
+
+[[shader.buffers]]
+name = "state"
+file = "state.frag"
+scale = 0.5
+filter = "nearest"
+wrap = "repeat"
+repeat = 2
+
+[[params]]
+name = "speed"
+type = "int"
+min = 1
+max = 32
+default = 8
+"##;
+        let dir = dir_with(&["state.frag", "image.frag"]);
+        let m = AlgorithmManifest::parse(glsl).unwrap();
+        assert!(
+            errors(&m.validate(dir.path())).is_empty(),
+            "{:?}",
+            m.validate(dir.path())
+        );
+        let options = m.shader.as_ref().unwrap();
+        assert_eq!(options.steps, Some(Steps::Param("speed".into())));
+        assert_eq!(options.reset_on, [ResetOn::Params]);
+        let state = &options.buffers[0];
+        assert_eq!(
+            (state.format, state.filter, state.wrap, state.repeat),
+            (BufferFormat::Rgba16float, BufferFilter::Nearest, BufferWrap::Repeat, 2)
+        );
+
+        // Every mistake at once.
+        let bad = glsl
+            .replace(r#"files = ["state.frag", "image.frag"]"#, r#"files = ["state.frag"]"#)
+            .replace(r#"steps = "speed""#, "steps = 500")
+            .replace(
+                "scale = 0.5",
+                "scale = 0.5\nwidth = 64\nformat = \"rgba32float\"\nfilter = \"linear\"\nentry = \"fs_x\"",
+            )
+            .replace("filter = \"nearest\"\n", "")
+            .replace("repeat = 2", "repeat = 0");
+        let m = AlgorithmManifest::parse(&bad).unwrap();
+        let errs = errors(&m.validate(dir_with(&["state.frag"]).path()));
+        for expected in [
+            "entry is for WGSL",
+            "need filter = \"nearest\"",
+            "not both",
+            "repeat must be between",
+            "shader.steps: must be between 1 and 64",
+            "image pass needs a .frag",
+        ] {
+            assert!(
+                errs.iter().any(|e| e.contains(expected)),
+                "missing {expected}: {errs:?}"
+            );
+        }
+
+        // WGSL: entry points, not files; names must not clash with parameters.
+        let wgsl = r##"
+title = "Life"
+language = "wgsl"
+runtime = "shader"
+output = "surface"
+files = ["life.wgsl"]
+
+[shader]
+steps = "rate"
+
+[[shader.buffers]]
+name = "cells"
+width = 128
+height = 64
+
+[[shader.buffers]]
+name = "rate"
+file = "x.frag"
+
+[[params]]
+name = "rate"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.5
+"##;
+        let m = AlgorithmManifest::parse(wgsl).unwrap();
+        assert_eq!(m.shader.as_ref().unwrap().buffers[0].wgsl_entry(), "fs_cells");
+        let errs = errors(&m.validate(dir_with(&["life.wgsl"]).path()));
+        assert!(errs.iter().any(|e| e.contains("also a parameter's name")), "{errs:?}");
+        assert!(
+            errs.iter().any(|e| e.contains("WGSL buffers are entry points")),
+            "{errs:?}"
+        );
+        assert!(errs.iter().any(|e| e.contains("\"rate\" must be an int")), "{errs:?}");
     }
 
     #[test]
