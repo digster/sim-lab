@@ -198,3 +198,19 @@ Snapshots and recordings draw the current frame again, off-screen, at their own 
 
 `queue.write_buffer` calls all land before the submitted commands run, so writing a uniform buffer once per step inside one frame leaves every step seeing the last write. Each buffer's frame uniforms have one slot per step, picked with a dynamic offset.
 
+
+## A GLSL buffer's name is a macro
+
+In GLSL a buffer is declared as a texture and a sampler, and its name is `#define`d to `sampler2D(texture, sampler)` (naga accepts the combined form only there). So a buffer named `dye` cannot also name a local variable (`vec3 dye = …` expands into nonsense, reported as an error in Sim Lab's declarations), and naga cannot take a `sampler2D` as a function parameter. Helpers that read a buffer are macros (`#define CELL(b, p) texelFetch(b, p, 0)`), or functions that name the buffer directly (GPU Fluid's `common.glsl`).
+
+## Emergent systems need checking before they are shipped
+
+Several of the new experiments looked right in code and wrong on screen, and only running them showed it: Lenia's creatures (Orbium) never arose from random starts in about 90 tries (they need their exact shape, so Multi-Scale Turing Patterns took its place); Physarum agents piled up against walls until the map wrapped; a Lattice Boltzmann wake stayed symmetric for 8000 steps until the start had a small ripple; a cosine palette put the far exterior of the Mandelbrot set at full brightness. `scripts/headless/` runs any algorithm without the app and saves a PNG: look at it before committing.
+
+## Float rounding in modulo
+
+`(y − uy) % NY` in 32-bit floats returns exactly `NY` for a tiny negative operand, an index one past the end. Wrap integer indices again after the cast (the Lattice Boltzmann smoke).
+
+## Measure claims before writing them
+
+An explainer said next-event estimation with MIS was clearly less noisy than shadow rays alone; measured, the difference was 3 to 7% on this all-matte scene. READMEs state what was measured (`scripts/headless/` and a little NumPy make it quick).

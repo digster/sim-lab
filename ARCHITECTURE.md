@@ -157,6 +157,7 @@ Rust types the interface sees derive `ts_rs::TS`. `cargo test` writes them to `a
 - `scripts/dev.sh`: Vite dev server plus `cargo run -p simlab-app` (debug builds load `devUrl`).
 - `scripts/run.sh`: release build with the interface bundled (`--features custom-protocol`).
 - `scripts/check.sh [--smoke]`: all checks; `--smoke` also runs the desktop app's smoke check.
+- `scripts/headless/`: run one experiment without the app and save a PNG: shaders through the thumbnails example with changed parameters (`variant.py`), native programs as the app runs them (`run_native.py`), web sketches in the app's own worker in Chromium (`sketch.mjs` with `serve_lab.mjs`). `cargo run -p simlab-render --example thumbnails -- --only <exp>[/<alg>] --time <s>` renders shader thumbnails.
 - `scripts/check-cloud.sh`: the checks that run in a Linux container. `simlab-sdk` compiles its IOSurface, rendezvous and program modules on macOS only (`#[cfg(target_os = "macos")]`, Mac-only dependencies under a target table), so `simlab-core`, `simlab-render` and `simlab-sdk` build and test on Linux; `Gpu::new_headless` uses Vulkan there (SwiftShader, through `VK_ICD_FILENAMES`). The Mac crates are type-checked and linted with `--target aarch64-apple-darwin` (clang builds objc2's one Objective-C file). Reference images are compared on any GPU but written only on a Mac. `SIMLAB_E2E_CHROMIUM` runs the end-to-end tests on a Chromium binary instead of Chrome.
 - `pnpm --dir app/ui dev`: the interface in a browser against the mock core (`src/core/mock.ts`), which records calls on `window.__simlabMock` for Playwright. `__simlabMock.touch(experiment, algorithm, file, text)` changes a file as another editor would (for `README.md`, the text is the rendered HTML, and nothing is affected); a shader containing `#error` fails to compile.
 - `cargo run -q -p simlab-core --bin simlab-new -- templates`: lists the scaffold's templates (see README.md for creating experiments and algorithms).
@@ -169,14 +170,27 @@ Rust types the interface sees derive `ts_rs::TS`. `cargo test` writes them to `a
 
 | Layer | Where | What it proves |
 |-------|-------|----------------|
-| Core unit tests | `app/core` | Manifest parsing/validation, library scan, parameter coercion, templates, saving, the watcher (one report per burst), pacing and encoding with the real ffmpeg (skipped without it) |
-| GPU tests | `app/render/tests` | Shaders compile and render as expected; errors map to user lines; seeds match references; shader templates render; the grabber returns frames in order |
+| Core unit tests | `app/core` | Manifest parsing/validation (choices, presets, buffers, shared paths), library scan, parameter coercion, templates, saving, the watcher (one report per burst, shared files), pacing and encoding with the real ffmpeg (skipped without it) |
+| Library test | `app/core/tests/library.rs` | Every experiment and algorithm in `experiments/` has no manifest issues, a README and a thumbnail |
+| GPU tests | `app/render/tests` | Shaders compile and render as expected; errors map to user lines (libraries and joined WGSL included); the plane view pans and zooms; buffers persist, keep their orientation in GLSL and WGSL, see the pointer in their texels, step only while time moves, run in order and repeat, reset as told (`buffers.rs`); every library shader renders a non-blank image and matches its Metal reference where there is one; shader templates render; the grabber returns frames in order |
+| Experiments' own tests | `experiments/*/tests` | Grid Pathfinding: on 600 random grids Dijkstra, A* and Jump Point Search find equally cheap paths and every move is legal |
 | Shell unit tests | `app/shell` | Thumbnails, `lab://` parsing (thumbnails, sketch files, README images), request numbering per slot |
 | Interface unit tests | `app/ui/src/**/*.test.ts(x)` | Navigation, formatting, controls, search, minimal editor changes, sketch error locations, README link resolution |
 | End-to-end | `app/ui/e2e` | Screens and flows in Chrome against the mock core; `lab.spec.ts`: editing and re-runs, outside edits, search, the New dialogs, captures, web sketches (in a real worker), comparisons; `readme.spec.ts`: the About tab, the experiment's README, where links lead, live README edits |
 | Runner tests | `app/core/src/runner.rs` | Build output, time limits, crashes, stdin, killing the whole process tree |
 | SDK tests | `sdk/rust/tests`, `sdk/python/tests` | Rendezvous with two surfaces; frame files across Rust, Python and C; Metal textures from C/C++ rendering into the shared surfaces; key messages; Python video clips |
 | Smoke check | `SIMLAB_SMOKE=1` | The real app: display-rate output, pane alignment by geometry and pixels, input, hiding, recording a mesh shader; live editing on a scaffolded experiment (a README rewritten on disk shows in About with its image and re-runs nothing, edit on disk, broken edit kept, `save_source`), a recording decoded back to the shader's colour, a snapshot, keys reaching a shader, a Python video clip rendered and played, a TypeScript sketch with errors at its `.ts` lines; the web seed running in WKWebView and captured; a comparison of a shader and a native program (both layers aligned by geometry and pixels, linked drag, exit); then the Rust and Python seeds build, animate and follow forwarded drags and keys. `scripts/package.sh --smoke` runs it in the packaged app opened through LaunchServices |
+
+Off the Mac, `scripts/check-cloud.sh` runs every layer above except the shell's tests and the smoke check, which need macOS; `scripts/headless/` runs single experiments (see Developer workflows).
+
+## The library (`experiments/`)
+
+Seven experiments. Patterns worth copying:
+
+- **Shared scenes.** Shading Models and Light Transport keep the scene in a `.glsl` library in `shared/` (and Light Transport its image pass in `shared/display.frag`); each algorithm's file holds only what differs, so a linked comparison isolates the algorithm.
+- **Stateful shaders.** Gray-Scott, Life-like CA, GPU Fluid (six buffers, one repeated 30 times, and a 1×1 buffer that remembers the pointer) and the three Light Transport renderers (accumulation in 32-bit floats, `reset_on` naming the parameters that matter).
+- **Searches as generators.** Grid Pathfinding's algorithms yield the cells they touch; `shared/grid.ts` animates any of them.
+- **Python image output.** The Buddhabrot refines a still with `lab.image()`.
 
 ## The P0 prototype (`prototype/`)
 

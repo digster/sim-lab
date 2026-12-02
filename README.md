@@ -4,7 +4,23 @@ A Mac desktop lab for trying out algorithms, materials, graphics effects and sim
 
 ## Status
 
-Everything in [the plan](docs/PLAN.md) is built: the three screens; three runtimes, the `shader` runtime on a native Metal surface, native programs in any language (GPU programs sharing the app's surface, CPU programs sending frames, still images, clips played on a loop) and JavaScript or TypeScript sketches in the web view; parameters, pointer and keyboard input; thumbnails; editing with re-run on save and a live view of the experiments folder; search across algorithms; snapshots and video recording; templates for new experiments and algorithms; side-by-side comparison of two algorithms; and a packaged Mac app. The seed experiment, Water Rendering, has five algorithms in WGSL, GLSL, Rust, Python and JavaScript, each with an explainer README.
+Everything in [the plan](docs/PLAN.md) is built: the three screens; three runtimes, the `shader` runtime on a native Metal surface, native programs in any language (GPU programs sharing the app's surface, CPU programs sending frames, still images, clips played on a loop) and JavaScript or TypeScript sketches in the web view; parameters, pointer and keyboard input; thumbnails; editing with re-run on save and a live view of the experiments folder; search across algorithms; snapshots and video recording; templates for new experiments and algorithms; side-by-side comparison of two algorithms; and a packaged Mac app. Since then: stateful shaders (buffers kept between frames, as ShaderToy's), pan and zoom for 2D shaders, dropdown parameters and presets, and files an experiment's algorithms share.
+
+## The library
+
+Seven experiments, 29 algorithms, each with an explainer README (open it in the **About** tab):
+
+| Experiment | Algorithms |
+|------------|------------|
+| [Water Rendering](experiments/water-rendering/README.md) | Sum of sines, Gerstner waves, game-style water, FFT ocean, height-field ripples |
+| [Fractals](experiments/fractals/README.md) | Mandelbrot set, Julia sets, Mandelbulb, Buddhabrot |
+| [Shading Models](experiments/shading-models/README.md) | Blinn-Phong, Cook-Torrance GGX, anisotropic GGX, clear coat, thin-film iridescence |
+| [Light Transport](experiments/light-transport/README.md) | Direct lighting, path tracing, next-event estimation with MIS |
+| [Pattern Formation](experiments/pattern-formation/README.md) | Gray-Scott reaction-diffusion, Life-like cellular automata, multi-scale Turing patterns, Physarum |
+| [Fluid Simulation](experiments/fluid-simulation/README.md) | Stable fluids, GPU fluid, Lattice Boltzmann, SPH particles |
+| [Grid Pathfinding](experiments/grid-pathfinding/README.md) | Dijkstra, A*, greedy best-first, Jump Point Search |
+
+They are written in WGSL, GLSL, Rust, Python, JavaScript and TypeScript, across all three runtimes; most are made to be compared side by side (**Compare with…**).
 
 - Plan: [docs/PLAN.md](docs/PLAN.md)
 - Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
@@ -134,6 +150,7 @@ cargo run -p simlab-render --example thumbnails -- --force
 | `sdk/python` | `simlab` for Python programs (params, events, frames), managed with uv. |
 | `sdk/c` | `simlab.h` for C and C++ programs (shared surfaces, frames). |
 | `experiments` | The library. |
+| `scripts/headless` | Running an experiment without the app (shaders, native programs, sketches), to check and picture it; see its README. |
 | `prototype` | P0, the throwaway prototype of the native output pane. |
 
 ## License
