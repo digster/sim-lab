@@ -70,7 +70,7 @@ Create the file at `SIMLAB_FRAMES` with a 32-byte header and two RGBA8 buffers (
 
 ### `image`: stills
 
-Write PNG files into `SIMLAB_OUT`; the newest one is shown. The program may exit when done.
+Write PNG files into `SIMLAB_OUT`; the newest one is shown (it is checked a few times a second, and a file that changes is shown again). The program may exit when done, or keep refining the picture. Python: `lab.image(array)` writes a `(height, width, 3 or 4)` uint8 array as `image.png`, through a temporary name, so the app never reads half a file; call it again to replace the picture (`simlab.encode_png` gives the bytes alone).
 
 ### `video`: clips played on a loop
 
