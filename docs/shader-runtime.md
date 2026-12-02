@@ -69,7 +69,7 @@ How a frame runs:
 
 A pass's `iResolution` is its buffer's size, and `iMouse` is the pointer in its texels. `iStep` (GLSL) or `frame.time.w` (WGSL) counts steps since the buffers were last cleared: 0 on the first, so a pass can set up its initial state with `if (iStep == 0)`. In the image pass it is the number of steps done, which a progressive renderer divides its sum by.
 
-**Sampling.** In GLSL the buffer's name is a `sampler2D`: `texture(state, uv)`, `textureLod`, `texelFetch(state, ivec2(fragCoord), 0)` and `textureSize(state, 0)` work as written. In WGSL it is a `texture_2d<f32>` named after the buffer with a sampler `<name>_sampler`: `textureSampleLevel(state, state_sampler, uv, 0.0)` or `textureLoad(state, vec2<i32>(position.xy), 0)`. Either way, a pass reads back what a pass wrote at the same coordinates:
+**Sampling.** In GLSL the buffer's name is a `sampler2D` (a macro, so it cannot also name a variable or be passed to a function: use a macro for helpers, `#define CELL(b, p) texelFetch(b, p, 0)`): `texture(state, uv)`, `textureLod`, `texelFetch(state, ivec2(fragCoord), 0)` and `textureSize(state, 0)` work as written. In WGSL it is a `texture_2d<f32>` named after the buffer with a sampler `<name>_sampler`: `textureSampleLevel(state, state_sampler, uv, 0.0)` or `textureLoad(state, vec2<i32>(position.xy), 0)`. Either way, a pass reads back what a pass wrote at the same coordinates:
 
 - GLSL: sample at `fragCoord / iResolution.xy` (or the `uv` input). Buffers keep ShaderToy's bottom-left origin.
 - WGSL: sample at `position.xy / frame.resolution.xy` (top-left origin). In the image pass the `uv` input has a bottom-left origin, so use `position` there.

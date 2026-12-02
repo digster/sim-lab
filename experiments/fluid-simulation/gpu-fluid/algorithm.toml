@@ -1,0 +1,110 @@
+title = "GPU Fluid"
+description = "Stable fluids again, on the GPU at the pane's resolution: a chain of stateful-shader passes advects the velocity, measures its divergence, solves for pressure with 30 Jacobi iterations and subtracts its gradient, then carries dye along. Vorticity confinement keeps the small swirls alive. Drag to push the fluid; View shows the solver's own buffers."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["common.glsl", "velocity.frag", "divergence.frag", "pressure.frag", "project.frag", "dye.frag", "pointer.frag", "image.frag"]
+tags = ["eulerian", "gpu simulation", "incompressible"]
+order = 2
+
+[shader]
+steps = "speed"
+
+# The solver's state, at half the pane's resolution. Each pass reads the
+# latest contents of the buffers before it in this list, and the previous
+# step's of the others.
+[[shader.buffers]]
+name = "velocity"   # advected, pushed by the pointer and jets
+file = "velocity.frag"
+scale = 0.5
+
+[[shader.buffers]]
+name = "divergence"
+file = "divergence.frag"
+filter = "nearest"
+scale = 0.5
+
+[[shader.buffers]]
+name = "pressure"   # Jacobi iterations, warm-started from the last step
+file = "pressure.frag"
+format = "rgba32float"
+filter = "nearest"
+scale = 0.5
+repeat = 30
+
+[[shader.buffers]]
+name = "projected"  # divergence-free velocity
+file = "project.frag"
+scale = 0.5
+
+[[shader.buffers]]
+name = "dye"        # at the pane's full resolution
+file = "dye.frag"
+
+[[shader.buffers]]
+name = "pointer"    # last frame's pointer, so a drag has a direction
+file = "pointer.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 1
+height = 1
+
+[[params]]
+name = "speed"
+label = "Steps per frame"
+type = "int"
+min = 0
+max = 4
+default = 2
+
+[[params]]
+name = "vorticity"
+label = "Vorticity confinement"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.15
+step = 0.01
+
+[[params]]
+name = "dissipation"
+label = "Velocity kept per step"
+type = "float"
+min = 0.95
+max = 1.0
+default = 0.996
+step = 0.001
+
+[[params]]
+name = "dyeFade"
+label = "Dye kept per step"
+type = "float"
+min = 0.95
+max = 1.0
+default = 0.999
+step = 0.001
+
+[[params]]
+name = "jets"
+label = "Ambient jets"
+type = "bool"
+default = true
+
+[[params]]
+name = "view"
+label = "View"
+type = "choice"
+options = ["Dye", "Velocity", "Pressure", "Vorticity", "Divergence (after projection)"]
+default = "Dye"
+
+[[presets]]
+name = "Swirly smoke"
+values = { vorticity = 0.35, dissipation = 0.997, dyeFade = 0.999 }
+
+[[presets]]
+name = "Calm (no confinement)"
+values = { vorticity = 0.0, dissipation = 0.995, dyeFade = 0.998 }
+
+[[presets]]
+name = "Long-lived ink"
+values = { vorticity = 0.2, dissipation = 0.999, dyeFade = 1.0 }
