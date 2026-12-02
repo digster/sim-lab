@@ -30,4 +30,4 @@ pub use offscreen::OffscreenTarget;
 pub use shader::{CompileError, ShaderAlgorithm, SourceText};
 
 /// The pixel format of every target the app draws into.
-pub const COLOR_FORMAT: wgpu::TextureFormat = simlab::surface::TEXTURE_FORMAT;
+pub const COLOR_FORMAT: wgpu::TextureFormat = simlab::TEXTURE_FORMAT;

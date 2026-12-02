@@ -173,3 +173,15 @@ In the jsdom test environment, `Uint8Array` comes from jsdom's realm and Node's 
 ## README links are relative, like on GitHub
 
 The explainers link between folders the way GitHub renders them (`../gerstner-waves/README.md`, `water.vert`), so the HTML keeps them as written and the interface resolves them only when clicked, against the README's folder (`lib/readmeLinks.ts`). Rewriting them when rendering would tie the core to the interface's routes; leaving them unresolved would make the browser try to load `README.md` as a page.
+
+## GPU tests run on a software device in Linux containers
+
+wgpu finds no GPU in a cloud container, but the pre-installed Chromium ships SwiftShader, a Vulkan driver that runs on the CPU (`/opt/pw-browsers/chromium-*/chrome-linux64/vk_swiftshader_icd.json`). With `VK_ICD_FILENAMES` pointing at it, `Gpu::new_headless` opens "SwiftShader Device (Subzero)" and the shader tests run. Its renders of the water seeds differ from Metal by a mean of 0.07 to 0.18 per channel, so reference images still compare (tolerance 1.5); they are written only on a Mac all the same. It cannot filter 32-bit float textures (`FLOAT32_FILTERABLE` is missing), which Metal on Apple silicon can: never rely on that.
+
+## Cross-checking the Mac crates from Linux
+
+`cargo check --target aarch64-apple-darwin` works for the whole workspace, Tauri and objc2 included, except that `objc2-exception-helper` compiles one Objective-C file with `cc`, which gcc cannot target at a Mac. Its file includes no headers, so clang can: `CC_aarch64_apple_darwin=clang CFLAGS_aarch64_apple_darwin=--target=arm64-apple-macos11`. Nothing links, so this proves the code compiles, not that it runs.
+
+## Killed processes can linger as zombies in containers
+
+The runner's process-group test killed a background `sleep` and then found it still alive with `kill(pid, 0)`. It was a zombie: orphans are reparented to PID 1, and the container's PID 1 does not reap them. A liveness check must treat a zombie (`Z` in `/proc/<pid>/stat`) as stopped.

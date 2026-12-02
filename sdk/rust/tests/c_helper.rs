@@ -1,6 +1,7 @@
 //! The C helper (sdk/c) speaks the same protocol as the app: it must receive
 //! the exact IOSurfaces the app serves, and write frames the app can read.
-//! Skipped when clang is not installed.
+//! Skipped when clang is not installed. macOS only (IOSurface, Mach).
+#![cfg(target_os = "macos")]
 
 use std::path::PathBuf;
 use std::process::Command;
