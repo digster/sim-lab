@@ -1,0 +1,66 @@
+title = "Cook-Torrance GGX"
+description = "The physically based model behind today's game engines: the surface is countless tiny mirrors (microfacets) whose spread is set by roughness. A GGX distribution, Smith masking and Schlick's Fresnel reflect both the light and the studio, metals tint their reflections, and energy is conserved. Drag to orbit."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["material.frag", "../shared/scene.glsl"]
+tags = ["physically based", "microfacet", "real-time"]
+order = 2
+
+[shader]
+camera = { distance = 4.4, pitch = 14.0, yaw = 25.0, target = [0.0, -0.15, 0.0], fov = 45.0 }
+
+[[params]]
+name = "baseColor"
+label = "Base colour"
+type = "color"
+default = "#ffc356"
+
+[[params]]
+name = "metallic"
+label = "Metallic"
+type = "float"
+min = 0.0
+max = 1.0
+default = 1.0
+step = 0.01
+
+[[params]]
+name = "roughness"
+label = "Roughness"
+type = "float"
+min = 0.02
+max = 1.0
+default = 0.3
+step = 0.01
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["Everything", "Direct light only", "Studio light only", "Specular only", "Diffuse only", "Fresnel"]
+default = "Everything"
+
+[[presets]]
+name = "Gold"
+values = { baseColor = "#ffc356", metallic = 1.0, roughness = 0.3 }
+
+[[presets]]
+name = "Polished copper"
+values = { baseColor = "#f4a07c", metallic = 1.0, roughness = 0.12 }
+
+[[presets]]
+name = "Chrome"
+values = { baseColor = "#e4e4e6", metallic = 1.0, roughness = 0.04 }
+
+[[presets]]
+name = "Brushed steel (isotropic)"
+values = { baseColor = "#c4c6c8", metallic = 1.0, roughness = 0.55 }
+
+[[presets]]
+name = "Red plastic"
+values = { baseColor = "#b8352a", metallic = 0.0, roughness = 0.35 }
+
+[[presets]]
+name = "Rubber"
+values = { baseColor = "#2b2b2e", metallic = 0.0, roughness = 0.9 }
