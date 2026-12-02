@@ -18,6 +18,8 @@ pub enum ScaffoldError {
     EmptyTitle,
     #[error("\"{0}\" already exists")]
     Exists(String),
+    #[error("\"shared\" is the folder an experiment's algorithms share files from; choose another title")]
+    Reserved,
     #[error(transparent)]
     Io(#[from] std::io::Error),
 }
@@ -201,6 +203,9 @@ pub fn create_algorithm(
     template: Template,
     sdk_root: &Path,
 ) -> Result<String, ScaffoldError> {
+    if slugify(title) == crate::manifest::SHARED_FOLDER {
+        return Err(ScaffoldError::Reserved);
+    }
     let (id, dir) = new_folder(experiment_dir, title)?;
     // Resolve `..` and symlinks (/tmp is /private/tmp) before comparing.
     let resolve = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_owned());
@@ -736,6 +741,11 @@ mod tests {
             create_experiment(root.path(), "  ", "", &[]),
             Err(ScaffoldError::EmptyTitle)
         ));
+        assert!(matches!(
+            create_algorithm(&root.path().join(&id), "Shared", Template::GlslFullscreen, root.path()),
+            Err(ScaffoldError::Reserved)
+        ));
+        assert!(!root.path().join(&id).join("shared").exists());
         let readme = std::fs::read_to_string(root.path().join(&id).join(README)).unwrap();
         assert!(readme.starts_with("# Particle \"Systems\"\n\nFlocks."), "{readme}");
     }

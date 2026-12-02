@@ -37,6 +37,11 @@ export function clearDrafts(): void {
   preferAbout = true;
 }
 
+/** A file's tab label: shared files (`../shared/grid.ts`) read as `shared/grid.ts`. */
+export function tabLabel(name: string): string {
+  return name.startsWith("../shared/") ? name.slice(3) : name;
+}
+
 /** A tab in the pane: the README, or a source file by name. */
 type Tab = { kind: "about" } | { kind: "file"; name: string };
 
@@ -314,7 +319,7 @@ export function CodePane({
                 f === file ? "bg-selected text-ink" : "text-muted hover:text-ink"
               }`}
             >
-              {f.name}
+              {tabLabel(f.name)}
               {dirty(f.name) && (
                 <span role="img" aria-label="unsaved" className="size-1.5 rounded-full bg-warm" />
               )}

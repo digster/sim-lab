@@ -14,6 +14,8 @@ output = "surface"                     # surface | frames | image | video
 files = ["src/main.rs", "src/water.wgsl", "Cargo.toml"]
 ```
 
+`files` may also list files from the experiment's `shared/` folder as `../shared/<file>`: they show in the code pane, and saving one restarts every algorithm that lists it. The program reaches them by that relative path (for example `sys.path.insert(0, "../shared")` in Python).
+
 Commands run through `sh -c` in the algorithm's folder, with your login shell's `PATH`. Missing tools (the first word of `build` or `run`, and ffmpeg for `video`) are shown on the algorithm's card. The build runs every time the algorithm opens (incremental builds are quick) and has a 10-minute limit; two opens of the same algorithm close together build one after the other, never at once.
 
 ## Environment

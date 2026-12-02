@@ -62,7 +62,7 @@ cargo run -q -p simlab-core --bin simlab-new -- experiment "Reaction Diffusion" 
 cargo run -q -p simlab-core --bin simlab-new -- algorithm reaction-diffusion "Gray-Scott" --template python-frames
 ```
 
-By hand: an experiment is a folder with an `experiment.toml`; each subfolder with an `algorithm.toml` is one of its algorithms. The app watches the folder, so new and changed files show up without pressing **Reload**.
+By hand: an experiment is a folder with an `experiment.toml`; each subfolder with an `algorithm.toml` is one of its algorithms, and an optional `shared/` folder holds files its algorithms share (listed as `../shared/<file>`). The app watches the folder, so new and changed files show up without pressing **Reload**.
 
 ```
 experiments/water-rendering/

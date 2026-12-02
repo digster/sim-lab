@@ -248,14 +248,34 @@ pub struct AlgorithmManifest {
     pub thumbnail: Option<String>,
 }
 
-/// The module a `web` algorithm starts from: its first JavaScript (`.js`,
-/// `.mjs`) or TypeScript (`.ts`, `.mts`, not `.d.ts`) file. Other listed
-/// files can be imported from it.
+/// The module a `web` algorithm starts from: the first JavaScript (`.js`,
+/// `.mjs`) or TypeScript (`.ts`, `.mts`, not `.d.ts`) file in its own folder
+/// (shared files are imported, never the entry). Other listed files can be
+/// imported from it.
 pub fn web_entry(files: &[String]) -> Option<&str> {
     files.iter().map(String::as_str).find(|f| {
-        matches!(Path::new(f).extension().and_then(|e| e.to_str()), Some("js" | "mjs"))
-            || crate::typescript::is_typescript(f)
+        shared_path(f).is_none()
+            && (matches!(Path::new(f).extension().and_then(|e| e.to_str()), Some("js" | "mjs"))
+                || crate::typescript::is_typescript(f))
     })
+}
+
+/// The folder in an experiment whose files its algorithms share. An
+/// algorithm lists such a file as `../shared/<path>`.
+pub const SHARED_FOLDER: &str = "shared";
+const SHARED_PREFIX: &str = "../shared/";
+
+/// For a listed file in the experiment's shared folder (`../shared/grid.ts`),
+/// its path inside that folder (`grid.ts`); `None` for anything else,
+/// including paths that would climb out of it (`../shared/../x`).
+pub fn shared_path(file: &str) -> Option<&str> {
+    file.strip_prefix(SHARED_PREFIX).filter(|rest| is_inside(rest))
+}
+
+/// Whether `files` may list `file`: a relative path inside the algorithm's
+/// folder, or one inside the experiment's shared folder (`../shared/...`).
+pub fn is_listable(file: &str) -> bool {
+    is_inside(file) || shared_path(file).is_some()
 }
 
 /// Shader files the `shader` runtime understands, by extension.
@@ -263,6 +283,7 @@ pub fn shader_stage(file: &str) -> Option<ShaderStage> {
     match Path::new(file).extension().and_then(|e| e.to_str()) {
         Some("frag") => Some(ShaderStage::GlslFragment),
         Some("vert") => Some(ShaderStage::GlslVertex),
+        Some("glsl") => Some(ShaderStage::GlslLibrary),
         Some("wgsl") => Some(ShaderStage::Wgsl),
         _ => None,
     }
@@ -272,7 +293,12 @@ pub fn shader_stage(file: &str) -> Option<ShaderStage> {
 pub enum ShaderStage {
     GlslVertex,
     GlslFragment,
-    /// One WGSL module holding `fs_main` and, optionally, `vs_main`.
+    /// Functions and constants put in front of every GLSL stage, in the
+    /// order listed (often a shared file, `../shared/scene.glsl`).
+    GlslLibrary,
+    /// WGSL: every listed `.wgsl` file is joined, in order, into one module
+    /// holding `fs_main` and, optionally, `vs_main` and the other entry
+    /// points.
     Wgsl,
 }
 
@@ -413,12 +439,6 @@ impl AlgorithmManifest {
                 if glsl && wgsl {
                     issues.push(Issue::error("files", "mix of GLSL and WGSL shaders; use one language"));
                 }
-                if stages.iter().filter(|s| **s == ShaderStage::Wgsl).count() > 1 {
-                    issues.push(Issue::error(
-                        "files",
-                        "use a single .wgsl file holding all entry points",
-                    ));
-                }
             }
             _ => {}
         }
@@ -428,15 +448,20 @@ impl AlgorithmManifest {
         if self.files.is_empty() {
             issues.push(Issue::error("files", "list at least one source file"));
         }
-        let mut listed: Vec<(&str, &String)> = self.files.iter().map(|f| ("files", f)).collect();
+        let mut listed: Vec<(&str, &String, bool)> = self.files.iter().map(|f| ("files", f, is_listable(f))).collect();
         if let Some(thumbnail) = &self.thumbnail {
-            listed.push(("thumbnail", thumbnail));
+            listed.push(("thumbnail", thumbnail, is_inside(thumbnail)));
         }
-        for (field, file) in listed {
-            if !is_inside(file) {
+        for (field, file, allowed) in listed {
+            if !allowed {
+                let shared = if field == "files" {
+                    ", or in the experiment's shared folder (\"../shared/...\")"
+                } else {
+                    ""
+                };
                 issues.push(Issue::error(
                     field,
-                    format!("\"{file}\" must be a relative path inside the folder"),
+                    format!("\"{file}\" must be a relative path inside the folder{shared}"),
                 ));
             } else if !dir.join(file).is_file() {
                 issues.push(Issue::error(field, format!("\"{file}\" does not exist")));
@@ -659,6 +684,53 @@ files = ["main.rs"]
         let m = AlgorithmManifest::parse(&mixed).unwrap();
         let errs = errors(&m.validate(dir_with(&["water.frag", "extra.wgsl"]).path()));
         assert!(errs.iter().any(|e| e.contains("mix of GLSL and WGSL")), "{errs:?}");
+
+        // A .glsl library is GLSL too; several .wgsl files make one module.
+        let library = GERSTNER.replace(r#"["water.vert", "water.frag"]"#, r#"["noise.glsl", "water.frag"]"#);
+        let m = AlgorithmManifest::parse(&library).unwrap();
+        assert!(errors(&m.validate(dir_with(&["noise.glsl", "water.frag"]).path())).is_empty());
+        let library = GERSTNER.replace(r#"["water.vert", "water.frag"]"#, r#"["noise.glsl", "x.wgsl"]"#);
+        let m = AlgorithmManifest::parse(&library).unwrap();
+        let errs = errors(&m.validate(dir_with(&["noise.glsl", "x.wgsl"]).path()));
+        assert!(errs.iter().any(|e| e.contains("mix of GLSL and WGSL")), "{errs:?}");
+        let modules = GERSTNER.replace(r#"["water.vert", "water.frag"]"#, r#"["lib.wgsl", "main.wgsl"]"#);
+        let m = AlgorithmManifest::parse(&modules).unwrap();
+        assert!(errors(&m.validate(dir_with(&["lib.wgsl", "main.wgsl"]).path())).is_empty());
+    }
+
+    #[test]
+    fn shared_files_are_listed_from_the_experiments_shared_folder() {
+        assert_eq!(shared_path("../shared/grid.ts"), Some("grid.ts"));
+        assert_eq!(shared_path("../shared/lib/scene.glsl"), Some("lib/scene.glsl"));
+        assert_eq!(shared_path("../shared/../secrets"), None);
+        assert_eq!(shared_path("../other/grid.ts"), None);
+        assert_eq!(shared_path("grid.ts"), None);
+        assert!(is_listable("../shared/grid.ts") && is_listable("src/main.rs"));
+        assert!(!is_listable("../other/x.ts") && !is_listable("/etc/passwd") && !is_listable("../shared/"));
+
+        let experiment = tempfile::tempdir().unwrap();
+        let alg = experiment.path().join("dijkstra");
+        std::fs::create_dir_all(experiment.path().join("shared")).unwrap();
+        std::fs::create_dir_all(&alg).unwrap();
+        std::fs::write(experiment.path().join("shared/grid.ts"), "").unwrap();
+        std::fs::write(alg.join("main.ts"), "").unwrap();
+        let manifest = |files: &str| {
+            AlgorithmManifest::parse(&format!(
+                "title = \"D\"\nlanguage = \"typescript\"\nruntime = \"web\"\noutput = \"canvas\"\nfiles = {files}\n"
+            ))
+            .unwrap()
+        };
+        let m = manifest(r#"["../shared/grid.ts", "main.ts"]"#);
+        assert!(errors(&m.validate(&alg)).is_empty());
+        // The entry is the algorithm's own module, even when a shared one comes first.
+        assert_eq!(web_entry(&m.files), Some("main.ts"));
+        let errs = errors(&manifest(r#"["../shared/missing.ts", "main.ts"]"#).validate(&alg));
+        assert_eq!(errs, vec![r#"files: "../shared/missing.ts" does not exist"#]);
+        let errs = errors(&manifest(r#"["../elsewhere/x.ts", "main.ts"]"#).validate(&alg));
+        assert!(errs[0].contains("shared folder"), "{errs:?}");
+        // Only shared files: no entry of its own.
+        let errs = errors(&manifest(r#"["../shared/grid.ts"]"#).validate(&alg));
+        assert!(errs[0].contains("needs a JavaScript or TypeScript module"), "{errs:?}");
     }
 
     #[test]

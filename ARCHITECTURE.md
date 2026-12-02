@@ -80,6 +80,18 @@ The code pane keeps unsaved edits as drafts per algorithm for the session (`Code
 
 A `README.md` is not code: `Library::affected` ignores it (it is not in the manifest's `files`), so an edit to it re-runs nothing. `useOutput` sees its path in `library-changed` and only reloads the algorithm's detail, which carries the rendered README.
 
+## Shared files
+
+An experiment's `shared/` folder holds files several of its algorithms use; an algorithm lists one as `../shared/<path>` (`manifest::shared_path`, `is_listable`; anything else must stay inside the algorithm's folder). Every place that maps a listed name to a file goes through those rules:
+
+- reading and saving: `dir.join(name)` reaches the shared folder, and `write_source` accepts only listed, listable names;
+- the watcher: `Algorithm::library_path` turns `../shared/grid.ts` into `<experiment>/shared/grid.ts`, so `Library::affected` re-runs every algorithm listing it;
+- sketches: a relative import resolves to `lab://localhost/web/<experiment>/shared/<path>`, served by `Library::web_file` only when some algorithm of the experiment lists it; `web/locate.ts` reports errors there as `../shared/<path>`; the entry module is never a shared file (`manifest::web_entry`);
+- shaders: `.glsl` files are libraries put in front of each GLSL stage, and all `.wgsl` files join into one module. `prelude::Prelude` keeps a segment per file, so `CompileError` names the file and its own line;
+- the interface labels the tab `shared/<path>` (`tabLabel`), and README links to `../shared/...` open that tab.
+
+`shared` is reserved: an algorithm folder of that name gets an error issue, and the scaffold refuses the title.
+
 ## READMEs in the app
 
 Every experiment and algorithm folder has a `README.md` explainer (rule in CLAUDE.md). The core renders it when it reads the folder's detail (`simlab_core::readme`, pulldown-cmark with GitHub's extensions) and sends HTML in `ExperimentDetail.readme` / `AlgorithmDetail.readme`. Rendering in the core keeps Markdown out of the interface's bundle and makes the HTML safe at the source: raw HTML in a README becomes text, and `javascript:`, `data:` and `vbscript:` link and image URLs are dropped, so the interface can insert it as it is.

@@ -21,6 +21,23 @@ background = "sky.frag"
 camera = { distance = 34.0, yaw = 30.0, pitch = 16.0, target = [0.0, 0.0, 0.0], fov = 50.0 }
 ```
 
+## Several files
+
+- **GLSL libraries:** a listed `.glsl` file holds functions and constants (no `main`) that the app puts in front of every stage, after its own declarations and in the order `files` lists them. Use it for code several stages, or several algorithms, share (see [Shared files](#shared-files)). GLSL has no `#include`; list the file instead.
+- **WGSL:** every listed `.wgsl` file is joined, in order, into one module, so helpers can live in their own file. Entry points (`fs_main`, `vs_main`, `fs_background`) can be in any of them; names must not repeat.
+
+Errors are reported in the file they are in, at that file's line.
+
+### Shared files
+
+Files in an experiment's `shared/` folder can be listed by any of its algorithms as `../shared/<file>`:
+
+```toml
+files = ["../shared/scene.glsl", "material.frag"]
+```
+
+They show as `shared/scene.glsl` tabs in the code pane, and saving one (in the app or any editor) re-runs every algorithm that lists it. `shared` cannot be an algorithm's folder name. The same works for web sketches (`import ... from "../shared/grid.ts"`) and native programs.
+
 ## What your code can use
 
 ### GLSL (`#version 450`, Vulkan-style; your own `#version` line is ignored)

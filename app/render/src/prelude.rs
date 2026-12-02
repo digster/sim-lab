@@ -2,8 +2,10 @@
 //!
 //! The prelude declares the `frame` and `params` uniform blocks (and, for
 //! GLSL, ShaderToy-style names), so an algorithm file contains only its own
-//! logic. Error locations are mapped back past these lines (see
-//! [`Prelude::lines`]), so messages point into the user's file.
+//! logic. The user's files follow it: for GLSL, the `.glsl` libraries and
+//! then the stage's own file; for WGSL, every `.wgsl` file in listed order.
+//! [`Prelude::locate`] maps a line of the joined text back to the file it
+//! came from, so messages point into the user's files.
 
 use crate::params::ParamsLayout;
 
@@ -14,25 +16,74 @@ pub enum GlslStage {
     Fragment,
 }
 
-/// A prelude plus a user source, joined.
-#[derive(Debug, Clone)]
-pub struct Prelude {
-    pub source: String,
-    /// Number of lines before the user's first line.
+/// A user file inside the joined source.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Segment {
+    pub file: String,
+    /// Lines of the joined source before the file's first line.
+    pub start: u32,
+    /// Lines the file takes (a missing final newline is added).
     pub lines: u32,
 }
 
-fn join(prelude: String, user: &str) -> Prelude {
-    let lines = prelude.matches('\n').count() as u32;
-    Prelude {
-        source: format!("{prelude}{user}"),
-        lines,
+/// The prelude and the user's files, joined.
+#[derive(Debug, Clone)]
+pub struct Prelude {
+    pub source: String,
+    /// Number of lines of Sim Lab's own declarations, before the first file.
+    pub lines: u32,
+    pub segments: Vec<Segment>,
+}
+
+impl Prelude {
+    /// The file and 1-based line in it for a 1-based `line` of the joined
+    /// source; `None` inside Sim Lab's declarations.
+    pub fn locate(&self, line: u32) -> Option<(&str, u32)> {
+        self.segments
+            .iter()
+            .find(|s| line > s.start && line <= s.start + s.lines)
+            .map(|s| (s.file.as_str(), line - s.start))
+    }
+
+    /// The last file, the stage's own (libraries come first).
+    pub fn main_file(&self) -> &str {
+        self.segments.last().map_or("", |s| s.file.as_str())
     }
 }
 
-/// GLSL 450 prelude. The user's own `#version` line (if any) is blanked
-/// rather than removed, so line numbers stay put.
-pub fn glsl(stage: GlslStage, params: &ParamsLayout, user: &str) -> Prelude {
+/// A user file to join: its name as listed, and its text.
+pub type UserFile<'a> = (&'a str, &'a str);
+
+fn join(prelude: String, files: &[UserFile<'_>], transform: impl Fn(&str) -> String) -> Prelude {
+    let lines = prelude.matches('\n').count() as u32;
+    let mut source = prelude;
+    let mut segments = Vec::with_capacity(files.len());
+    let mut start = lines;
+    for (name, text) in files {
+        let mut text = transform(text);
+        if !text.ends_with('\n') {
+            text.push('\n');
+        }
+        let count = text.matches('\n').count() as u32;
+        segments.push(Segment {
+            file: (*name).to_owned(),
+            start,
+            lines: count,
+        });
+        start += count;
+        source.push_str(&text);
+    }
+    Prelude {
+        source,
+        lines,
+        segments,
+    }
+}
+
+/// GLSL 450 prelude, then `files` (the libraries, then the stage's own
+/// file). A `#version` line in any of them is blanked rather than removed,
+/// so line numbers stay put.
+pub fn glsl(stage: GlslStage, params: &ParamsLayout, files: &[UserFile<'_>]) -> Prelude {
     let mut text = String::from(
         "#version 450\n\
          layout(set = 0, binding = 0, std140) uniform SimLabFrame {\n\
@@ -73,12 +124,12 @@ pub fn glsl(stage: GlslStage, params: &ParamsLayout, user: &str) -> Prelude {
              layout(location = 1) in vec2 uv;\n",
         ),
     }
-    join(text, &blank_version_line(user))
+    join(text, files, blank_version_line)
 }
 
 /// WGSL prelude: the `frame` and `params` uniforms, and `VertexInput` for
-/// vertex shaders in mesh mode.
-pub fn wgsl(params: &ParamsLayout, user: &str) -> Prelude {
+/// vertex shaders in mesh mode; then `files`, joined into one module.
+pub fn wgsl(params: &ParamsLayout, files: &[UserFile<'_>]) -> Prelude {
     let mut text = String::from(
         "struct SimLabFrame {\n\
          \x20   resolution: vec4<f32>,\n\
@@ -106,7 +157,7 @@ pub fn wgsl(params: &ParamsLayout, user: &str) -> Prelude {
          \x20   @location(1) uv: vec2<f32>,\n\
          }\n",
     );
-    join(text, user)
+    join(text, files, str::to_owned)
 }
 
 /// The runtime's own vertex stage for full-screen fragment shaders: one
@@ -145,18 +196,47 @@ mod tests {
     #[test]
     fn line_count_matches_prelude() {
         let layout = ParamsLayout::new(&[]);
-        let p = glsl(GlslStage::Fragment, &layout, "void main() {}\n");
+        let p = glsl(GlslStage::Fragment, &layout, &[("a.frag", "void main() {}\n")]);
         let user_line = p.source.lines().nth(p.lines as usize).unwrap();
         assert_eq!(user_line, "void main() {}");
 
-        let p = wgsl(&layout, "fn f() {}\n");
+        let p = wgsl(&layout, &[("a.wgsl", "fn f() {}\n")]);
         assert_eq!(p.source.lines().nth(p.lines as usize).unwrap(), "fn f() {}");
+    }
+
+    #[test]
+    fn lines_map_back_to_each_file() {
+        let layout = ParamsLayout::new(&[]);
+        // The library has no final newline; one is added so files stay on their own lines.
+        let p = glsl(
+            GlslStage::Fragment,
+            &layout,
+            &[
+                (
+                    "../shared/lib.glsl",
+                    "float a() { return 1.0; }\nfloat b() { return 2.0; }",
+                ),
+                ("main.frag", "void main() {}\n"),
+            ],
+        );
+        let first = p.lines + 1;
+        assert_eq!(p.locate(first), Some(("../shared/lib.glsl", 1)));
+        assert_eq!(p.locate(first + 1), Some(("../shared/lib.glsl", 2)));
+        assert_eq!(p.locate(first + 2), Some(("main.frag", 1)));
+        assert_eq!(p.locate(first + 3), None);
+        assert_eq!(p.locate(1), None, "Sim Lab's own declarations");
+        assert_eq!(p.source.lines().nth((first + 1) as usize).unwrap(), "void main() {}");
+        assert_eq!(p.main_file(), "main.frag");
     }
 
     #[test]
     fn user_version_line_is_blanked_not_removed() {
         let layout = ParamsLayout::new(&[]);
-        let p = glsl(GlslStage::Vertex, &layout, "#version 450\nvoid main() {}\n");
+        let p = glsl(
+            GlslStage::Vertex,
+            &layout,
+            &[("a.vert", "#version 450\nvoid main() {}\n")],
+        );
         let user: Vec<_> = p.source.lines().skip(p.lines as usize).collect();
         assert_eq!(user, ["", "void main() {}"]);
         assert_eq!(p.source.matches("#version").count(), 1);

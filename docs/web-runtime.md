@@ -26,6 +26,8 @@ The entry module exports any of these; the app calls them:
 
 It must export `draw` or `setup`. Other listed files can be imported by relative path (`import { HeightField } from "./waves.js"`), and fetched (`await fetch("./data.json")`); files the manifest does not list cannot.
 
+Code several algorithms of an experiment share goes in the experiment's `shared/` folder: list it as `../shared/grid.ts` and import it by that path (`import { Grid } from "../shared/grid.ts"`). The entry module is always the algorithm's own (the first `.js`/`.ts` file in its folder), errors in a shared file are reported as `../shared/grid.ts:line:column`, and saving a shared file re-runs every algorithm that lists it.
+
 ## `lab`
 
 | Field | |

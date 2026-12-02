@@ -4,7 +4,8 @@
 //!   algorithm's thumbnail.
 //! - `lab://localhost/web/<experiment>/<algorithm>/<file>`: a file a `web`
 //!   algorithm's manifest lists, for its sketch worker to import (modules
-//!   import each other by relative URL, which lands here too). Sent with
+//!   import each other by relative URL, which lands here too; an import of
+//!   `../shared/x.ts` lands at `/web/<experiment>/shared/x.ts`). Sent with
 //!   CORS allowed, since the worker's origin is the interface's, and never
 //!   cached, so a re-run loads what was just saved. TypeScript files are
 //!   served as JavaScript (`simlab_core::typescript`); one that does not
@@ -137,14 +138,11 @@ pub fn handle<R: Runtime>(ctx: UriSchemeContext<'_, R>, request: Request<Vec<u8>
         };
     }
     if let Some((experiment, algorithm, file)) = parse_web_path(request.uri().path()) {
-        // Listed files only (the manifest's own validation keeps them inside
-        // the folder; `is_inside` checks again).
+        // Listed files only, including the experiment's shared files
+        // (`/web/<exp>/shared/<file>`, where a sketch's `../shared/` import
+        // lands); see `Library::web_file`.
         let path = match &*state.library.read().unwrap() {
-            Ok(lib) => lib
-                .algorithm(&experiment, &algorithm)
-                .filter(|a| a.manifest.as_ref().is_some_and(|m| m.files.contains(&file)))
-                .filter(|_| simlab_core::manifest::is_inside(&file))
-                .map(|a| a.dir.join(&file)),
+            Ok(lib) => lib.web_file(&experiment, &algorithm, &file),
             Err(_) => None,
         };
         return match path.and_then(|p| std::fs::read(&p).ok().map(|bytes| (p, bytes))) {

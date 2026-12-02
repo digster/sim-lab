@@ -68,28 +68,32 @@ impl CompileError {
     }
 
     /// Builds an error from a location in the joined source, mapping it
-    /// back into the user's file.
-    fn located(file: &str, prelude: &Prelude, location: Option<naga::SourceLocation>, message: String) -> Self {
+    /// back into the user's file it came from (a library or the stage's
+    /// own file). Without a location the stage's own file is named.
+    fn located(prelude: &Prelude, location: Option<naga::SourceLocation>, message: String) -> Self {
+        let main = prelude.main_file().to_owned();
         match location {
-            Some(loc) if loc.line_number > prelude.lines => Self {
-                file: Some(file.to_owned()),
-                line: Some(loc.line_number - prelude.lines),
-                column: Some(loc.line_position),
-                message,
-            },
-            // Inside the prelude: usually a name clash with a declared
-            // uniform (e.g. redefining `iTime`). Say so.
-            Some(loc) => Self {
-                file: Some(file.to_owned()),
-                line: None,
-                column: None,
-                message: format!(
-                    "{message} (in Sim Lab's generated declarations, line {}: check for names that clash with built-in ones)",
-                    loc.line_number
-                ),
+            Some(loc) => match prelude.locate(loc.line_number) {
+                Some((file, line)) => Self {
+                    file: Some(file.to_owned()),
+                    line: Some(line),
+                    column: Some(loc.line_position),
+                    message,
+                },
+                // Inside the prelude: usually a name clash with a declared
+                // uniform (e.g. redefining `iTime`). Say so.
+                None => Self {
+                    file: Some(main),
+                    line: None,
+                    column: None,
+                    message: format!(
+                        "{message} (in Sim Lab's generated declarations, line {}: check for names that clash with built-in ones)",
+                        loc.line_number
+                    ),
+                },
             },
             None => Self {
-                file: Some(file.to_owned()),
+                file: Some(main),
                 line: None,
                 column: None,
                 message,
@@ -127,18 +131,30 @@ struct Stages {
     background: Option<Stage>,
 }
 
-fn validate(module: &naga::Module, file: &str, prelude: &Prelude) -> Result<(), CompileError> {
+fn validate(module: &naga::Module, prelude: &Prelude) -> Result<(), CompileError> {
     naga::valid::Validator::new(
         naga::valid::ValidationFlags::all(),
         naga::valid::Capabilities::default(),
     )
     .validate(module)
     .map(|_| ())
-    .map_err(|e| CompileError::located(file, prelude, e.location(&prelude.source), error_chain(e.as_inner())))
+    .map_err(|e| CompileError::located(prelude, e.location(&prelude.source), error_chain(e.as_inner())))
 }
 
-fn parse_glsl(file: &SourceText, stage: GlslStage, layout: &ParamsLayout) -> Result<Stage, CompileError> {
-    let prelude = prelude::glsl(stage, layout, &file.text);
+/// Parses one GLSL stage: the `.glsl` libraries (in listed order), then
+/// the stage's own file, behind the prelude.
+fn parse_glsl(
+    file: &SourceText,
+    stage: GlslStage,
+    layout: &ParamsLayout,
+    libraries: &[&SourceText],
+) -> Result<Stage, CompileError> {
+    let files: Vec<prelude::UserFile<'_>> = libraries
+        .iter()
+        .chain(std::iter::once(&file))
+        .map(|f| (f.name.as_str(), f.text.as_str()))
+        .collect();
+    let prelude = prelude::glsl(stage, layout, &files);
     let naga_stage = match stage {
         GlslStage::Vertex => naga::ShaderStage::Vertex,
         GlslStage::Fragment => naga::ShaderStage::Fragment,
@@ -148,18 +164,21 @@ fn parse_glsl(file: &SourceText, stage: GlslStage, layout: &ParamsLayout) -> Res
         .map_err(|errors| {
             let first = errors.errors.first();
             CompileError::located(
-                &file.name,
                 &prelude,
                 first.and_then(|e| e.location(&prelude.source)),
                 first.map_or_else(|| "GLSL parse error".to_owned(), |e| e.kind.to_string()),
             )
         })?;
-    validate(&module, &file.name, &prelude)?;
+    validate(&module, &prelude)?;
     Ok(Stage {
         module,
         entry: "main",
         label: file.name.clone(),
     })
+}
+
+fn has_extension(name: &str, ext: &str) -> bool {
+    std::path::Path::new(name).extension().is_some_and(|e| e == ext)
 }
 
 /// Parses the algorithm's files into stages (see the module docs).
@@ -168,19 +187,20 @@ fn parse_stages(
     layout: &ParamsLayout,
     options: &ShaderOptions,
 ) -> Result<Stages, CompileError> {
-    let by_ext = |ext: &str| sources.iter().find(|s| s.name.ends_with(ext));
+    let by_ext = |ext: &str| sources.iter().find(|s| has_extension(&s.name, ext));
 
-    if let Some(file) = by_ext(".wgsl") {
-        let prelude = prelude::wgsl(layout, &file.text);
-        let module = naga::front::wgsl::parse_str(&prelude.source).map_err(|e| {
-            CompileError::located(
-                &file.name,
-                &prelude,
-                e.location(&prelude.source),
-                e.message().to_owned(),
-            )
-        })?;
-        validate(&module, &file.name, &prelude)?;
+    // WGSL: every .wgsl file, in listed order, joined into one module.
+    let wgsl: Vec<prelude::UserFile<'_>> = sources
+        .iter()
+        .filter(|s| has_extension(&s.name, "wgsl"))
+        .map(|s| (s.name.as_str(), s.text.as_str()))
+        .collect();
+    if !wgsl.is_empty() {
+        let prelude = prelude::wgsl(layout, &wgsl);
+        let label = prelude.main_file().to_owned();
+        let module = naga::front::wgsl::parse_str(&prelude.source)
+            .map_err(|e| CompileError::located(&prelude, e.location(&prelude.source), e.message().to_owned()))?;
+        validate(&module, &prelude)?;
         let has = |name: &str, stage: naga::ShaderStage| {
             module
                 .entry_points
@@ -189,26 +209,26 @@ fn parse_stages(
         };
         if !has("fs_main", naga::ShaderStage::Fragment) {
             return Err(CompileError {
-                file: Some(file.name.clone()),
+                file: Some(label.clone()),
                 ..CompileError::plain("no fragment entry point: add `@fragment fn fs_main(...)`")
             });
         }
         let vertex = has("vs_main", naga::ShaderStage::Vertex).then(|| Stage {
             module: module.clone(),
             entry: "vs_main",
-            label: file.name.clone(),
+            label: label.clone(),
         });
         let background = (vertex.is_some() && has("fs_background", naga::ShaderStage::Fragment)).then(|| Stage {
             module: module.clone(),
             entry: "fs_background",
-            label: file.name.clone(),
+            label: label.clone(),
         });
         return Ok(Stages {
             vertex,
             fragment: Stage {
                 module,
                 entry: "fs_main",
-                label: file.name.clone(),
+                label,
             },
             background,
         });
@@ -216,12 +236,13 @@ fn parse_stages(
 
     // GLSL: the background file (if any) is not the surface's fragment stage.
     let background_name = options.background.as_deref();
+    let libraries: Vec<&SourceText> = sources.iter().filter(|s| has_extension(&s.name, "glsl")).collect();
     let fragment = sources
         .iter()
-        .find(|s| s.name.ends_with(".frag") && Some(s.name.as_str()) != background_name)
+        .find(|s| has_extension(&s.name, "frag") && Some(s.name.as_str()) != background_name)
         .ok_or_else(|| CompileError::plain("no fragment shader (.frag or .wgsl)"))?;
-    let vertex = by_ext(".vert")
-        .map(|v| parse_glsl(v, GlslStage::Vertex, layout))
+    let vertex = by_ext("vert")
+        .map(|v| parse_glsl(v, GlslStage::Vertex, layout, &libraries))
         .transpose()?;
     let background = match background_name {
         Some(name) if vertex.is_some() => {
@@ -229,13 +250,13 @@ fn parse_stages(
                 .iter()
                 .find(|s| s.name == name)
                 .ok_or_else(|| CompileError::plain(format!("background shader \"{name}\" not found")))?;
-            Some(parse_glsl(file, GlslStage::Fragment, layout)?)
+            Some(parse_glsl(file, GlslStage::Fragment, layout, &libraries)?)
         }
         _ => None,
     };
     Ok(Stages {
         vertex,
-        fragment: parse_glsl(fragment, GlslStage::Fragment, layout)?,
+        fragment: parse_glsl(fragment, GlslStage::Fragment, layout, &libraries)?,
         background,
     })
 }
