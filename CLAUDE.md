@@ -7,7 +7,7 @@
 ## Commits
 
 - Commit at sensible checkpoints without asking. On the Mac, push only when asked. In cloud sessions, push the session's own branch yourself after committing (the container is temporary); merging into `main` or pushing to it still waits to be asked.
-- One commit per logical unit (a crate, a feature, its docs, the session notes), not one commit for everything.
+- One commit per logical unit, and a unit is a task, not a file. A small task's change, its docs and its session notes (`PROMPT.md`, `memory/`) go in one commit, whatever files it touches. Split only larger work whose parts stand on their own (for example a new crate, then a feature built on it), and never one commit for a whole session's unrelated work.
 - Commit messages: no `Claude-Session:` footer and no `Co-Authored-By: Claude` line. Author email is the noreply address in the repository's git config.
 
 ## Experiments and algorithms

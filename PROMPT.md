@@ -68,3 +68,5 @@
   * merge and resolve the conflicts(it will mostly be reordering the serial order)
   * push
   * Do the same for rubyrium
+- Yes, reword it
+- Yes, push
