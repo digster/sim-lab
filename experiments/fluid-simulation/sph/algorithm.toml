@@ -1,0 +1,79 @@
+title = "SPH Particles"
+description = "A liquid as a few thousand particles that push apart when crowded and pull together when sparse (smoothed particle hydrodynamics, with Clavet's double density relaxation). It sloshes, splashes and settles under gravity. Drag to stir; the arrow keys tilt gravity."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "sph.ts"]
+tags = ["lagrangian", "particles", "free surface"]
+order = 4
+
+[[params]]
+name = "particles"
+label = "Particles"
+type = "int"
+min = 300
+max = 4000
+default = 1800
+
+[[params]]
+name = "stiffness"
+label = "Stiffness"
+type = "float"
+min = 0.001
+max = 0.03
+default = 0.008
+step = 0.0005
+
+[[params]]
+name = "nearStiffness"
+label = "Near stiffness (surface tension)"
+type = "float"
+min = 0.0
+max = 0.1
+default = 0.02
+step = 0.001
+
+[[params]]
+name = "restDensity"
+label = "Rest density"
+type = "float"
+min = 2.0
+max = 20.0
+default = 8.0
+step = 0.1
+
+[[params]]
+name = "viscosity"
+label = "Viscosity"
+type = "float"
+min = 0.0
+max = 0.5
+default = 0.06
+step = 0.005
+
+[[params]]
+name = "gravity"
+label = "Gravity"
+type = "float"
+min = 0.0
+max = 0.3
+default = 0.08
+step = 0.005
+
+[[params]]
+name = "colour"
+label = "Colour"
+type = "color"
+default = "#3ea0e8"
+
+[[presets]]
+name = "Water"
+values = { stiffness = 0.008, nearStiffness = 0.02, restDensity = 8.0, viscosity = 0.06 }
+
+[[presets]]
+name = "Syrup"
+values = { stiffness = 0.006, nearStiffness = 0.03, restDensity = 9.0, viscosity = 0.4 }
+
+[[presets]]
+name = "Zero gravity blob"
+values = { gravity = 0.0, nearStiffness = 0.06 }

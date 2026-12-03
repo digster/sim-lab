@@ -4,10 +4,27 @@ A Mac desktop lab for trying out algorithms, materials, graphics effects and sim
 
 ## Status
 
-Everything in [the plan](docs/PLAN.md) is built: the three screens; three runtimes, the `shader` runtime on a native Metal surface, native programs in any language (GPU programs sharing the app's surface, CPU programs sending frames, still images, clips played on a loop) and JavaScript or TypeScript sketches in the web view; parameters, pointer and keyboard input; thumbnails; editing with re-run on save and a live view of the experiments folder; search across algorithms; snapshots and video recording; templates for new experiments and algorithms; side-by-side comparison of two algorithms; and a packaged Mac app. The seed experiment, Water Rendering, has five algorithms in WGSL, GLSL, Rust, Python and JavaScript, each with an explainer README.
+Everything in [the plan](docs/PLAN.md) is built: the three screens; three runtimes, the `shader` runtime on a native Metal surface, native programs in any language (GPU programs sharing the app's surface, CPU programs sending frames, still images, clips played on a loop) and JavaScript or TypeScript sketches in the web view; parameters, pointer and keyboard input; thumbnails; editing with re-run on save and a live view of the experiments folder; search across algorithms; snapshots and video recording; templates for new experiments and algorithms; side-by-side comparison of two algorithms; and a packaged Mac app. Since then: stateful shaders (buffers kept between frames, as ShaderToy's), pan and zoom for 2D shaders, dropdown parameters and presets, and files an experiment's algorithms share.
+
+## The library
+
+Seven experiments, 29 algorithms, each with an explainer README (open it in the **About** tab):
+
+| Experiment | Algorithms |
+|------------|------------|
+| [Water Rendering](experiments/water-rendering/README.md) | Sum of sines, Gerstner waves, game-style water, FFT ocean, height-field ripples |
+| [Fractals](experiments/fractals/README.md) | Mandelbrot set, Julia sets, Mandelbulb, Buddhabrot |
+| [Shading Models](experiments/shading-models/README.md) | Blinn-Phong, Cook-Torrance GGX, anisotropic GGX, clear coat, thin-film iridescence |
+| [Light Transport](experiments/light-transport/README.md) | Direct lighting, path tracing, next-event estimation with MIS |
+| [Pattern Formation](experiments/pattern-formation/README.md) | Gray-Scott reaction-diffusion, Life-like cellular automata, multi-scale Turing patterns, Physarum |
+| [Fluid Simulation](experiments/fluid-simulation/README.md) | Stable fluids, GPU fluid, Lattice Boltzmann, SPH particles |
+| [Grid Pathfinding](experiments/grid-pathfinding/README.md) | Dijkstra, A*, greedy best-first, Jump Point Search |
+
+They are written in WGSL, GLSL, Rust, Python, JavaScript and TypeScript, across all three runtimes; most are made to be compared side by side (**Compare with…**).
 
 - Plan: [docs/PLAN.md](docs/PLAN.md)
 - Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
+- Manifests (`experiment.toml`, `algorithm.toml`): [docs/manifest.md](docs/manifest.md)
 - Writing shader algorithms: [docs/shader-runtime.md](docs/shader-runtime.md)
 - Writing native programs (Rust, C/C++, Python, anything): [docs/native-programs.md](docs/native-programs.md)
 - Writing web sketches (JavaScript or TypeScript on a canvas): [docs/web-runtime.md](docs/web-runtime.md)
@@ -52,7 +69,7 @@ pnpm --dir app/ui dev
 
 ## Add an experiment
 
-**New experiment** in the gallery and **New algorithm** on an experiment's page create the folders from templates (GLSL or WGSL full-screen shader, GLSL mesh, Rust GPU program, Python frames program, Python video clip, JavaScript or TypeScript canvas sketch); each runs as soon as it is created, and comes with a `README.md` to fill in: every experiment and algorithm explains itself (what it is, how it works, its parameters, what to look for). The same from a terminal:
+**New experiment** in the gallery and **New algorithm** on an experiment's page create the folders from templates (GLSL or WGSL full-screen shader, GLSL mesh, GLSL stateful shader with buffers, Rust GPU program, Python frames program, Python video clip, JavaScript or TypeScript canvas sketch); each runs as soon as it is created, and comes with a `README.md` to fill in: every experiment and algorithm explains itself (what it is, how it works, its parameters, what to look for). The same from a terminal:
 
 ```bash
 cargo run -q -p simlab-core --bin simlab-new -- experiment "Reaction Diffusion" --tag simulation
@@ -62,7 +79,7 @@ cargo run -q -p simlab-core --bin simlab-new -- experiment "Reaction Diffusion" 
 cargo run -q -p simlab-core --bin simlab-new -- algorithm reaction-diffusion "Gray-Scott" --template python-frames
 ```
 
-By hand: an experiment is a folder with an `experiment.toml`; each subfolder with an `algorithm.toml` is one of its algorithms. The app watches the folder, so new and changed files show up without pressing **Reload**.
+By hand: an experiment is a folder with an `experiment.toml`; each subfolder with an `algorithm.toml` is one of its algorithms, and an optional `shared/` folder holds files its algorithms share (listed as `../shared/<file>`). The app watches the folder, so new and changed files show up without pressing **Reload**.
 
 ```
 experiments/water-rendering/
@@ -78,7 +95,7 @@ experiments/water-rendering/
    └─ sky.frag
 ```
 
-Manifests are validated strictly: unknown keys, missing files, bad parameter ranges and wrong runtime/output pairs show up on the algorithm's card and in the pane instead of failing silently. [docs/shader-runtime.md](docs/shader-runtime.md) lists what shader code gets from the app.
+Manifests are validated strictly: unknown keys, missing files, bad parameter ranges and wrong runtime/output pairs show up on the algorithm's card and in the pane instead of failing silently. [docs/manifest.md](docs/manifest.md) is the reference for both files (parameters, dropdowns, presets, shared files); [docs/shader-runtime.md](docs/shader-runtime.md) lists what shader code gets from the app.
 
 ## Read, edit, re-run, capture
 
@@ -103,7 +120,13 @@ Add `--smoke` to also run the desktop app's smoke check, which opens the real wi
 scripts/check.sh --smoke
 ```
 
-Seed shaders are compared with reference images. After an intended visual change:
+Off the Mac, in a Linux container such as a Claude Code cloud session, `scripts/check-cloud.sh` runs what can run there: the Rust tests of the core, the renderer and the SDK (GPU tests on SwiftShader, the software Vulkan driver that comes with the container's Chromium), the Mac crates type-checked and linted for `aarch64-apple-darwin`, the Python SDK tests and the interface's tests (on the pre-installed Chromium). The app itself, its smoke check and native Rust or C/C++ programs still need the Mac:
+
+```bash
+scripts/check-cloud.sh
+```
+
+Seed shaders are compared with reference images (written only on a Mac; compared everywhere). After an intended visual change:
 
 ```bash
 SIMLAB_UPDATE_REFERENCE=1 cargo test -p simlab-render --test seed_shaders
@@ -127,6 +150,7 @@ cargo run -p simlab-render --example thumbnails -- --force
 | `sdk/python` | `simlab` for Python programs (params, events, frames), managed with uv. |
 | `sdk/c` | `simlab.h` for C and C++ programs (shared surfaces, frames). |
 | `experiments` | The library. |
+| `scripts/headless` | Running an experiment without the app (shaders, native programs, sketches), to check and picture it; see its README. |
 | `prototype` | P0, the throwaway prototype of the native output pane. |
 
 ## License

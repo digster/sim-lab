@@ -1,0 +1,66 @@
+title = "Mandelbrot Set"
+description = "Each point c iterates z → z² + c from zero, and belongs to the set if z stays bounded. Outside, the colour follows how fast z escapes (smoothed); a distance estimate can outline the filaments instead. Drag to pan, scroll to zoom."
+language = "wgsl"
+runtime = "shader"
+output = "surface"
+files = ["mandelbrot.wgsl"]
+tags = ["escape-time", "complex numbers"]
+order = 1
+
+[shader]
+plane = { center = [-0.6, 0.0], height = 2.6 }
+
+[[params]]
+name = "iterations"
+label = "Iterations"
+type = "int"
+min = 32
+max = 3000
+default = 500
+
+[[params]]
+name = "colouring"
+label = "Colouring"
+type = "choice"
+options = ["Smooth", "Bands", "Distance"]
+default = "Smooth"
+
+[[params]]
+name = "palette"
+label = "Palette"
+type = "choice"
+options = ["Ocean", "Fire", "Electric"]
+default = "Ocean"
+
+[[params]]
+name = "density"
+label = "Colour density"
+type = "float"
+min = 0.05
+max = 2.0
+default = 1.0
+step = 0.01
+
+[[params]]
+name = "antialias"
+label = "Anti-aliasing (4×)"
+type = "bool"
+default = true
+
+[[params]]
+name = "interior"
+label = "Inside colour"
+type = "color"
+default = "#04050a"
+
+[[presets]]
+name = "Quick look"
+values = { iterations = 200, antialias = false }
+
+[[presets]]
+name = "Deep detail"
+values = { iterations = 3000, antialias = true }
+
+[[presets]]
+name = "Filaments"
+values = { colouring = "Distance", palette = "Electric", iterations = 1500 }

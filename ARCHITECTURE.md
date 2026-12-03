@@ -80,6 +80,22 @@ The code pane keeps unsaved edits as drafts per algorithm for the session (`Code
 
 A `README.md` is not code: `Library::affected` ignores it (it is not in the manifest's `files`), so an edit to it re-runs nothing. `useOutput` sees its path in `library-changed` and only reloads the algorithm's detail, which carries the rendered README.
 
+## Parameters and presets
+
+`[[params]]` are typed specs (`manifest::ParamSpec`: float, int, bool, color, choice). Values cross every boundary as untagged JSON (`params::ParamValue`: bool, number, text), and the core coerces whatever arrives to the specs (`resolve`: clamped, rounded, unknown options and bad colours replaced by the default), so the interface, `SIMLAB_PARAMS` and the shader uniforms never see an invalid value. A `choice` is its option's text everywhere except in shaders, where `ParamsLayout::pack` writes the option's index into an `int`. `[[presets]]` are validated against the specs (each value must already fit) and sent in `AlgorithmDetail.presets`; the interface applies one as a merge into the current values (`useOutput.applyPreset`) and shows which preset the values match (`lib/format.ts`, `activePreset`), so the core needs no preset command.
+
+## Shared files
+
+An experiment's `shared/` folder holds files several of its algorithms use; an algorithm lists one as `../shared/<path>` (`manifest::shared_path`, `is_listable`; anything else must stay inside the algorithm's folder). Every place that maps a listed name to a file goes through those rules:
+
+- reading and saving: `dir.join(name)` reaches the shared folder, and `write_source` accepts only listed, listable names;
+- the watcher: `Algorithm::library_path` turns `../shared/grid.ts` into `<experiment>/shared/grid.ts`, so `Library::affected` re-runs every algorithm listing it;
+- sketches: a relative import resolves to `lab://localhost/web/<experiment>/shared/<path>`, served by `Library::web_file` only when some algorithm of the experiment lists it; `web/locate.ts` reports errors there as `../shared/<path>`; the entry module is never a shared file (`manifest::web_entry`);
+- shaders: `.glsl` files are libraries put in front of each GLSL stage, and all `.wgsl` files join into one module. `prelude::Prelude` keeps a segment per file, so `CompileError` names the file and its own line;
+- the interface labels the tab `shared/<path>` (`tabLabel`), and README links to `../shared/...` open that tab.
+
+`shared` is reserved: an algorithm folder of that name gets an error issue, and the scaffold refuses the title.
+
 ## READMEs in the app
 
 Every experiment and algorithm folder has a `README.md` explainer (rule in CLAUDE.md). The core renders it when it reads the folder's detail (`simlab_core::readme`, pulldown-cmark with GitHub's extensions) and sends HTML in `ExperimentDetail.readme` / `AlgorithmDetail.readme`. Rendering in the core keeps Markdown out of the interface's bundle and makes the HTML safe at the source: raw HTML in a README becomes text, and `javascript:`, `data:` and `vbscript:` link and image URLs are dropped, so the interface can insert it as it is.
@@ -118,7 +134,11 @@ Opens compile on worker threads, so a slow compile could finish after a newer op
 
 ## The shader runtime (`app/render/src/shader.rs`)
 
-Compilation goes through naga directly (wgpu's `glsl` and `naga-ir` features) so errors carry a location, mapped back past the prelude into the user's file. Pipeline creation runs in a wgpu error scope, so interface mismatches become errors, not panics (devices also log uncaptured errors instead of panicking). The prelude (`prelude.rs`) declares a 320-byte frame block (`frame.rs`) and a params block laid out by `params.rs` with the std140/WGSL rules both languages share. Modes, names and conventions: [docs/shader-runtime.md](docs/shader-runtime.md).
+**Buffers** (`[[shader.buffers]]`) give a shader state between frames. Each `Buffer` owns two textures (ping-pong: a run reads `images[current]` through group 1 and draws the other), a pipeline using the `vs_fullscreen_texel` vertex stage, and a uniform buffer with one frame-block slot per step, bound with a dynamic offset so every step sees its own `iStep` and the buffer's own size and pointer. Group 1 holds every buffer's current image and sampler; its bind groups are cached by which image of each buffer is current. `update` plans (`plan_steps`): steps run only when the frame number grows, so the compositor's captures and recordings, which redraw a frame with time frozen at another size, neither step nor resize anything; resets (open, Restart via `ShaderAlgorithm::restart`, resize while running, `reset_on`) clear the buffers and run one step even when paused. `encode` allocates, clears, runs the steps, then the image pass. GLSL buffer passes define `fragCoord` as `gl_FragCoord`, so rows are stored in fragCoord order and sampling at `fragCoord / iResolution.xy` reads back the same texel in every pass (ShaderToy semantics); WGSL keeps its top-left origin throughout. `snapshot::render_shader` runs a stateful shader frame by frame from the start.
+
+Pointer input reaches a shader through two methods, `ShaderAlgorithm::drag` and `wheel`: they orbit the camera (`OrbitCamera`), or, with `[shader] plane` in full-screen mode, pan and zoom a `PlaneView` around the pointer (both in `frame.rs`; the plane is in the frame block, read by `planePoint` / `plane_point`). The compositor passes drawable pixels and the layer's size; `keep_view` carries both views over a re-run. `OpenResult.pan` tells the interface which hint to show.
+
+Compilation goes through naga directly (wgpu's `glsl` and `naga-ir` features) so errors carry a location, mapped back past the prelude into the user's file. Pipeline creation runs in a wgpu error scope, so interface mismatches become errors, not panics (devices also log uncaptured errors instead of panicking). The prelude (`prelude.rs`) declares a 352-byte frame block (`frame.rs`) and a params block laid out by `params.rs` with the std140/WGSL rules both languages share. Modes, names and conventions: [docs/shader-runtime.md](docs/shader-runtime.md).
 
 ## Data flow
 
@@ -137,6 +157,8 @@ Rust types the interface sees derive `ts_rs::TS`. `cargo test` writes them to `a
 - `scripts/dev.sh`: Vite dev server plus `cargo run -p simlab-app` (debug builds load `devUrl`).
 - `scripts/run.sh`: release build with the interface bundled (`--features custom-protocol`).
 - `scripts/check.sh [--smoke]`: all checks; `--smoke` also runs the desktop app's smoke check.
+- `scripts/headless/`: run one experiment without the app and save a PNG: shaders through the thumbnails example with changed parameters (`variant.py`), native programs as the app runs them (`run_native.py`), web sketches in the app's own worker in Chromium (`sketch.mjs` with `serve_lab.mjs`). `cargo run -p simlab-render --example thumbnails -- --only <exp>[/<alg>] --time <s>` renders shader thumbnails.
+- `scripts/check-cloud.sh`: the checks that run in a Linux container. `simlab-sdk` compiles its IOSurface, rendezvous and program modules on macOS only (`#[cfg(target_os = "macos")]`, Mac-only dependencies under a target table), so `simlab-core`, `simlab-render` and `simlab-sdk` build and test on Linux; `Gpu::new_headless` uses Vulkan there (SwiftShader, through `VK_ICD_FILENAMES`). The Mac crates are type-checked and linted with `--target aarch64-apple-darwin` (clang builds objc2's one Objective-C file). Reference images are compared on any GPU but written only on a Mac. `SIMLAB_E2E_CHROMIUM` runs the end-to-end tests on a Chromium binary instead of Chrome.
 - `pnpm --dir app/ui dev`: the interface in a browser against the mock core (`src/core/mock.ts`), which records calls on `window.__simlabMock` for Playwright. `__simlabMock.touch(experiment, algorithm, file, text)` changes a file as another editor would (for `README.md`, the text is the rendered HTML, and nothing is affected); a shader containing `#error` fails to compile.
 - `cargo run -q -p simlab-core --bin simlab-new -- templates`: lists the scaffold's templates (see README.md for creating experiments and algorithms).
 - `scripts/package.sh [--smoke]`: the `.app` and `.dmg`, built by the Tauri CLI (`app/ui`'s dev dependency, run from `app/shell`); `--smoke` opens the app through LaunchServices and runs the smoke check inside it. Manual checklist: [docs/packaged-app.md](docs/packaged-app.md).
@@ -149,14 +171,27 @@ Rust types the interface sees derive `ts_rs::TS`. `cargo test` writes them to `a
 
 | Layer | Where | What it proves |
 |-------|-------|----------------|
-| Core unit tests | `app/core` | Manifest parsing/validation, library scan, parameter coercion, templates, saving, the watcher (one report per burst), pacing and encoding with the real ffmpeg (skipped without it) |
-| GPU tests | `app/render/tests` | Shaders compile and render as expected; errors map to user lines; seeds match references; shader templates render; the grabber returns frames in order |
+| Core unit tests | `app/core` | Manifest parsing/validation (choices, presets, buffers, shared paths), library scan, parameter coercion, templates, saving, the watcher (one report per burst, shared files), pacing and encoding with the real ffmpeg (skipped without it) |
+| Library test | `app/core/tests/library.rs` | Every experiment and algorithm in `experiments/` has no manifest issues, a README and a thumbnail |
+| GPU tests | `app/render/tests` | Shaders compile and render as expected; errors map to user lines (libraries and joined WGSL included); the plane view pans and zooms; buffers persist, keep their orientation in GLSL and WGSL, see the pointer in their texels, step only while time moves, run in order and repeat, reset as told (`buffers.rs`); every library shader renders a non-blank image and matches its Metal reference where there is one; shader templates render; the grabber returns frames in order |
+| Experiments' own tests | `experiments/*/tests` | Grid Pathfinding: on 600 random grids Dijkstra, A* and Jump Point Search find equally cheap paths and every move is legal |
 | Shell unit tests | `app/shell` | Thumbnails, `lab://` parsing (thumbnails, sketch files, README images), request numbering per slot |
 | Interface unit tests | `app/ui/src/**/*.test.ts(x)` | Navigation, formatting, controls, search, minimal editor changes, sketch error locations, README link resolution |
 | End-to-end | `app/ui/e2e` | Screens and flows in Chrome against the mock core; `lab.spec.ts`: editing and re-runs, outside edits, search, the New dialogs, captures, web sketches (in a real worker), comparisons; `readme.spec.ts`: the About tab, the experiment's README, where links lead, live README edits |
 | Runner tests | `app/core/src/runner.rs` | Build output, time limits, crashes, stdin, killing the whole process tree |
 | SDK tests | `sdk/rust/tests`, `sdk/python/tests` | Rendezvous with two surfaces; frame files across Rust, Python and C; Metal textures from C/C++ rendering into the shared surfaces; key messages; Python video clips |
 | Smoke check | `SIMLAB_SMOKE=1` | The real app: display-rate output, pane alignment by geometry and pixels, input, hiding, recording a mesh shader; live editing on a scaffolded experiment (a README rewritten on disk shows in About with its image and re-runs nothing, edit on disk, broken edit kept, `save_source`), a recording decoded back to the shader's colour, a snapshot, keys reaching a shader, a Python video clip rendered and played, a TypeScript sketch with errors at its `.ts` lines; the web seed running in WKWebView and captured; a comparison of a shader and a native program (both layers aligned by geometry and pixels, linked drag, exit); then the Rust and Python seeds build, animate and follow forwarded drags and keys. `scripts/package.sh --smoke` runs it in the packaged app opened through LaunchServices |
+
+Off the Mac, `scripts/check-cloud.sh` runs every layer above except the shell's tests and the smoke check, which need macOS; `scripts/headless/` runs single experiments (see Developer workflows).
+
+## The library (`experiments/`)
+
+Seven experiments. Patterns worth copying:
+
+- **Shared scenes.** Shading Models and Light Transport keep the scene in a `.glsl` library in `shared/` (and Light Transport its image pass in `shared/display.frag`); each algorithm's file holds only what differs, so a linked comparison isolates the algorithm.
+- **Stateful shaders.** Gray-Scott, Life-like CA, GPU Fluid (six buffers, one repeated 30 times, and a 1×1 buffer that remembers the pointer) and the three Light Transport renderers (accumulation in 32-bit floats, `reset_on` naming the parameters that matter).
+- **Searches as generators.** Grid Pathfinding's algorithms yield the cells they touch; `shared/grid.ts` animates any of them.
+- **Python image output.** The Buddhabrot refines a still with `lab.image()`.
 
 ## The P0 prototype (`prototype/`)
 

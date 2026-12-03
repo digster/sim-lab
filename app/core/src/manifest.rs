@@ -123,6 +123,16 @@ pub enum ParamSpec {
         label: Option<String>,
         default: String,
     },
+    /// One of a list of named options, shown as a dropdown. Programs and
+    /// sketches get the option's text; shaders get its index (an `int`).
+    Choice {
+        name: String,
+        #[serde(default)]
+        #[ts(optional)]
+        label: Option<String>,
+        options: Vec<String>,
+        default: String,
+    },
 }
 
 impl ParamSpec {
@@ -131,9 +141,21 @@ impl ParamSpec {
             ParamSpec::Float { name, .. }
             | ParamSpec::Int { name, .. }
             | ParamSpec::Bool { name, .. }
-            | ParamSpec::Color { name, .. } => name,
+            | ParamSpec::Color { name, .. }
+            | ParamSpec::Choice { name, .. } => name,
         }
     }
+}
+
+/// `[[presets]]` in `algorithm.toml`: a named set of parameter values,
+/// offered in a dropdown above the parameters. Parameters it does not name
+/// keep their current values.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct Preset {
+    pub name: String,
+    pub values: crate::params::ParamValues,
 }
 
 /// `[shader]` in `algorithm.toml`: settings for the shader runtime. Only
@@ -157,6 +179,157 @@ pub struct ShaderOptions {
     #[serde(default)]
     #[ts(optional)]
     pub background: Option<String>,
+    /// Full-screen shaders: a flat view of a plane that dragging pans and
+    /// the wheel zooms (around the pointer), instead of an orbit camera.
+    #[serde(default)]
+    #[ts(optional)]
+    pub plane: Option<PlaneOptions>,
+    /// `[[shader.buffers]]`: off-screen images the shader keeps between
+    /// frames, each drawn by its own pass that can read the previous
+    /// contents of every buffer (ShaderToy's Buffer A, B, ...).
+    #[serde(default)]
+    pub buffers: Vec<BufferOptions>,
+    /// How many times the buffer passes run per displayed frame: a number,
+    /// or the name of an `int` parameter (a speed control).
+    #[serde(default)]
+    #[ts(optional)]
+    pub steps: Option<Steps>,
+    /// What else clears the buffers and starts over, besides opening,
+    /// restarting, saving and (for pane-sized buffers) resizing:
+    /// `"camera"` (the view moves), `"params"` (any parameter but the
+    /// `steps` one) or a parameter's name (that parameter changes).
+    #[serde(default)]
+    pub reset_on: Vec<String>,
+}
+
+/// `[[shader.buffers]]`: one off-screen image and the pass that draws it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct BufferOptions {
+    /// What every pass samples it as (`texture(state, uv)` in GLSL,
+    /// `textureSample(state, state_sampler, uv)` in WGSL).
+    pub name: String,
+    /// GLSL: the `.frag` file (listed in `files`) that draws this buffer.
+    #[serde(default)]
+    #[ts(optional)]
+    pub file: Option<String>,
+    /// WGSL: the fragment entry point that draws it; default `fs_<name>`.
+    #[serde(default)]
+    #[ts(optional)]
+    pub entry: Option<String>,
+    #[serde(default)]
+    pub format: BufferFormat,
+    #[serde(default)]
+    pub filter: BufferFilter,
+    #[serde(default)]
+    pub wrap: BufferWrap,
+    /// Size as a fraction of the output pane (default 1: the pane's size).
+    #[serde(default)]
+    #[ts(optional)]
+    pub scale: Option<f32>,
+    /// A fixed size in texels instead (both or neither).
+    #[serde(default)]
+    #[ts(optional)]
+    pub width: Option<u32>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub height: Option<u32>,
+    /// Times the pass runs in a row each step, each run reading the last
+    /// (an iterative solver's iterations). Default 1.
+    #[serde(default = "BufferOptions::default_repeat")]
+    pub repeat: u32,
+}
+
+impl BufferOptions {
+    fn default_repeat() -> u32 {
+        1
+    }
+
+    /// The WGSL entry point that draws this buffer.
+    pub fn wgsl_entry(&self) -> String {
+        self.entry.clone().unwrap_or_else(|| format!("fs_{}", self.name))
+    }
+}
+
+/// A buffer's texel format.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum BufferFormat {
+    /// Four 16-bit floats: enough for most simulations, and filterable.
+    #[default]
+    Rgba16float,
+    /// Four 32-bit floats: for sums over many frames and stiff solvers.
+    /// Read with `filter = "nearest"` (not every GPU filters it).
+    Rgba32float,
+    /// Four 8-bit values in 0..1.
+    Rgba8,
+}
+
+/// How sampling between texels works.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum BufferFilter {
+    #[default]
+    Linear,
+    Nearest,
+}
+
+/// What sampling outside 0..1 reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum BufferWrap {
+    /// The edge texel.
+    #[default]
+    Clamp,
+    /// The other side (a torus).
+    Repeat,
+}
+
+/// `[shader] steps`: a count, or an `int` parameter's name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(untagged)]
+#[ts(export)]
+pub enum Steps {
+    Count(u32),
+    Param(String),
+}
+
+/// `[shader] reset_on` entries other than parameter names.
+pub const RESET_ON_CAMERA: &str = "camera";
+pub const RESET_ON_PARAMS: &str = "params";
+
+/// The most steps (runs of every buffer pass) per displayed frame.
+pub const MAX_STEPS: u32 = 64;
+/// The most runs of one pass per step.
+pub const MAX_REPEAT: u32 = 256;
+/// The most buffers per algorithm.
+pub const MAX_BUFFERS: usize = 8;
+/// The largest fixed buffer side.
+pub const MAX_BUFFER_SIDE: u32 = 8192;
+
+/// `[shader] plane`: the starting view of a flat, pannable plane. Shaders
+/// map a pixel to a point on it with `planePoint` / `plane_point`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields, default)]
+#[ts(export)]
+pub struct PlaneOptions {
+    /// The plane point at the centre of the pane.
+    pub center: [f32; 2],
+    /// How many plane units the pane's height spans (smaller is closer).
+    pub height: f32,
+}
+
+impl Default for PlaneOptions {
+    fn default() -> Self {
+        Self {
+            center: [0.0, 0.0],
+            height: 2.0,
+        }
+    }
 }
 
 impl ShaderOptions {
@@ -175,6 +348,10 @@ impl Default for ShaderOptions {
             size: Self::default_size(),
             camera: CameraOptions::default(),
             background: None,
+            plane: None,
+            buffers: Vec::new(),
+            steps: None,
+            reset_on: Vec::new(),
         }
     }
 }
@@ -231,6 +408,8 @@ pub struct AlgorithmManifest {
     pub run: Option<String>,
     #[serde(default)]
     pub params: Vec<ParamSpec>,
+    #[serde(default)]
+    pub presets: Vec<Preset>,
     /// Shader runtime settings (grid mesh, camera).
     #[serde(default)]
     #[ts(optional)]
@@ -248,14 +427,34 @@ pub struct AlgorithmManifest {
     pub thumbnail: Option<String>,
 }
 
-/// The module a `web` algorithm starts from: its first JavaScript (`.js`,
-/// `.mjs`) or TypeScript (`.ts`, `.mts`, not `.d.ts`) file. Other listed
-/// files can be imported from it.
+/// The module a `web` algorithm starts from: the first JavaScript (`.js`,
+/// `.mjs`) or TypeScript (`.ts`, `.mts`, not `.d.ts`) file in its own folder
+/// (shared files are imported, never the entry). Other listed files can be
+/// imported from it.
 pub fn web_entry(files: &[String]) -> Option<&str> {
     files.iter().map(String::as_str).find(|f| {
-        matches!(Path::new(f).extension().and_then(|e| e.to_str()), Some("js" | "mjs"))
-            || crate::typescript::is_typescript(f)
+        shared_path(f).is_none()
+            && (matches!(Path::new(f).extension().and_then(|e| e.to_str()), Some("js" | "mjs"))
+                || crate::typescript::is_typescript(f))
     })
+}
+
+/// The folder in an experiment whose files its algorithms share. An
+/// algorithm lists such a file as `../shared/<path>`.
+pub const SHARED_FOLDER: &str = "shared";
+const SHARED_PREFIX: &str = "../shared/";
+
+/// For a listed file in the experiment's shared folder (`../shared/grid.ts`),
+/// its path inside that folder (`grid.ts`); `None` for anything else,
+/// including paths that would climb out of it (`../shared/../x`).
+pub fn shared_path(file: &str) -> Option<&str> {
+    file.strip_prefix(SHARED_PREFIX).filter(|rest| is_inside(rest))
+}
+
+/// Whether `files` may list `file`: a relative path inside the algorithm's
+/// folder, or one inside the experiment's shared folder (`../shared/...`).
+pub fn is_listable(file: &str) -> bool {
+    is_inside(file) || shared_path(file).is_some()
 }
 
 /// Shader files the `shader` runtime understands, by extension.
@@ -263,6 +462,7 @@ pub fn shader_stage(file: &str) -> Option<ShaderStage> {
     match Path::new(file).extension().and_then(|e| e.to_str()) {
         Some("frag") => Some(ShaderStage::GlslFragment),
         Some("vert") => Some(ShaderStage::GlslVertex),
+        Some("glsl") => Some(ShaderStage::GlslLibrary),
         Some("wgsl") => Some(ShaderStage::Wgsl),
         _ => None,
     }
@@ -272,7 +472,12 @@ pub fn shader_stage(file: &str) -> Option<ShaderStage> {
 pub enum ShaderStage {
     GlslVertex,
     GlslFragment,
-    /// One WGSL module holding `fs_main` and, optionally, `vs_main`.
+    /// Functions and constants put in front of every GLSL stage, in the
+    /// order listed (often a shared file, `../shared/scene.glsl`).
+    GlslLibrary,
+    /// WGSL: every listed `.wgsl` file is joined, in order, into one module
+    /// holding `fs_main` and, optionally, `vs_main` and the other entry
+    /// points.
     Wgsl,
 }
 
@@ -327,6 +532,7 @@ impl AlgorithmManifest {
         self.validate_runtime(&mut issues);
         self.validate_files(dir, &mut issues);
         self.validate_params(&mut issues);
+        self.validate_presets(&mut issues);
         self.validate_shader_options(&mut issues);
         issues
     }
@@ -355,6 +561,21 @@ impl AlgorithmManifest {
         if !(1.0..=170.0).contains(&camera.fov) {
             issues.push(Issue::error("shader.camera.fov", "must be between 1 and 170 degrees"));
         }
+        if let Some(plane) = &options.plane {
+            if !(plane.height.is_finite() && plane.height > 0.0) {
+                issues.push(Issue::error("shader.plane.height", "must be positive"));
+            }
+            if !plane.center.iter().all(|c| c.is_finite()) {
+                issues.push(Issue::error("shader.plane.center", "must be two finite numbers"));
+            }
+            if options.background.is_some() {
+                issues.push(Issue::warning(
+                    "shader.plane",
+                    "a plane view is for full-screen shaders; mesh mode orbits its camera",
+                ));
+            }
+        }
+        self.validate_buffers(options, issues);
         if let Some(background) = &options.background {
             if !self.files.contains(background) {
                 issues.push(Issue::error(
@@ -413,12 +634,6 @@ impl AlgorithmManifest {
                 if glsl && wgsl {
                     issues.push(Issue::error("files", "mix of GLSL and WGSL shaders; use one language"));
                 }
-                if stages.iter().filter(|s| **s == ShaderStage::Wgsl).count() > 1 {
-                    issues.push(Issue::error(
-                        "files",
-                        "use a single .wgsl file holding all entry points",
-                    ));
-                }
             }
             _ => {}
         }
@@ -428,15 +643,20 @@ impl AlgorithmManifest {
         if self.files.is_empty() {
             issues.push(Issue::error("files", "list at least one source file"));
         }
-        let mut listed: Vec<(&str, &String)> = self.files.iter().map(|f| ("files", f)).collect();
+        let mut listed: Vec<(&str, &String, bool)> = self.files.iter().map(|f| ("files", f, is_listable(f))).collect();
         if let Some(thumbnail) = &self.thumbnail {
-            listed.push(("thumbnail", thumbnail));
+            listed.push(("thumbnail", thumbnail, is_inside(thumbnail)));
         }
-        for (field, file) in listed {
-            if !is_inside(file) {
+        for (field, file, allowed) in listed {
+            if !allowed {
+                let shared = if field == "files" {
+                    ", or in the experiment's shared folder (\"../shared/...\")"
+                } else {
+                    ""
+                };
                 issues.push(Issue::error(
                     field,
-                    format!("\"{file}\" must be a relative path inside the folder"),
+                    format!("\"{file}\" must be a relative path inside the folder{shared}"),
                 ));
             } else if !dir.join(file).is_file() {
                 issues.push(Issue::error(field, format!("\"{file}\" does not exist")));
@@ -497,9 +717,192 @@ impl AlgorithmManifest {
                         ));
                     }
                 }
+                ParamSpec::Choice { options, default, .. } => {
+                    let mut seen = HashSet::new();
+                    if options.is_empty() {
+                        issues.push(Issue::error(&field, "list at least one option"));
+                    }
+                    for option in options {
+                        if option.trim().is_empty() {
+                            issues.push(Issue::error(&field, "options must not be empty"));
+                        } else if !seen.insert(option.as_str()) {
+                            issues.push(Issue::error(&field, format!("duplicate option \"{option}\"")));
+                        }
+                    }
+                    if !options.is_empty() && !options.contains(default) {
+                        issues.push(Issue::error(
+                            &field,
+                            format!("default \"{default}\" is not one of the options"),
+                        ));
+                    }
+                }
                 ParamSpec::Bool { .. } => {}
             }
         }
+    }
+
+    /// `[[shader.buffers]]`, `steps` and `reset_on`: names, files or entry
+    /// points by language, sizes, formats.
+    fn validate_buffers(&self, options: &ShaderOptions, issues: &mut Vec<Issue>) {
+        if options.buffers.is_empty() {
+            if options.steps.is_some() || !options.reset_on.is_empty() {
+                issues.push(Issue::warning(
+                    "shader",
+                    "steps and reset_on only matter with [[shader.buffers]]",
+                ));
+            }
+            return;
+        }
+        if options.buffers.len() > MAX_BUFFERS {
+            issues.push(Issue::error("shader.buffers", format!("at most {MAX_BUFFERS} buffers")));
+        }
+        let wgsl = self.files.iter().any(|f| shader_stage(f) == Some(ShaderStage::Wgsl));
+        let mut names = HashSet::new();
+        let mut files = HashSet::new();
+        for (i, buffer) in options.buffers.iter().enumerate() {
+            let field = format!("shader.buffers[{i}]");
+            let name = &buffer.name;
+            if !is_identifier(name) {
+                issues.push(Issue::error(
+                    &field,
+                    format!("name \"{name}\" must be letters, digits and _ (not starting with a digit)"),
+                ));
+            } else if !names.insert(name.as_str()) {
+                issues.push(Issue::error(&field, format!("duplicate buffer \"{name}\"")));
+            } else if self.params.iter().any(|p| p.name() == name) {
+                issues.push(Issue::error(&field, format!("\"{name}\" is also a parameter's name")));
+            }
+            match (wgsl, &buffer.file, &buffer.entry) {
+                (false, None, _) => issues.push(Issue::error(&field, "a GLSL buffer needs file = \"<name>.frag\"")),
+                (false, Some(_), Some(_)) => {
+                    issues.push(Issue::error(&field, "entry is for WGSL; GLSL buffers name a file"))
+                }
+                (false, Some(file), None) => {
+                    if !self.files.contains(file) {
+                        issues.push(Issue::error(&field, format!("\"{file}\" must also be listed in files")));
+                    } else if shader_stage(file) != Some(ShaderStage::GlslFragment) {
+                        issues.push(Issue::error(&field, "file must be a .frag file"));
+                    } else if options.background.as_ref() == Some(file) || !files.insert(file.as_str()) {
+                        issues.push(Issue::error(&field, format!("\"{file}\" already draws something else")));
+                    }
+                }
+                (true, Some(_), _) => issues.push(Issue::error(
+                    &field,
+                    "WGSL buffers are entry points (entry = \"fs_<name>\"), not files",
+                )),
+                (true, None, Some(entry)) if !is_identifier(entry) => {
+                    issues.push(Issue::error(&field, format!("entry \"{entry}\" is not a WGSL name")))
+                }
+                (true, None, _) => {}
+            }
+            if buffer.format == BufferFormat::Rgba32float && buffer.filter == BufferFilter::Linear {
+                issues.push(Issue::error(
+                    &field,
+                    "rgba32float buffers need filter = \"nearest\" (not every GPU filters 32-bit floats)",
+                ));
+            }
+            match (buffer.scale, buffer.width, buffer.height) {
+                (Some(_), Some(_), _) | (Some(_), _, Some(_)) => {
+                    issues.push(Issue::error(&field, "give a scale or a width and height, not both"))
+                }
+                (Some(scale), None, None) if !(scale > 0.0 && scale <= 4.0) => {
+                    issues.push(Issue::error(&field, "scale must be above 0 and at most 4"))
+                }
+                (None, Some(w), Some(h))
+                    if !(1..=MAX_BUFFER_SIDE).contains(&w) || !(1..=MAX_BUFFER_SIDE).contains(&h) =>
+                {
+                    issues.push(Issue::error(
+                        &field,
+                        format!("width and height must be between 1 and {MAX_BUFFER_SIDE}"),
+                    ))
+                }
+                (None, Some(_), None) | (None, None, Some(_)) => {
+                    issues.push(Issue::error(&field, "give both width and height"))
+                }
+                _ => {}
+            }
+            if !(1..=MAX_REPEAT).contains(&buffer.repeat) {
+                issues.push(Issue::error(
+                    &field,
+                    format!("repeat must be between 1 and {MAX_REPEAT}"),
+                ));
+            }
+        }
+        if !wgsl {
+            let image = self.files.iter().any(|f| {
+                shader_stage(f) == Some(ShaderStage::GlslFragment)
+                    && !options.buffers.iter().any(|b| b.file.as_ref() == Some(f))
+                    && options.background.as_ref() != Some(f)
+            });
+            if !image {
+                issues.push(Issue::error(
+                    "files",
+                    "the image pass needs a .frag of its own, besides the buffers' files",
+                ));
+            }
+        }
+        for name in &options.reset_on {
+            if name != RESET_ON_CAMERA && name != RESET_ON_PARAMS && !self.params.iter().any(|p| p.name() == name) {
+                issues.push(Issue::error(
+                    "shader.reset_on",
+                    format!("\"{name}\" is not \"camera\", \"params\" or a parameter's name"),
+                ));
+            }
+        }
+        match &options.steps {
+            Some(Steps::Count(n)) if !(1..=MAX_STEPS).contains(n) => issues.push(Issue::error(
+                "shader.steps",
+                format!("must be between 1 and {MAX_STEPS}"),
+            )),
+            Some(Steps::Param(name)) => match self.params.iter().find(|p| p.name() == name) {
+                Some(ParamSpec::Int { min, max, .. }) if *min >= 0 && *max <= i64::from(MAX_STEPS) => {}
+                Some(ParamSpec::Int { .. }) => issues.push(Issue::error(
+                    "shader.steps",
+                    format!("parameter \"{name}\" must stay within 0..{MAX_STEPS}"),
+                )),
+                Some(_) => issues.push(Issue::error(
+                    "shader.steps",
+                    format!("parameter \"{name}\" must be an int"),
+                )),
+                None => issues.push(Issue::error("shader.steps", format!("no parameter named \"{name}\""))),
+            },
+            _ => {}
+        }
+    }
+
+    /// Every preset names known parameters with values that fit them as
+    /// they are (in range, the right kind, a listed option).
+    fn validate_presets(&self, issues: &mut Vec<Issue>) {
+        let mut names = HashSet::new();
+        for (i, preset) in self.presets.iter().enumerate() {
+            let field = format!("presets[{i}]");
+            if preset.name.trim().is_empty() {
+                issues.push(Issue::error(&field, "name must not be empty"));
+            } else if !names.insert(preset.name.as_str()) {
+                issues.push(Issue::error(&field, format!("duplicate preset \"{}\"", preset.name)));
+            }
+            if preset.values.is_empty() {
+                issues.push(Issue::warning(&field, "sets no values"));
+            }
+            for (name, value) in &preset.values {
+                match self.params.iter().find(|p| p.name() == name) {
+                    None => issues.push(Issue::error(&field, format!("no parameter named \"{name}\""))),
+                    Some(spec) if spec.coerce(Some(value)) != *value => issues.push(Issue::error(
+                        &field,
+                        format!("{name} = {} does not fit the parameter", value_text(value)),
+                    )),
+                    Some(_) => {}
+                }
+            }
+        }
+    }
+}
+
+fn value_text(value: &crate::params::ParamValue) -> String {
+    match value {
+        crate::params::ParamValue::Bool(b) => b.to_string(),
+        crate::params::ParamValue::Number(n) => n.to_string(),
+        crate::params::ParamValue::Text(t) => format!("\"{t}\""),
     }
 }
 
@@ -659,6 +1062,246 @@ files = ["main.rs"]
         let m = AlgorithmManifest::parse(&mixed).unwrap();
         let errs = errors(&m.validate(dir_with(&["water.frag", "extra.wgsl"]).path()));
         assert!(errs.iter().any(|e| e.contains("mix of GLSL and WGSL")), "{errs:?}");
+
+        // A .glsl library is GLSL too; several .wgsl files make one module.
+        let library = GERSTNER.replace(r#"["water.vert", "water.frag"]"#, r#"["noise.glsl", "water.frag"]"#);
+        let m = AlgorithmManifest::parse(&library).unwrap();
+        assert!(errors(&m.validate(dir_with(&["noise.glsl", "water.frag"]).path())).is_empty());
+        let library = GERSTNER.replace(r#"["water.vert", "water.frag"]"#, r#"["noise.glsl", "x.wgsl"]"#);
+        let m = AlgorithmManifest::parse(&library).unwrap();
+        let errs = errors(&m.validate(dir_with(&["noise.glsl", "x.wgsl"]).path()));
+        assert!(errs.iter().any(|e| e.contains("mix of GLSL and WGSL")), "{errs:?}");
+        let modules = GERSTNER.replace(r#"["water.vert", "water.frag"]"#, r#"["lib.wgsl", "main.wgsl"]"#);
+        let m = AlgorithmManifest::parse(&modules).unwrap();
+        assert!(errors(&m.validate(dir_with(&["lib.wgsl", "main.wgsl"]).path())).is_empty());
+    }
+
+    #[test]
+    fn shared_files_are_listed_from_the_experiments_shared_folder() {
+        assert_eq!(shared_path("../shared/grid.ts"), Some("grid.ts"));
+        assert_eq!(shared_path("../shared/lib/scene.glsl"), Some("lib/scene.glsl"));
+        assert_eq!(shared_path("../shared/../secrets"), None);
+        assert_eq!(shared_path("../other/grid.ts"), None);
+        assert_eq!(shared_path("grid.ts"), None);
+        assert!(is_listable("../shared/grid.ts") && is_listable("src/main.rs"));
+        assert!(!is_listable("../other/x.ts") && !is_listable("/etc/passwd") && !is_listable("../shared/"));
+
+        let experiment = tempfile::tempdir().unwrap();
+        let alg = experiment.path().join("dijkstra");
+        std::fs::create_dir_all(experiment.path().join("shared")).unwrap();
+        std::fs::create_dir_all(&alg).unwrap();
+        std::fs::write(experiment.path().join("shared/grid.ts"), "").unwrap();
+        std::fs::write(alg.join("main.ts"), "").unwrap();
+        let manifest = |files: &str| {
+            AlgorithmManifest::parse(&format!(
+                "title = \"D\"\nlanguage = \"typescript\"\nruntime = \"web\"\noutput = \"canvas\"\nfiles = {files}\n"
+            ))
+            .unwrap()
+        };
+        let m = manifest(r#"["../shared/grid.ts", "main.ts"]"#);
+        assert!(errors(&m.validate(&alg)).is_empty());
+        // The entry is the algorithm's own module, even when a shared one comes first.
+        assert_eq!(web_entry(&m.files), Some("main.ts"));
+        let errs = errors(&manifest(r#"["../shared/missing.ts", "main.ts"]"#).validate(&alg));
+        assert_eq!(errs, vec![r#"files: "../shared/missing.ts" does not exist"#]);
+        let errs = errors(&manifest(r#"["../elsewhere/x.ts", "main.ts"]"#).validate(&alg));
+        assert!(errs[0].contains("shared folder"), "{errs:?}");
+        // Only shared files: no entry of its own.
+        let errs = errors(&manifest(r#"["../shared/grid.ts"]"#).validate(&alg));
+        assert!(errs[0].contains("needs a JavaScript or TypeScript module"), "{errs:?}");
+    }
+
+    #[test]
+    fn choices_and_presets_are_checked() {
+        let text = r##"
+title = "Patterns"
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["a.frag"]
+
+[[params]]
+name = "feed"
+type = "float"
+min = 0.0
+max = 0.1
+default = 0.055
+
+[[params]]
+name = "show"
+type = "choice"
+options = ["Chemical", "Gradient"]
+default = "Chemical"
+
+[[presets]]
+name = "Coral"
+values = { feed = 0.0545, show = "Gradient" }
+
+[[presets]]
+name = "Mitosis"
+values = { feed = 0.0367 }
+"##;
+        let m = AlgorithmManifest::parse(text).unwrap();
+        assert!(errors(&m.validate(dir_with(&["a.frag"]).path())).is_empty());
+        assert_eq!(
+            m.presets[0].values["show"],
+            crate::params::ParamValue::Text("Gradient".into())
+        );
+
+        let bad = text
+            .replace(r#"default = "Chemical""#, r#"default = "Plasma""#)
+            .replace(r#"show = "Gradient""#, r#"show = "Nope", kill = 1"#)
+            .replace("feed = 0.0367", "feed = 0.5")
+            .replace(r#"name = "Mitosis""#, r#"name = "Coral""#);
+        let m = AlgorithmManifest::parse(&bad).unwrap();
+        let errs = errors(&m.validate(dir_with(&["a.frag"]).path()));
+        assert!(
+            errs.iter().any(|e| e.contains("\"Plasma\" is not one of the options")),
+            "{errs:?}"
+        );
+        assert!(
+            errs.iter().any(|e| e.contains("show = \"Nope\" does not fit")),
+            "{errs:?}"
+        );
+        assert!(
+            errs.iter().any(|e| e.contains("no parameter named \"kill\"")),
+            "{errs:?}"
+        );
+        assert!(errs.iter().any(|e| e.contains("feed = 0.5 does not fit")), "{errs:?}");
+        assert!(
+            errs.iter().any(|e| e.contains("duplicate preset \"Coral\"")),
+            "{errs:?}"
+        );
+
+        let empty = text.replace(
+            r#"options = ["Chemical", "Gradient"]"#,
+            r#"options = ["Chemical", "Chemical", " "]"#,
+        );
+        let errs = errors(
+            &AlgorithmManifest::parse(&empty)
+                .unwrap()
+                .validate(dir_with(&["a.frag"]).path()),
+        );
+        assert!(errs.iter().any(|e| e.contains("duplicate option")), "{errs:?}");
+        assert!(errs.iter().any(|e| e.contains("options must not be empty")), "{errs:?}");
+    }
+
+    #[test]
+    fn buffers_are_checked_by_language() {
+        let glsl = r##"
+title = "Gray-Scott"
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["state.frag", "image.frag"]
+
+[shader]
+steps = "speed"
+reset_on = ["params"]
+
+[[shader.buffers]]
+name = "state"
+file = "state.frag"
+scale = 0.5
+filter = "nearest"
+wrap = "repeat"
+repeat = 2
+
+[[params]]
+name = "speed"
+type = "int"
+min = 1
+max = 32
+default = 8
+"##;
+        let dir = dir_with(&["state.frag", "image.frag"]);
+        let m = AlgorithmManifest::parse(glsl).unwrap();
+        assert!(
+            errors(&m.validate(dir.path())).is_empty(),
+            "{:?}",
+            m.validate(dir.path())
+        );
+        let options = m.shader.as_ref().unwrap();
+        assert_eq!(options.steps, Some(Steps::Param("speed".into())));
+        assert_eq!(options.reset_on, ["params"]);
+        let state = &options.buffers[0];
+        assert_eq!(
+            (state.format, state.filter, state.wrap, state.repeat),
+            (BufferFormat::Rgba16float, BufferFilter::Nearest, BufferWrap::Repeat, 2)
+        );
+
+        // Every mistake at once.
+        let bad = glsl
+            .replace(r#"files = ["state.frag", "image.frag"]"#, r#"files = ["state.frag"]"#)
+            .replace(r#"steps = "speed""#, "steps = 500")
+            .replace(
+                "scale = 0.5",
+                "scale = 0.5\nwidth = 64\nformat = \"rgba32float\"\nfilter = \"linear\"\nentry = \"fs_x\"",
+            )
+            .replace("filter = \"nearest\"\n", "")
+            .replace("repeat = 2", "repeat = 0");
+        let m = AlgorithmManifest::parse(&bad).unwrap();
+        let errs = errors(&m.validate(dir_with(&["state.frag"]).path()));
+        for expected in [
+            "entry is for WGSL",
+            "need filter = \"nearest\"",
+            "not both",
+            "repeat must be between",
+            "shader.steps: must be between 1 and 64",
+            "image pass needs a .frag",
+        ] {
+            assert!(
+                errs.iter().any(|e| e.contains(expected)),
+                "missing {expected}: {errs:?}"
+            );
+        }
+
+        // WGSL: entry points, not files; names must not clash with parameters.
+        let wgsl = r##"
+title = "Life"
+language = "wgsl"
+runtime = "shader"
+output = "surface"
+files = ["life.wgsl"]
+
+[shader]
+steps = "rate"
+reset_on = ["camera", "rate", "zoom"]
+
+[[shader.buffers]]
+name = "cells"
+width = 128
+height = 64
+
+[[shader.buffers]]
+name = "rate"
+file = "x.frag"
+
+[[params]]
+name = "rate"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.5
+"##;
+        let m = AlgorithmManifest::parse(wgsl).unwrap();
+        assert_eq!(m.shader.as_ref().unwrap().buffers[0].wgsl_entry(), "fs_cells");
+        let errs = errors(&m.validate(dir_with(&["life.wgsl"]).path()));
+        assert!(errs.iter().any(|e| e.contains("also a parameter's name")), "{errs:?}");
+        assert!(
+            errs.iter().any(|e| e.contains("WGSL buffers are entry points")),
+            "{errs:?}"
+        );
+        assert!(errs.iter().any(|e| e.contains("\"rate\" must be an int")), "{errs:?}");
+        assert!(
+            errs.iter().any(|e| e.contains("\"zoom\" is not \"camera\"")),
+            "{errs:?}"
+        );
+        assert_eq!(
+            errs.iter().filter(|e| e.contains("reset_on")).count(),
+            1,
+            "camera and a parameter are fine: {errs:?}"
+        );
     }
 
     #[test]

@@ -47,7 +47,10 @@ pub fn shader_sources(algorithm: &Algorithm) -> Result<Vec<SourceText>, Snapshot
         .collect()
 }
 
-/// Draws one frame of a shader `algorithm` at `time` seconds.
+/// Draws a shader `algorithm` as it looks `time` seconds after it starts.
+/// A shader without buffers is a function of time: one frame is drawn. One
+/// with `[[shader.buffers]]` is run frame by frame from the start at 60 fps,
+/// as the app would, so its state has evolved for that long.
 pub fn render_shader(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -65,22 +68,26 @@ pub fn render_shader(
     let options = manifest.shader.clone().unwrap_or_default();
     let mut alg = ShaderAlgorithm::compile(device, COLOR_FORMAT, &sources, &manifest.params, &options)?;
     alg.set_params(queue, &resolve(&manifest.params, values));
-    alg.update(
-        queue,
-        &FrameInputs {
-            width: size.0,
-            height: size.1,
-            pixel_ratio: 1.0,
-            time,
-            delta: 1.0 / 60.0,
-            frame: (time * 60.0) as u64,
-            pointer: Pointer::default(),
-            keys: Default::default(),
-        },
-    );
+    let last = ((time * 60.0) as u64).max(1);
+    let first = if alg.has_buffers() { 1 } else { last };
     let target = OffscreenTarget::new(device, size, COLOR_FORMAT);
-    let mut encoder = device.create_command_encoder(&Default::default());
-    alg.encode(device, &mut encoder, &target.view, size);
-    queue.submit([encoder.finish()]);
+    for frame in first..=last {
+        alg.update(
+            queue,
+            &FrameInputs {
+                width: size.0,
+                height: size.1,
+                pixel_ratio: 1.0,
+                time: if frame == last { time } else { frame as f32 / 60.0 },
+                delta: 1.0 / 60.0,
+                frame,
+                pointer: Pointer::default(),
+                keys: Default::default(),
+            },
+        );
+        let mut encoder = device.create_command_encoder(&Default::default());
+        alg.encode(device, &mut encoder, &target.view, size);
+        queue.submit([encoder.finish()]);
+    }
     Ok(target.read(device, queue)?)
 }

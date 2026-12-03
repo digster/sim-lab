@@ -14,15 +14,19 @@ name = "simlab"
 [dependencies]
 wgpu.workspace = true
 pollster.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+# The shared surface (IOSurface + Metal) and its Mach rendezvous exist on
+# macOS only; elsewhere the crate builds without them (see lib.rs).
+[target.'cfg(target_os = "macos")'.dependencies]
 objc2.workspace = true
 objc2-core-foundation.workspace = true
 objc2-metal.workspace = true
 objc2-io-surface.workspace = true
 mach2.workspace = true
-serde.workspace = true
-serde_json.workspace = true
-thiserror.workspace = true
-tracing.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

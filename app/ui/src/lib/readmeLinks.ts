@@ -46,8 +46,16 @@ export function resolveReadmeLink(href: string, base: string[]): ReadmeLink {
   // The experiment's own folder or README.
   if (second === undefined || (second === "README.md" && rest.length === 0))
     return { kind: "experiment", experimentId };
-  // An algorithm's folder or README, or one of its files.
+  // A file in the experiment's shared folder, from an algorithm's README:
+  // the algorithm lists it as `../shared/<file>` and opens its tab.
   const file = rest.join("/");
+  if (second === "shared" && file) {
+    const [baseExperiment, baseAlgorithm] = base;
+    return baseAlgorithm !== undefined && baseExperiment === experimentId
+      ? { kind: "algorithm", experimentId, algorithmId: baseAlgorithm, file: `../shared/${file}` }
+      : { kind: "none" };
+  }
+  // An algorithm's folder or README, or one of its files.
   if (!file || file === "README.md") return { kind: "algorithm", experimentId, algorithmId: second };
   return { kind: "algorithm", experimentId, algorithmId: second, file };
 }

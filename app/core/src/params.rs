@@ -8,14 +8,16 @@ use ts_rs::TS;
 
 use crate::manifest::{ParamSpec, parse_hex_color};
 
-/// One value. Untagged, so JSON stays natural: `0.5`, `true`, `"#3fa7d6"`.
+/// One value. Untagged, so JSON stays natural: `0.5`, `true`, `"#3fa7d6"`,
+/// `"Manhattan"`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(untagged)]
 #[ts(export)]
 pub enum ParamValue {
     Bool(bool),
     Number(f64),
-    Color(String),
+    /// A colour (`"#rrggbb"`) or a choice's option.
+    Text(String),
 }
 
 /// Values by parameter name.
@@ -27,7 +29,7 @@ impl ParamSpec {
             ParamSpec::Float { default, .. } => ParamValue::Number(*default),
             ParamSpec::Int { default, .. } => ParamValue::Number(*default as f64),
             ParamSpec::Bool { default, .. } => ParamValue::Bool(*default),
-            ParamSpec::Color { default, .. } => ParamValue::Color(default.clone()),
+            ParamSpec::Color { default, .. } | ParamSpec::Choice { default, .. } => ParamValue::Text(default.clone()),
         }
     }
 
@@ -42,8 +44,11 @@ impl ParamSpec {
                 ParamValue::Number((v.round() as i64).clamp(*min, *max) as f64)
             }
             (ParamSpec::Bool { .. }, Some(ParamValue::Bool(b))) => ParamValue::Bool(*b),
-            (ParamSpec::Color { .. }, Some(ParamValue::Color(c))) if parse_hex_color(c).is_some() => {
-                ParamValue::Color(c.to_ascii_lowercase())
+            (ParamSpec::Color { .. }, Some(ParamValue::Text(c))) if parse_hex_color(c).is_some() => {
+                ParamValue::Text(c.to_ascii_lowercase())
+            }
+            (ParamSpec::Choice { options, .. }, Some(ParamValue::Text(t))) if options.contains(t) => {
+                ParamValue::Text(t.clone())
             }
             _ => self.default_value(),
         }
@@ -103,7 +108,7 @@ mod tests {
         let d = defaults(&specs());
         assert_eq!(d.len(), 4);
         assert_eq!(d["waves"], ParamValue::Number(4.0));
-        assert_eq!(d["deep"], ParamValue::Color("#003355".into()));
+        assert_eq!(d["deep"], ParamValue::Text("#003355".into()));
     }
 
     #[test]
@@ -112,13 +117,13 @@ mod tests {
         v.insert("steepness".into(), ParamValue::Number(3.0));
         v.insert("waves".into(), ParamValue::Number(2.6));
         v.insert("foam".into(), ParamValue::Number(1.0)); // wrong type
-        v.insert("deep".into(), ParamValue::Color("#ABCDEF".into()));
+        v.insert("deep".into(), ParamValue::Text("#ABCDEF".into()));
         v.insert("unknown".into(), ParamValue::Bool(true));
         let r = resolve(&specs(), &v);
         assert_eq!(r["steepness"], ParamValue::Number(1.0));
         assert_eq!(r["waves"], ParamValue::Number(3.0));
         assert_eq!(r["foam"], ParamValue::Bool(true), "falls back to the default");
-        assert_eq!(r["deep"], ParamValue::Color("#abcdef".into()));
+        assert_eq!(r["deep"], ParamValue::Text("#abcdef".into()));
         assert!(!r.contains_key("unknown"));
     }
 
@@ -131,5 +136,28 @@ mod tests {
             serde_json::to_string(&v).unwrap(),
             r##"{"a":0.5,"b":true,"c":"#ff0000"}"##
         );
+    }
+
+    #[test]
+    fn choices_keep_listed_options_only() {
+        let spec = ParamSpec::Choice {
+            name: "heuristic".into(),
+            label: None,
+            options: vec!["Manhattan".into(), "Euclidean".into()],
+            default: "Manhattan".into(),
+        };
+        assert_eq!(spec.default_value(), ParamValue::Text("Manhattan".into()));
+        let euclid = ParamValue::Text("Euclidean".into());
+        assert_eq!(spec.coerce(Some(&euclid)), euclid);
+        assert_eq!(
+            spec.coerce(Some(&ParamValue::Text("euclidean".into()))),
+            ParamValue::Text("Manhattan".into())
+        );
+        assert_eq!(
+            spec.coerce(Some(&ParamValue::Number(1.0))),
+            ParamValue::Text("Manhattan".into())
+        );
+        // Natural JSON both ways.
+        assert_eq!(serde_json::to_string(&euclid).unwrap(), "\"Euclidean\"");
     }
 }

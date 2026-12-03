@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { minimalChange } from "./CodePane";
+import { minimalChange, tabLabel } from "./CodePane";
 
 /** Applies a change the way CodeMirror would. */
 function apply(text: string, change: ReturnType<typeof minimalChange>): string {
@@ -28,5 +28,12 @@ describe("minimal changes for outside edits", () => {
       expect(apply(a, minimalChange(a, b))).toBe(b);
     }
     expect(minimalChange("same", "same")).toBeNull();
+  });
+});
+
+describe("tab labels", () => {
+  it("shows shared files by their folder, not the path up to it", () => {
+    expect(tabLabel("../shared/grid.ts")).toBe("shared/grid.ts");
+    expect(tabLabel("src/main.rs")).toBe("src/main.rs");
   });
 });

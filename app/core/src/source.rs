@@ -94,15 +94,16 @@ pub enum SaveError {
 }
 
 /// Saves `content` to `name` in `dir`. Only files in `listed` (the
-/// manifest's `files`, which validation keeps inside the folder) can be
-/// written, so the interface cannot be used to write anywhere else.
+/// manifest's `files`, which validation keeps inside the folder or the
+/// experiment's shared folder) can be written, so the interface cannot be
+/// used to write anywhere else.
 ///
 /// The text goes to a temporary file next to the target first and is then
 /// renamed over it, so a watcher or a build never sees half a file.
 pub fn write_source(dir: &Path, listed: &[String], name: &str, content: &str) -> Result<(), SaveError> {
     // A listed file can still point outside if its manifest has that error;
     // check again rather than trust validation ran.
-    if !listed.iter().any(|f| f == name) || !crate::manifest::is_inside(name) {
+    if !listed.iter().any(|f| f == name) || !crate::manifest::is_listable(name) {
         return Err(SaveError::NotListed(name.to_owned()));
     }
     if content.len() as u64 > MAX_SOURCE_BYTES {
@@ -182,6 +183,23 @@ mod tests {
             write_source(dir.path(), &listed, "algorithm.toml", "x"),
             Err(SaveError::NotListed(_))
         ));
+        // A shared file the algorithm lists is saved in the experiment's shared folder.
+        let experiment = tempfile::tempdir().unwrap();
+        let alg = experiment.path().join("astar");
+        std::fs::create_dir_all(experiment.path().join("shared")).unwrap();
+        std::fs::create_dir_all(&alg).unwrap();
+        let with_shared = vec!["main.ts".to_owned(), "../shared/grid.ts".to_owned()];
+        write_source(&alg, &with_shared, "../shared/grid.ts", "export {};\n").unwrap();
+        assert_eq!(
+            std::fs::read_to_string(experiment.path().join("shared/grid.ts")).unwrap(),
+            "export {};\n"
+        );
+        let climbing = vec!["../shared/../escape.ts".to_owned()];
+        assert!(matches!(
+            write_source(&alg, &climbing, "../shared/../escape.ts", "x"),
+            Err(SaveError::NotListed(_))
+        ));
+
         let big = "a".repeat(MAX_SOURCE_BYTES as usize + 1);
         assert!(matches!(
             write_source(dir.path(), &listed, "src/main.rs", &big),

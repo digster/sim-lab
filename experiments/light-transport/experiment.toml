@@ -1,0 +1,4 @@
+title = "Light Transport"
+description = "Three ways to render the same Cornell box by tracing random light paths, refined frame after frame: direct light only, naive path tracing, and path tracing that also aims at the light. Same scene, same time, very different noise. Drag to orbit (each change starts over)."
+tags = ["graphics", "rendering", "monte carlo"]
+cover = "next-event-estimation"

@@ -17,6 +17,7 @@ import type { ExperimentSummary } from "./bindings/ExperimentSummary";
 import type { LibraryChanged } from "./bindings/LibraryChanged";
 import type { OutputStatus } from "./bindings/OutputStatus";
 import type { ParamSpec } from "./bindings/ParamSpec";
+import type { Preset } from "./bindings/Preset";
 import type { RecordingEvent } from "./bindings/RecordingEvent";
 import type { SourceFile } from "./bindings/SourceFile";
 import type { Template } from "./bindings/Template";
@@ -26,6 +27,7 @@ interface MockAlgorithm {
   summary: Omit<AlgorithmSummary, "experimentId">;
   files: SourceFile[];
   params: ParamSpec[];
+  presets?: Preset[];
   /** A native build that fails with these lines. */
   buildErrors?: string[];
   /** The README as the core renders it (HTML). */
@@ -71,6 +73,12 @@ export const TEMPLATES: TemplateInfo[] = [
     label: "GLSL mesh (vertex + fragment)",
     language: "glsl",
     description: "A grid mesh displaced in a vertex shader, seen through an orbit camera.",
+  },
+  {
+    id: "glsl-buffers",
+    label: "GLSL stateful shader (buffers)",
+    language: "glsl",
+    description: "A full-screen shader that keeps state between frames in a buffer: simulations on the GPU.",
   },
   {
     id: "rust-native",
@@ -127,6 +135,16 @@ function fromTemplate(id: string, title: string, template: Template): MockAlgori
         "shader",
         "surface",
         [file("main.wgsl", "wgsl", "@fragment fn fs_main() {}\n")],
+        [speed],
+      );
+    case "glsl-buffers":
+      return alg(
+        id,
+        title,
+        "glsl",
+        "shader",
+        "surface",
+        [file("state.frag", "glsl", SINES_FRAG), file("image.frag", "glsl", SINES_FRAG)],
         [speed],
       );
     case "glsl-mesh":
@@ -346,6 +364,12 @@ const gerstnerParams: ParamSpec[] = [
   { type: "float", name: "wavelength", label: "Wavelength", min: 2, max: 60, default: 24, step: 1 },
   { type: "bool", name: "foam", label: "Foam", default: true },
   { type: "color", name: "deep", label: "Deep colour", default: "#0b3d66" },
+  { type: "choice", name: "sky", label: "Sky", options: ["Day", "Dusk"], default: "Day" },
+];
+
+const gerstnerPresets: Preset[] = [
+  { name: "Calm", values: { steepness: 0.2, wavelength: 40 } },
+  { name: "Storm", values: { steepness: 0.9, wavelength: 18, sky: "Dusk" } },
 ];
 
 function alg(
@@ -357,6 +381,7 @@ function alg(
   files: SourceFile[],
   params: ParamSpec[] = [],
   extra: Partial<AlgorithmSummary> = {},
+  presets: Preset[] = [],
 ): MockAlgorithm {
   // Like the core: no manifest output, no motion badge.
   const motion: AlgorithmSummary["motion"] =
@@ -379,6 +404,7 @@ function alg(
     },
     files,
     params,
+    presets,
   };
 }
 
@@ -416,6 +442,7 @@ function fixtures(): MockExperiment[] {
       [file("water.vert", "glsl", GERSTNER_VERT), file("water.frag", "glsl", GERSTNER_FRAG)],
       gerstnerParams,
       { description: "Trochoidal waves displacing a grid mesh." },
+      gerstnerPresets,
     ),
     alg("fft-ocean", "FFT Ocean", "python", "native", "frames", [file("main.py", "python", FFT_MAIN)], [], {
       description: "A Phillips spectrum evolved with inverse FFTs.",
@@ -602,6 +629,7 @@ export function createMockCore(): CoreApi {
         summary: { ...a.summary, experimentId: experiment },
         files: a.files.map((f) => ({ ...f })),
         params: a.params,
+        presets: a.presets ?? [],
         readme: a.readme,
       };
     },
@@ -620,13 +648,13 @@ export function createMockCore(): CoreApi {
         const message = "This algorithm's manifest has errors; fix them to run it.";
         say("error", "app", `${open.summary.title}: ${message}`);
         status("idle", 0, slot);
-        return { running: false, message, camera: false };
+        return { running: false, message, camera: false, pan: false };
       }
       if (open.summary.missingTools.length > 0) {
         const message = `\`${open.summary.missingTools[0]}\` is not installed (or not on your login shell's PATH).`;
         say("error", "app", `${open.summary.title}: ${message}`);
         status("idle", 0, slot);
-        return { running: false, message, camera: false };
+        return { running: false, message, camera: false, pan: false };
       }
       if (open.summary.runtime === "native") {
         // Like the core: build output streams first, then the program runs.
@@ -639,7 +667,7 @@ export function createMockCore(): CoreApi {
           const message = "build failed: exited with code 101";
           say("error", "build", message);
           status("error", 0, slot);
-          return { running: false, message, camera: false };
+          return { running: false, message, camera: false, pan: false };
         }
         say("info", "build", "finished in 0.2 s");
         say("info", "program", "$ uv run --quiet python main.py");
@@ -651,19 +679,19 @@ export function createMockCore(): CoreApi {
           say("info", "app", "playing clip.mp4 (640x360, 30 fps) on a loop");
         }
         running(30, slot);
-        return { running: true, camera: false };
+        return { running: true, camera: false, pan: false };
       }
       if (open.summary.runtime === "web") {
         // Like the core: the interface runs the sketch from its entry module.
         const entry = open.files.find((f) => /\.m?[jt]s$/.test(f.name))?.name;
         say("info", "app", `${open.summary.title}: starting ${entry}`);
-        return { running: true, camera: false, entry };
+        return { running: true, camera: false, pan: false, entry };
       }
       if (open.summary.runtime !== "shader") {
         const message = `the ${open.summary.runtime} runtime is not available yet.`;
         say("warn", "app", `${open.summary.title}: ${message}`);
         status("idle", 0, slot);
-        return { running: false, message, camera: false };
+        return { running: false, message, camera: false, pan: false };
       }
       const shaders = open.files.filter((f) => f.language === "glsl" || f.language === "wgsl");
       const names = shaders.map((f) => f.name);
@@ -675,15 +703,15 @@ export function createMockCore(): CoreApi {
         if (options.rerun && previous === open) {
           say("error", "shader", `${error} (still showing the last version that compiled)`);
           running(60, slot);
-          return { running: true, message: `Shader did not compile: ${error}`, camera };
+          return { running: true, message: `Shader did not compile: ${error}`, camera, pan: false };
         }
         say("error", "shader", error);
         status("error", 0, slot);
-        return { running: false, message: `Shader did not compile: ${error}`, camera: false };
+        return { running: false, message: `Shader did not compile: ${error}`, camera: false, pan: false };
       }
       say("info", "shader", `${open.summary.title}: compiled ${names.join(", ")} in 12 ms`);
       running(60, slot);
-      return { running: true, camera };
+      return { running: true, camera, pan: false };
     },
     closeAlgorithm: async (slot = 0) => {
       call("closeAlgorithm", slot);

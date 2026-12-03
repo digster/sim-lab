@@ -20,11 +20,23 @@ export interface Frame {
 }
 
 /**
- * The first stack frame inside the sketch's folder. `base` is the folder's
- * URL (ending in `/`); `entry` names the entry module, for sketches loaded
- * from a single URL (a blob in the browser) that has no folder.
+ * The experiment's shared folder for a sketch folder URL: imports of
+ * `../shared/grid.ts` from `.../<experiment>/<algorithm>/` load from
+ * `.../<experiment>/shared/`. Empty when `base` is not a folder URL.
+ */
+export function sharedBase(base: string): string {
+  return /[^/]+\/$/.test(base) ? base.replace(/[^/]+\/$/, "shared/") : "";
+}
+
+/**
+ * The first stack frame inside the sketch's files: its folder, or the
+ * experiment's shared folder (named `../shared/<file>`, as the manifest lists
+ * it). `base` is the folder's URL (ending in `/`); `entry` names the entry
+ * module, for sketches loaded from a single URL (a blob in the browser) that
+ * has no folder.
  */
 export function locateFrame(stack: string | undefined, base: string, entry: Entry): Frame | null {
+  const shared = sharedBase(base);
   if (!stack) return null;
   for (const text of stack.split("\n")) {
     // WebKit: "draw@lab://localhost/web/w/r/main.js:12:5"; Chrome:
@@ -38,6 +50,8 @@ export function locateFrame(stack: string | undefined, base: string, entry: Entr
     if (bare(url) === bare(entry.url)) return { ...position, file: entry.name };
     if (base && url.startsWith(base))
       return { ...position, file: decodeURIComponent(url.slice(base.length)) };
+    if (shared && url.startsWith(shared))
+      return { ...position, file: `../shared/${decodeURIComponent(url.slice(shared.length))}` };
   }
   return null;
 }

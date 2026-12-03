@@ -1,0 +1,66 @@
+title = "Blinn-Phong"
+description = "The classic model of early 3D games: a diffuse term plus a highlight shaped by (n·h)^shininess, and a constant ambient. Fast and familiar, but with no Fresnel and no reflections, so every material looks like plastic. Drag to orbit."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["material.frag", "../shared/scene.glsl"]
+tags = ["empirical", "real-time"]
+order = 1
+
+[shader]
+camera = { distance = 4.4, pitch = 14.0, yaw = 25.0, target = [0.0, -0.15, 0.0], fov = 45.0 }
+
+[[params]]
+name = "albedo"
+label = "Diffuse colour"
+type = "color"
+default = "#b8352a"
+
+[[params]]
+name = "specular"
+label = "Specular strength"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.5
+step = 0.01
+
+[[params]]
+name = "shininess"
+label = "Shininess"
+type = "float"
+min = 1.0
+max = 1000.0
+default = 60.0
+step = 1.0
+
+[[params]]
+name = "normalized"
+label = "Energy-normalised highlight"
+type = "bool"
+default = true
+
+[[params]]
+name = "ambient"
+label = "Ambient"
+type = "float"
+min = 0.0
+max = 2.0
+default = 1.0
+step = 0.01
+
+[[presets]]
+name = "Red plastic"
+values = { albedo = "#b8352a", specular = 0.5, shininess = 60.0 }
+
+[[presets]]
+name = "Matte clay"
+values = { albedo = "#a8876a", specular = 0.05, shininess = 4.0 }
+
+[[presets]]
+name = "Glossy"
+values = { albedo = "#2a4fb8", specular = 0.9, shininess = 600.0 }
+
+[[presets]]
+name = "Unnormalised (1990s)"
+values = { normalized = false, specular = 0.6, shininess = 30.0 }

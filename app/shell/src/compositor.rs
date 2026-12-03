@@ -679,7 +679,7 @@ impl Compositor<'_> {
                         match &mut self.active {
                             // Same algorithm, new code: carry on where it was.
                             Active::Shader(old) if rerun => {
-                                alg.camera = old.camera.clone();
+                                alg.keep_view(old);
                                 **old = alg;
                                 self.dirty = true;
                             }
@@ -761,7 +761,7 @@ impl Compositor<'_> {
                 }
             }
             Command::SetParams(values) => {
-                if let Active::Shader(alg) = &self.active {
+                if let Active::Shader(alg) = &mut self.active {
                     alg.set_params(&self.gpu.queue, &values);
                 }
                 self.dirty = true;
@@ -779,6 +779,10 @@ impl Compositor<'_> {
                 self.dirty = true;
             }
             Command::Restart => {
+                // A shader with buffers starts its simulation over.
+                if let Active::Shader(alg) = &mut self.active {
+                    alg.restart();
+                }
                 self.clock = Clock::new();
                 self.exited = None;
                 self.dirty = true;
@@ -903,11 +907,13 @@ impl Compositor<'_> {
         self.pointer.y = input.y;
         self.pointer.inside = input.kind != PointerKind::Leave;
         if let Active::Shader(alg) = &mut self.active {
+            // Pointer input is in drawable pixels, the layer's size.
+            let size = self.layer.pixel_size();
             match input.kind {
-                PointerKind::Wheel => alg.camera.zoom(input.delta.unwrap_or(0.0)),
+                PointerKind::Wheel => alg.wheel(input.delta.unwrap_or(0.0), input.x, input.y, size),
                 _ if self.pointer.pressed => {
                     if let Some((px, py)) = self.last_drag {
-                        alg.camera.drag((input.x - px) / scale, (input.y - py) / scale);
+                        alg.drag(input.x - px, input.y - py, scale, size);
                     }
                     self.last_drag = Some((input.x, input.y));
                 }

@@ -49,6 +49,17 @@ describe("README links", () => {
     });
   });
 
+  it("opens a shared file as the algorithm's own tab", () => {
+    expect(resolveReadmeLink("../shared/scene.glsl", algorithm)).toEqual({
+      kind: "algorithm",
+      experimentId: "water-rendering",
+      algorithmId: "gerstner-waves",
+      file: "../shared/scene.glsl",
+    });
+    // From the experiment's README there is no algorithm to open it in.
+    expect(resolveReadmeLink("shared/scene.glsl", ["water-rendering"])).toEqual({ kind: "none" });
+  });
+
   it("ignores what it cannot follow", () => {
     expect(resolveReadmeLink("../../../docs/web-runtime.md", algorithm)).toEqual({ kind: "none" });
     expect(resolveReadmeLink("/etc/passwd", algorithm)).toEqual({ kind: "none" });

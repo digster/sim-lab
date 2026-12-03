@@ -23,11 +23,11 @@ pub mod shader;
 pub mod snapshot;
 
 pub use blit::{BlitPass, BlitSource, Fit};
-pub use frame::{FrameInputs, Keys, OrbitCamera, Pointer, key_code};
+pub use frame::{FrameInputs, Keys, OrbitCamera, PlaneView, Pointer, key_code};
 pub use grabber::{FrameGrabber, GrabbedFrame};
 pub use image::Image;
 pub use offscreen::OffscreenTarget;
 pub use shader::{CompileError, ShaderAlgorithm, SourceText};
 
 /// The pixel format of every target the app draws into.
-pub const COLOR_FORMAT: wgpu::TextureFormat = simlab::surface::TEXTURE_FORMAT;
+pub const COLOR_FORMAT: wgpu::TextureFormat = simlab::TEXTURE_FORMAT;

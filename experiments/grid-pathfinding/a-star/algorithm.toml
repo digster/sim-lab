@@ -1,0 +1,64 @@
+title = "A*"
+description = "Dijkstra with a sense of direction: rank cells by the distance travelled plus an estimate of the distance left (the heuristic). With an estimate that never overestimates, it still finds a shortest path, but expands far fewer cells."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "../shared/grid.ts"]
+tags = ["shortest path", "informed", "heuristic"]
+order = 2
+
+[[params]]
+name = "map"
+label = "Map"
+type = "choice"
+options = ["Scattered blocks", "Random walls", "Maze", "Rooms", "Empty"]
+default = "Scattered blocks"
+
+[[params]]
+name = "seed"
+label = "Map seed"
+type = "int"
+min = 1
+max = 999
+default = 7
+
+[[params]]
+name = "diagonal"
+label = "Diagonal moves"
+type = "bool"
+default = true
+
+[[params]]
+name = "heuristic"
+label = "Heuristic"
+type = "choice"
+options = ["Octile", "Manhattan", "Euclidean", "Zero"]
+default = "Octile"
+
+[[params]]
+name = "speed"
+label = "Steps per frame"
+type = "int"
+min = 1
+max = 400
+default = 12
+
+[[params]]
+name = "cellSize"
+label = "Cell size (points)"
+type = "int"
+min = 6
+max = 40
+default = 14
+
+[[presets]]
+name = "Maze"
+values = { map = "Maze", cellSize = 12 }
+
+[[presets]]
+name = "Open field"
+values = { map = "Empty" }
+
+[[presets]]
+name = "Rooms"
+values = { map = "Rooms" }

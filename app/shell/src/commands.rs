@@ -61,9 +61,12 @@ pub struct OpenResult {
     /// Shown above the output when it is not running.
     #[ts(optional)]
     pub message: Option<String>,
-    /// True when dragging orbits a camera (mesh shaders, or a `[shader]`
-    /// camera).
+    /// True when dragging moves the view: orbits a camera (mesh shaders, or
+    /// a `[shader]` camera) or pans a plane (`[shader] plane`).
     pub camera: bool,
+    /// True when dragging pans and the wheel zooms a flat plane view
+    /// (`[shader] plane`) rather than orbiting.
+    pub pan: bool,
     /// For a `web` algorithm: the module its sketch starts from.
     #[ts(optional)]
     pub entry: Option<String>,
@@ -205,6 +208,7 @@ fn open_blocking(
             running: false,
             message: Some(message),
             camera: false,
+            pan: false,
             entry: None,
         });
     };
@@ -223,12 +227,15 @@ fn open_blocking(
                 .collect();
             let options = manifest.shader.clone().unwrap_or_else(ShaderOptions::default);
             let values = resolve(&manifest.params, &values);
+            // A plane view only exists for full-screen shaders.
+            let plane = manifest.shader.as_ref().is_some_and(|s| s.plane.is_some());
             let started = std::time::Instant::now();
             match compositor.load_shader(slot, request, sources, manifest.params.clone(), options, values, rerun) {
                 Ok(mesh) => {
                     // Mesh shaders always orbit; full-screen shaders that set up
                     // a camera in [shader] (ray marchers) orbit too.
                     let camera = mesh || manifest.shader.is_some();
+                    let pan = plane && !mesh;
                     events::console_for(
                         app,
                         slot,
@@ -244,6 +251,7 @@ fn open_blocking(
                         running: true,
                         message: None,
                         camera,
+                        pan,
                         entry: None,
                     })
                 }
@@ -252,6 +260,7 @@ fn open_blocking(
                     running: false,
                     message: None,
                     camera: false,
+                    pan: false,
                     entry: None,
                 }),
                 Err(LoadError::Compile(error)) => {
@@ -260,10 +269,12 @@ fn open_blocking(
                         running: false,
                         message: Some(format!("Shader did not compile: {error}")),
                         camera: false,
+                        pan: false,
                         entry: None,
                     })
                 }
                 Err(LoadError::Kept(error)) => {
+                    let pan = plane;
                     events::console_for(
                         app,
                         slot,
@@ -275,6 +286,7 @@ fn open_blocking(
                         running: true,
                         message: Some(format!("Shader did not compile: {error}")),
                         camera: manifest.shader.is_some(),
+                        pan,
                         entry: None,
                     })
                 }
@@ -289,6 +301,7 @@ fn open_blocking(
                     running: false,
                     message: Some(message),
                     camera: false,
+                    pan: false,
                     entry: None,
                 });
             }
@@ -304,6 +317,7 @@ fn open_blocking(
                         running: true,
                         message: None,
                         camera: false,
+                        pan: false,
                         entry: None,
                     })
                 }
@@ -311,12 +325,14 @@ fn open_blocking(
                     running: false,
                     message: None,
                     camera: false,
+                    pan: false,
                     entry: None,
                 }),
                 Err(StartError::Failed(message)) => Ok(OpenResult {
                     running: false,
                     message: Some(message),
                     camera: false,
+                    pan: false,
                     entry: None,
                 }),
             }
@@ -337,6 +353,7 @@ fn open_blocking(
                 running: true,
                 message: None,
                 camera: false,
+                pan: false,
                 entry,
             })
         }

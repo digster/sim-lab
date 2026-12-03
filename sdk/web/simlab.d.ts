@@ -20,7 +20,7 @@ interface Lab {
   readonly time: number;
   readonly delta: number;
   readonly frame: number;
-  /** The parameters' current values, by name from the manifest. */
+  /** The parameters' current values, by name from the manifest: numbers, booleans, `"#rrggbb"` colours, a choice's option text. */
   readonly params: Record<string, number | boolean | string>;
   /** The pointer in canvas pixels. */
   readonly pointer: { x: number; y: number; down: boolean; inside: boolean };

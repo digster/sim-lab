@@ -1,0 +1,79 @@
+title = "Thin-Film Iridescence"
+description = "Soap bubbles, oil on water and lens coatings: light reflected from the top and the bottom of a film a few hundred nanometres thick interferes, and each wavelength comes back with a different strength. Computed per wavelength and summed into a colour, over a film whose thickness drains and swirls. Drag to orbit."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["material.frag", "../shared/scene.glsl"]
+tags = ["physically based", "wave optics", "spectral"]
+order = 5
+
+[shader]
+camera = { distance = 4.4, pitch = 14.0, yaw = 25.0, target = [0.0, -0.15, 0.0], fov = 45.0 }
+
+[[params]]
+name = "thickness"
+label = "Film thickness (nm)"
+type = "float"
+min = 50.0
+max = 1500.0
+default = 480.0
+step = 5.0
+
+[[params]]
+name = "variation"
+label = "Thickness variation"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.7
+step = 0.01
+
+[[params]]
+name = "filmIndex"
+label = "Film refractive index"
+type = "float"
+min = 1.1
+max = 2.4
+default = 1.33
+step = 0.01
+
+[[params]]
+name = "substrate"
+label = "Behind the film"
+type = "choice"
+options = ["Air (soap bubble)", "Water (oil slick)", "Glass (lens coating)"]
+default = "Air (soap bubble)"
+
+[[params]]
+name = "roughness"
+label = "Roughness"
+type = "float"
+min = 0.02
+max = 0.5
+default = 0.05
+step = 0.005
+
+[[params]]
+name = "flow"
+label = "Flow speed"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.25
+step = 0.01
+
+[[presets]]
+name = "Soap bubble"
+values = { thickness = 480.0, variation = 0.7, filmIndex = 1.33, substrate = "Air (soap bubble)" }
+
+[[presets]]
+name = "Oil slick"
+values = { thickness = 380.0, variation = 0.9, filmIndex = 1.47, substrate = "Water (oil slick)" }
+
+[[presets]]
+name = "Anti-reflection coating"
+values = { thickness = 100.0, variation = 0.0, filmIndex = 1.38, substrate = "Glass (lens coating)", roughness = 0.02 }
+
+[[presets]]
+name = "Thick film (colours fade)"
+values = { thickness = 1400.0, variation = 0.3, filmIndex = 1.33, substrate = "Air (soap bubble)" }

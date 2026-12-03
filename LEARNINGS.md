@@ -173,3 +173,44 @@ In the jsdom test environment, `Uint8Array` comes from jsdom's realm and Node's 
 ## README links are relative, like on GitHub
 
 The explainers link between folders the way GitHub renders them (`../gerstner-waves/README.md`, `water.vert`), so the HTML keeps them as written and the interface resolves them only when clicked, against the README's folder (`lib/readmeLinks.ts`). Rewriting them when rendering would tie the core to the interface's routes; leaving them unresolved would make the browser try to load `README.md` as a page.
+
+## GPU tests run on a software device in Linux containers
+
+wgpu finds no GPU in a cloud container, but the pre-installed Chromium ships SwiftShader, a Vulkan driver that runs on the CPU (`/opt/pw-browsers/chromium-*/chrome-linux64/vk_swiftshader_icd.json`). With `VK_ICD_FILENAMES` pointing at it, `Gpu::new_headless` opens "SwiftShader Device (Subzero)" and the shader tests run. Its renders of the water seeds differ from Metal by a mean of 0.07 to 0.18 per channel, so reference images still compare (tolerance 1.5); they are written only on a Mac all the same. It cannot filter 32-bit float textures (`FLOAT32_FILTERABLE` is missing), which Metal on Apple silicon can: never rely on that.
+
+## Cross-checking the Mac crates from Linux
+
+`cargo check --target aarch64-apple-darwin` works for the whole workspace, Tauri and objc2 included, except that `objc2-exception-helper` compiles one Objective-C file with `cc`, which gcc cannot target at a Mac. Its file includes no headers, so clang can: `CC_aarch64_apple_darwin=clang CFLAGS_aarch64_apple_darwin=--target=arm64-apple-macos11`. Nothing links, so this proves the code compiles, not that it runs.
+
+## Killed processes can linger as zombies in containers
+
+The runner's process-group test killed a background `sleep` and then found it still alive with `kill(pid, 0)`. It was a zombie: orphans are reparented to PID 1, and the container's PID 1 does not reap them. A liveness check must treat a zombie (`Z` in `/proc/<pid>/stat`) as stopped.
+
+## Stateful shaders: which way up a buffer is
+
+ShaderToy's buffers read back with `texture(buffer, fragCoord / iResolution.xy)` because GL textures and `fragCoord` both start at the bottom. WebGPU textures start at the top, and the app's GLSL `fragCoord` is flipped to a bottom-left origin for the image. Writing a buffer with that flipped `fragCoord` and reading it back the same way gives a vertically mirrored result. Buffer passes therefore define `fragCoord` as `gl_FragCoord` (no flip), and get a `uv` input with a top-left origin (`vs_fullscreen_texel`): rows are stored in fragCoord order and every pass, the image's included, reads back what was written. The pointer still uses the flipped convention so painting lands under it. `app/render/tests/buffers.rs` checks all of this in GLSL and WGSL, at full and half size.
+
+## Captures redraw at another size
+
+Snapshots and recordings draw the current frame again, off-screen, at their own size, between display frames and with time frozen. Anything that reacts to the target size (a pane-sized buffer reallocating, which clears it) must only react when time moves, or every recording frame would wipe the simulation. The image pass of a stateful shader should sample its buffers by 0..1 coordinates, not `texelFetch` at its own pixel, which reads outside a smaller buffer.
+
+## Several steps in one command buffer need several uniform slots
+
+`queue.write_buffer` calls all land before the submitted commands run, so writing a uniform buffer once per step inside one frame leaves every step seeing the last write. Each buffer's frame uniforms have one slot per step, picked with a dynamic offset.
+
+
+## A GLSL buffer's name is a macro
+
+In GLSL a buffer is declared as a texture and a sampler, and its name is `#define`d to `sampler2D(texture, sampler)` (naga accepts the combined form only there). So a buffer named `dye` cannot also name a local variable (`vec3 dye = …` expands into nonsense, reported as an error in Sim Lab's declarations), and naga cannot take a `sampler2D` as a function parameter. Helpers that read a buffer are macros (`#define CELL(b, p) texelFetch(b, p, 0)`), or functions that name the buffer directly (GPU Fluid's `common.glsl`).
+
+## Emergent systems need checking before they are shipped
+
+Several of the new experiments looked right in code and wrong on screen, and only running them showed it: Lenia's creatures (Orbium) never arose from random starts in about 90 tries (they need their exact shape, so Multi-Scale Turing Patterns took its place); Physarum agents piled up against walls until the map wrapped; a Lattice Boltzmann wake stayed symmetric for 8000 steps until the start had a small ripple; a cosine palette put the far exterior of the Mandelbrot set at full brightness. `scripts/headless/` runs any algorithm without the app and saves a PNG: look at it before committing.
+
+## Float rounding in modulo
+
+`(y − uy) % NY` in 32-bit floats returns exactly `NY` for a tiny negative operand, an index one past the end. Wrap integer indices again after the cast (the Lattice Boltzmann smoke).
+
+## Measure claims before writing them
+
+An explainer said next-event estimation with MIS was clearly less noisy than shadow rays alone; measured, the difference was 3 to 7% on this all-matte scene. READMEs state what was measured (`scripts/headless/` and a little NumPy make it quick).

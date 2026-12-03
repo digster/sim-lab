@@ -1,0 +1,92 @@
+title = "Julia Sets"
+description = "The same iteration z → z² + c, but with c fixed and the starting point z varying across the plane. Every c gives a different set; the inset shows where c sits in the Mandelbrot set, which decides whether the Julia set is one piece or dust. Drag to pan, scroll to zoom."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["julia.frag"]
+tags = ["escape-time", "complex numbers"]
+order = 2
+
+[shader]
+plane = { center = [0.0, 0.0], height = 3.0 }
+
+[[params]]
+name = "cReal"
+label = "c, real part"
+type = "float"
+min = -1.6
+max = 0.6
+default = -0.8
+step = 0.001
+
+[[params]]
+name = "cImag"
+label = "c, imaginary part"
+type = "float"
+min = -1.1
+max = 1.1
+default = 0.156
+step = 0.001
+
+[[params]]
+name = "animate"
+label = "Move c around the set"
+type = "bool"
+default = false
+
+[[params]]
+name = "speed"
+label = "Animation speed"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.15
+step = 0.01
+
+[[params]]
+name = "iterations"
+label = "Iterations"
+type = "int"
+min = 32
+max = 2000
+default = 400
+
+[[params]]
+name = "inset"
+label = "Show c on the Mandelbrot set"
+type = "bool"
+default = true
+
+[[params]]
+name = "glow"
+label = "Glow colour"
+type = "color"
+default = "#ff9a3c"
+
+[[presets]]
+name = "Dragon"
+values = { cReal = -0.8, cImag = 0.156, animate = false }
+
+[[presets]]
+name = "Douady rabbit"
+values = { cReal = -0.123, cImag = 0.745, animate = false }
+
+[[presets]]
+name = "Dendrite"
+values = { cReal = 0.0, cImag = 1.0, animate = false }
+
+[[presets]]
+name = "San Marco"
+values = { cReal = -0.75, cImag = 0.0, animate = false }
+
+[[presets]]
+name = "Siegel disk"
+values = { cReal = -0.391, cImag = -0.587, animate = false }
+
+[[presets]]
+name = "Dust (c outside the set)"
+values = { cReal = 0.38, cImag = 0.3, animate = false }
+
+[[presets]]
+name = "Animated"
+values = { animate = true }

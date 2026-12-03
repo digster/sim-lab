@@ -96,6 +96,46 @@ def test_keys_are_tracked_while_held():
     assert lab.key_down("ArrowLeft") and not lab.key_down("KeyW")
 
 
+def _decode_png(data):
+    """Width, height and RGBA rows of a PNG written by encode_png (filter 0 only)."""
+    import struct
+    import zlib
+
+    assert data[:8] == b"\x89PNG\r\n\x1a\n"
+    pos, idat, width, height = 8, b"", 0, 0
+    while pos < len(data):
+        (n,) = struct.unpack(">I", data[pos : pos + 4])
+        kind, body = data[pos + 4 : pos + 8], data[pos + 8 : pos + 8 + n]
+        (crc,) = struct.unpack(">I", data[pos + 8 + n : pos + 12 + n])
+        assert crc == zlib.crc32(kind + body) & 0xFFFFFFFF
+        if kind == b"IHDR":
+            width, height = struct.unpack(">II", body[:8])
+            assert body[8:10] == bytes([8, 6]), "8-bit RGBA"
+        elif kind == b"IDAT":
+            idat += body
+        pos += 12 + n
+    raw = zlib.decompress(idat)
+    rows = [raw[y * (width * 4 + 1) : (y + 1) * (width * 4 + 1)] for y in range(height)]
+    assert all(r[0] == 0 for r in rows)
+    return width, height, [r[1:] for r in rows]
+
+
+def test_images_are_whole_pngs_replaced_in_place(tmp_path, monkeypatch):
+    monkeypatch.setenv("SIMLAB_OUT", str(tmp_path))
+    lab = simlab.connect(stdin=iter([]), environ={})
+    image = np.zeros((2, 3, 3), np.uint8)
+    image[1, 2] = (10, 20, 30)
+    path = lab.image(image)
+    width, height, rows = _decode_png(open(path, "rb").read())
+    assert (width, height) == (3, 2)
+    assert rows[1][8:12] == bytes([10, 20, 30, 255]), "RGB gains opaque alpha"
+    lab.image(np.full((2, 3, 4), 7, np.uint8))
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["image.png"], "replaced, nothing partial left"
+    assert _decode_png((tmp_path / "image.png").read_bytes())[2][0][:4] == bytes([7, 7, 7, 7])
+    with pytest.raises(ValueError):
+        simlab.encode_png(b"\x00" * 4)
+
+
 @pytest.mark.skipif(not __import__("shutil").which("ffmpeg"), reason="ffmpeg not installed")
 def test_video_clips_appear_only_when_complete(tmp_path, monkeypatch):
     import subprocess

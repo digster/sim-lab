@@ -15,7 +15,10 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::issue::{Issue, has_errors};
-use crate::manifest::{AlgorithmManifest, ExperimentManifest, Motion, Output, ParamSpec, Runtime};
+use crate::manifest::{
+    AlgorithmManifest, ExperimentManifest, Motion, Output, ParamSpec, Preset, Runtime, SHARED_FOLDER, is_listable,
+    shared_path,
+};
 use crate::source::{SourceFile, read_source};
 
 pub const EXPERIMENT_MANIFEST: &str = "experiment.toml";
@@ -93,6 +96,23 @@ impl Library {
         self.experiment(experiment)?.algorithm(algorithm)
     }
 
+    /// The file a web sketch may load at `/web/<experiment>/<algorithm>/<file>`:
+    /// one its manifest lists. A sketch's relative import of a shared file
+    /// (`../shared/grid.ts` from `.../<experiment>/<algorithm>/main.ts`)
+    /// arrives as `<experiment>/shared/grid.ts`, which is served when any
+    /// algorithm of the experiment lists `../shared/grid.ts`.
+    pub fn web_file(&self, experiment: &str, algorithm: &str, file: &str) -> Option<PathBuf> {
+        let experiment = self.experiment(experiment)?;
+        let lists = |a: &Algorithm, name: &str| a.manifest.as_ref().is_some_and(|m| m.files.iter().any(|f| f == name));
+        if algorithm == SHARED_FOLDER {
+            let listed = format!("../{SHARED_FOLDER}/{file}");
+            return (shared_path(&listed).is_some() && experiment.algorithms.iter().any(|a| lists(a, &listed)))
+                .then(|| experiment.dir.join(SHARED_FOLDER).join(file));
+        }
+        let algorithm = experiment.algorithm(algorithm)?;
+        (is_listable(file) && lists(algorithm, file)).then(|| algorithm.dir.join(file))
+    }
+
     pub fn summaries(&self) -> Vec<ExperimentSummary> {
         self.experiments.iter().map(Experiment::summary).collect()
     }
@@ -128,7 +148,14 @@ impl Experiment {
         let mut algorithms = Vec::new();
         for sub in subfolders(dir)? {
             if sub.join(ALGORITHM_MANIFEST).is_file() {
-                algorithms.push(Algorithm::load(&sub));
+                let mut algorithm = Algorithm::load(&sub);
+                if algorithm.id == SHARED_FOLDER {
+                    algorithm.issues.push(Issue::error(
+                        "folder",
+                        "\"shared\" is the folder algorithms share files from; rename this algorithm's folder",
+                    ));
+                }
+                algorithms.push(algorithm);
             }
         }
         algorithms.sort_by(Algorithm::ordering);
@@ -238,6 +265,16 @@ impl Algorithm {
             .unwrap_or_default()
     }
 
+    /// Where a listed `file` is, relative to the library root:
+    /// `<experiment>/<algorithm>/<file>`, or `<experiment>/shared/<path>` for
+    /// a shared file (`../shared/<path>`).
+    pub fn library_path(&self, experiment_id: &str, file: &str) -> PathBuf {
+        match shared_path(file) {
+            Some(inside) => Path::new(experiment_id).join(SHARED_FOLDER).join(inside),
+            None => Path::new(experiment_id).join(&self.id).join(file),
+        }
+    }
+
     /// Sort by manifest `order` (unset last), then title.
     fn ordering(a: &Algorithm, b: &Algorithm) -> Ordering {
         let key = |x: &Algorithm| x.manifest.as_ref().and_then(|m| m.order).unwrap_or(i32::MAX);
@@ -277,6 +314,7 @@ impl Algorithm {
                 .map(|m| m.files.iter().map(|f| read_source(&self.dir, f)).collect())
                 .unwrap_or_default(),
             params: m.map(|m| m.params.clone()).unwrap_or_default(),
+            presets: m.map(|m| m.presets.clone()).unwrap_or_default(),
             readme: crate::readme::read(&self.dir),
         }
     }
@@ -339,6 +377,7 @@ pub struct AlgorithmDetail {
     pub summary: AlgorithmSummary,
     pub files: Vec<SourceFile>,
     pub params: Vec<ParamSpec>,
+    pub presets: Vec<Preset>,
     /// The folder's README.md as HTML (see [`crate::readme`]), if it has one.
     #[ts(optional)]
     pub readme: Option<String>,
@@ -560,5 +599,73 @@ mod tests {
         let lib = Library::scan(root.path()).unwrap();
         let alg = lib.algorithm("exp", "alg").unwrap();
         assert!(alg.thumbnail.as_ref().unwrap().ends_with("shots/cover.jpg"));
+    }
+
+    #[test]
+    fn sketches_load_listed_files_and_shared_ones_another_algorithm_lists() {
+        let root = tempfile::tempdir().unwrap();
+        let exp = root.path().join("paths");
+        std::fs::create_dir_all(exp.join("shared")).unwrap();
+        std::fs::create_dir_all(exp.join("astar")).unwrap();
+        std::fs::write(exp.join(EXPERIMENT_MANIFEST), "title = \"Paths\"\n").unwrap();
+        for file in [
+            "shared/grid.ts",
+            "shared/unlisted.ts",
+            "astar/main.ts",
+            "astar/notes.txt",
+        ] {
+            std::fs::write(exp.join(file), "").unwrap();
+        }
+        std::fs::write(
+            exp.join("astar").join(ALGORITHM_MANIFEST),
+            "title = \"A*\"\nlanguage = \"typescript\"\nruntime = \"web\"\noutput = \"canvas\"\nfiles = [\"main.ts\", \"../shared/grid.ts\"]\n",
+        )
+        .unwrap();
+        let lib = Library::scan(root.path()).unwrap();
+        assert_eq!(
+            lib.web_file("paths", "astar", "main.ts"),
+            Some(exp.join("astar/main.ts"))
+        );
+        assert_eq!(
+            lib.web_file("paths", "shared", "grid.ts"),
+            Some(exp.join("shared/grid.ts"))
+        );
+        assert_eq!(lib.web_file("paths", "astar", "notes.txt"), None);
+        assert_eq!(lib.web_file("paths", "shared", "unlisted.ts"), None);
+        assert_eq!(lib.web_file("paths", "shared", "../astar/main.ts"), None);
+        assert_eq!(lib.web_file("elsewhere", "shared", "grid.ts"), None);
+
+        let astar = lib.algorithm("paths", "astar").unwrap();
+        assert_eq!(
+            astar.library_path("paths", "../shared/grid.ts"),
+            Path::new("paths/shared/grid.ts")
+        );
+        assert_eq!(astar.library_path("paths", "main.ts"), Path::new("paths/astar/main.ts"));
+        // The detail reads shared files like its own.
+        let detail = astar.detail("paths");
+        assert!(detail.files.iter().all(|f| f.error.is_none()), "{:?}", detail.files);
+    }
+
+    #[test]
+    fn an_algorithm_cannot_be_called_shared() {
+        let root = tempfile::tempdir().unwrap();
+        let exp = root.path().join("e");
+        std::fs::create_dir_all(exp.join("shared")).unwrap();
+        std::fs::write(exp.join(EXPERIMENT_MANIFEST), "title = \"E\"\n").unwrap();
+        std::fs::write(exp.join("shared/a.frag"), "void main() {}").unwrap();
+        std::fs::write(
+            exp.join("shared").join(ALGORITHM_MANIFEST),
+            "title = \"S\"\nlanguage = \"glsl\"\nruntime = \"shader\"\noutput = \"surface\"\nfiles = [\"a.frag\"]\n",
+        )
+        .unwrap();
+        let lib = Library::scan(root.path()).unwrap();
+        let shared = lib.algorithm("e", "shared").unwrap();
+        assert!(!shared.runnable());
+        assert!(
+            shared
+                .issues
+                .iter()
+                .any(|i| i.message.contains("folder algorithms share"))
+        );
     }
 }

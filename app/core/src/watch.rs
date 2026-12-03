@@ -148,17 +148,21 @@ impl Library {
         let mut out = Vec::new();
         for experiment in &self.experiments {
             for algorithm in &experiment.algorithms {
-                let prefix = Path::new(&experiment.id).join(&algorithm.id);
-                let touched = paths.iter().any(|path| {
-                    let Ok(inside) = path.strip_prefix(&prefix) else {
-                        return false;
-                    };
-                    inside == Path::new(ALGORITHM_MANIFEST)
-                        || algorithm
-                            .manifest
-                            .as_ref()
-                            .is_some_and(|m| m.files.iter().any(|f| Path::new(f) == inside))
-                });
+                let manifest = Path::new(&experiment.id).join(&algorithm.id).join(ALGORITHM_MANIFEST);
+                // Listed files by library path: a shared file
+                // (`../shared/grid.ts`) is `<experiment>/shared/grid.ts`, so
+                // saving it re-runs every algorithm that lists it.
+                let listed: Vec<PathBuf> = algorithm
+                    .manifest
+                    .as_ref()
+                    .map(|m| {
+                        m.files
+                            .iter()
+                            .map(|f| algorithm.library_path(&experiment.id, f))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let touched = paths.iter().any(|path| *path == manifest || listed.contains(path));
                 if touched {
                     out.push(AlgorithmRef {
                         experiment: experiment.id.clone(),
@@ -229,6 +233,33 @@ mod tests {
         assert!(lib.affected(&["other/waves/src/main.rs".into()]).is_empty());
         assert!(touches_manifests(&["water/experiment.toml".into()]));
         assert!(!touches_manifests(&["water/waves/src/main.rs".into()]));
+    }
+
+    #[test]
+    fn a_shared_file_affects_every_algorithm_that_lists_it() {
+        let root = tempfile::tempdir().unwrap();
+        let exp = root.path().join("paths");
+        std::fs::create_dir_all(exp.join("shared")).unwrap();
+        std::fs::write(exp.join(EXPERIMENT_MANIFEST), "title = \"Paths\"\n").unwrap();
+        std::fs::write(exp.join("shared/grid.ts"), "").unwrap();
+        for (alg, files) in [
+            ("astar", r#"["main.ts", "../shared/grid.ts"]"#),
+            ("bfs", r#"["main.ts", "../shared/grid.ts"]"#),
+            ("solo", r#"["main.ts"]"#),
+        ] {
+            std::fs::create_dir_all(exp.join(alg)).unwrap();
+            std::fs::write(exp.join(alg).join("main.ts"), "").unwrap();
+            std::fs::write(
+                exp.join(alg).join(ALGORITHM_MANIFEST),
+                format!("title = \"{alg}\"\nlanguage = \"typescript\"\nruntime = \"web\"\noutput = \"canvas\"\nfiles = {files}\n"),
+            )
+            .unwrap();
+        }
+        let lib = Library::scan(root.path()).unwrap();
+        let ids = |refs: Vec<AlgorithmRef>| refs.into_iter().map(|r| r.algorithm).collect::<Vec<_>>();
+        assert_eq!(ids(lib.affected(&["paths/shared/grid.ts".into()])), ["astar", "bfs"]);
+        assert_eq!(ids(lib.affected(&["paths/solo/main.ts".into()])), ["solo"]);
+        assert!(lib.affected(&["paths/shared/other.ts".into()]).is_empty());
     }
 
     #[test]

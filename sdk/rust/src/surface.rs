@@ -12,10 +12,8 @@ use objc2_io_surface::{
 };
 use objc2_metal::{MTLDevice, MTLPixelFormat, MTLStorageMode, MTLTextureDescriptor, MTLTextureType, MTLTextureUsage};
 
-/// The surface's pixel layout: 8-bit BGRA, the native Metal swapchain order.
-/// Values are written "display-ready" (no sRGB conversion on either side),
-/// the same convention as the app's own shaders.
-pub const TEXTURE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8Unorm;
+/// The surface's pixel layout (see [`crate::TEXTURE_FORMAT`]).
+pub use crate::TEXTURE_FORMAT;
 
 /// FourCC `'BGRA'`, the IOSurface pixel format matching [`TEXTURE_FORMAT`].
 const PIXEL_FORMAT_BGRA: i32 = i32::from_be_bytes(*b"BGRA");

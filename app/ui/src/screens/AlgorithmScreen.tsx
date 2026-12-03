@@ -254,7 +254,9 @@ function CompareColumn({
           <ParamsPanel
             specs={output.specs}
             values={output.values}
+            presets={output.presets}
             onChange={output.changeParam}
+            onPreset={output.applyPreset}
             onReset={output.resetParams}
           />
         ) : (
@@ -561,7 +563,9 @@ export function AlgorithmScreen({
               <h2 className="font-display text-[15px] font-semibold">Output</h2>
               <StatusChip status={primary.status} open={primary.open} />
               {primary.open?.camera && (
-                <span className="min-w-0 truncate text-xs text-muted">Drag to orbit · scroll to zoom</span>
+                <span className="min-w-0 truncate text-xs text-muted">
+                  {primary.open.pan ? "Drag to pan · scroll to zoom" : "Drag to orbit · scroll to zoom"}
+                </span>
               )}
               <div className="ml-auto flex shrink-0 items-center gap-0.5">
                 <CompareSelect
@@ -633,7 +637,9 @@ export function AlgorithmScreen({
             <ParamsPanel
               specs={primary.specs}
               values={primary.values}
+              presets={primary.presets}
               onChange={primary.changeParam}
+              onPreset={primary.applyPreset}
               onReset={primary.resetParams}
             />
             <ConsolePanel lines={lines} onClear={() => setLines([])} />
