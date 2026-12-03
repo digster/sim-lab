@@ -44,3 +44,16 @@
 - Merge and push
 - (Screenshot of the FFT Ocean screen in the app.) There is no way to read the readme or the documentation file in the app.
 - Merge and push
+
+## 2026-12-03
+
+- I want to change the config to default the auto compact settings to 1m.
+- Will this also work for online sessions?
+- Yes, pick a repo
+- Why are you auto-selecting for me? You said you were going to allow me to pick. Do it for rubirium and sim-lab both.
+- Commit the working tree changes with a sensible message.
+- First of all, three different commits for the same logical small unit task seems unnecessary. You just created three different commits because you worked on three different files, although they were logically related. It was a small unit task and could have been combined in one commit.
+  * combine those three commits into one commit.
+  * merge and resolve the conflicts(it will mostly be reordering the serial order)
+  * push
+  * Do the same for rubyrium

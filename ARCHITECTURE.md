@@ -143,6 +143,7 @@ Rust types the interface sees derive `ts_rs::TS`. `cargo test` writes them to `a
 - Every experiment and algorithm folder has a `README.md` explainer (rule in CLAUDE.md; the scaffold writes a stub).
 - Vite allows one dev server per project; Playwright reuses a running one.
 - Reference images and thumbnails: see README.md, Tests.
+- Claude Code's shared settings: `.claude/settings.json` (committed) sets the auto-compact window to 1M tokens (`autoCompactWindow`) for every session here, cloud ones included, since those read the repository's copy, not the user's `~/.claude/settings.json`. A per-model `modelSettings.<model>.autoCompactWindow`, which `/autocompact` writes, overrides it; personal overrides go in `.claude/settings.local.json`.
 
 ## Testing layers
 
