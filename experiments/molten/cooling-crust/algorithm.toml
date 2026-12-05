@@ -1,0 +1,66 @@
+title = "Cooling Crust"
+description = "The surface of a lava lake: a skin of dark basalt that keeps breaking into plates, with the molten interior glowing in the cracks between them. Each point's temperature comes from its distance to a crack and its plate's age, and glows as a blackbody. Worked out afresh each frame from position and time. Drag to orbit."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["lava.frag", "../shared/heat.glsl"]
+tags = ["blackbody", "procedural", "emission"]
+order = 2
+
+[shader]
+camera = { distance = 7.0, pitch = 32.0, yaw = 20.0, target = [0.0, 0.0, 0.0], fov = 45.0 }
+
+[[params]]
+name = "core"
+label = "Molten core (°C)"
+type = "float"
+min = 800.0
+max = 1300.0
+default = 1150.0
+step = 5.0
+
+[[params]]
+name = "crust"
+label = "Crust thickness"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.35
+step = 0.01
+
+[[params]]
+name = "flow"
+label = "Flow speed"
+type = "float"
+min = 0.0
+max = 3.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "exposure"
+label = "Exposure (stops)"
+type = "float"
+min = -6.0
+max = 8.0
+default = -5.0
+step = 0.25
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["The lava", "Temperature"]
+default = "The lava"
+
+[[presets]]
+name = "Fresh, thin crust"
+values = { crust = 0.1, core = 1180.0 }
+
+[[presets]]
+name = "Old, thick crust"
+values = { crust = 0.8, core = 1100.0 }
+
+[[presets]]
+name = "Cooler (andesite)"
+values = { core = 950.0, exposure = -2.0 }

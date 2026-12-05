@@ -1,0 +1,61 @@
+title = "Heated Steel"
+description = "A polished steel bar held in a torch at one end. Along it, cold steel turns straw, bronze, purple and blue (temper colours: interference in a thickening oxide film), then grey scale, then dull red, orange and white as it glows like a blackbody. Raise the heat and watch the colours march along the bar. Drag to orbit."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["steel.frag", "../shared/heat.glsl"]
+tags = ["blackbody", "thin-film interference", "emission"]
+order = 1
+
+[shader]
+camera = { distance = 6.2, pitch = 16.0, yaw = 12.0, target = [0.3, -0.15, 0.0], fov = 40.0 }
+
+[[params]]
+name = "hot"
+label = "Hot end (°C)"
+type = "float"
+min = 20.0
+max = 1600.0
+default = 1150.0
+step = 5.0
+
+[[params]]
+name = "falloff"
+label = "Falloff (bar lengths)"
+type = "float"
+min = 0.3
+max = 3.0
+default = 1.3
+step = 0.05
+
+[[params]]
+name = "exposure"
+label = "Exposure (stops)"
+type = "float"
+min = -6.0
+max = 8.0
+default = 0.0
+step = 0.25
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["The bar", "Temperature"]
+default = "The bar"
+
+[[presets]]
+name = "Tempering (no glow)"
+values = { hot = 360.0, falloff = 1.0 }
+
+[[presets]]
+name = "Cherry red"
+values = { hot = 800.0 }
+
+[[presets]]
+name = "Forging heat"
+values = { hot = 1250.0, falloff = 0.8 }
+
+[[presets]]
+name = "In the dark"
+values = { hot = 700.0, exposure = 5.0 }

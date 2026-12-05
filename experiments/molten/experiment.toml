@@ -1,0 +1,4 @@
+title = "Molten Rock and Metal"
+description = "Light a material makes itself. A steel bar heated at one end, through temper colours to a blackbody glow; a lava crust breaking into glowing cracks; and lava flowing down a slope, cooling and crusting over, simulated and drawn as a 3D surface. Press on the lava to heat it again."
+tags = ["graphics", "materials", "emission"]
+cover = "flowing-lava"

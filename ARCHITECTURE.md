@@ -190,7 +190,7 @@ Off the Mac, `scripts/check-cloud.sh` runs every layer above except the shell's 
 
 ## The library (`experiments/`)
 
-Thirteen experiments. Patterns worth copying:
+Fourteen experiments. Patterns worth copying:
 
 - **Shared scenes.** Shading Models and Light Transport keep the scene in a `.glsl` library in `shared/` (and Light Transport its image pass in `shared/display.frag`); each algorithm's file holds only what differs, so a linked comparison isolates the algorithm.
 - **Stateful shaders.** Gray-Scott, Life-like CA, GPU Fluid (six buffers, one repeated 30 times, and a 1×1 buffer that remembers the pointer) and the three Light Transport renderers (accumulation in 32-bit floats, `reset_on` naming the parameters that matter).
@@ -200,6 +200,7 @@ Thirteen experiments. Patterns worth copying:
 - **Gather, don't scatter.** Simulated Drops moves drops between grid cells on the GPU by having every cell gather: each cell recomputes its neighbours' moves with the same hash of cell and step, so sender and receiver agree and mass is conserved.
 - **A simulation on a sphere, with a life cycle.** Draining Film keeps the film on a 512×256 latitude-longitude buffer, and a 1×1 `life` buffer listed before it reads the film's top (as the last step left it) to decide when the bubble pops and when a new one starts; the film pass restarts itself when `life` says so.
 - **Convex shapes from planes.** Gemstones' cuts are intersections of half-spaces (`shared/facets.glsl`), built once per pixel into a module-level array (`planes[]`) that the entry and exit functions read: no mesh, exact facets, any cut a list of planes. A shared file that reads parameters (`cut`, `pavilion`) is listed only by the algorithms that declare them; the others share `gem.glsl` and `dome.glsl`.
+- **A simulation drawn as a mesh.** Flowing Lava steps a virtual-pipes flow in two buffers (`flux`, then `lava`) and draws the grid mesh lifted by the result: its vertex stage reads `lava` with `textureLod`, and a GLSL library (`terrain.glsl`, listed after the shared file it uses) gives every pass the same ground.
 - **Searches as generators.** Grid Pathfinding's algorithms yield the cells they touch; `shared/grid.ts` animates any of them.
 - **Python image output.** The Buddhabrot refines a still with `lab.image()`.
 

@@ -1,0 +1,84 @@
+title = "Flowing Lava"
+description = "Lava erupting at the top of a valley and flowing down it, simulated on a grid (shallow flow in virtual pipes) and drawn as a 3D surface lifted by the lava. It slows as it cools and stops where it has crusted over, so it builds levées and lobes; fresh lava breaks out under the crust. Press on the flow to heat it again; drag elsewhere to orbit."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["lava.vert", "lava.frag", "sky.frag", "flux.frag", "flow.frag", "../shared/heat.glsl", "terrain.glsl"]
+tags = ["simulation", "shallow flow", "blackbody"]
+order = 3
+
+[shader]
+grid = 192
+size = 20.0
+background = "sky.frag"
+camera = { distance = 22.0, pitch = 32.0, yaw = 200.0, target = [0.0, 1.2, 0.0], fov = 45.0 }
+steps = "speed"
+
+# How much lava each cell sends to each neighbour this step (flux.frag).
+[[shader.buffers]]
+name = "flux"
+file = "flux.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 192
+height = 192
+
+# The lava: thickness and temperature per cell (flow.frag). Linear
+# filtering, so the mesh and its normals read it smoothly.
+[[shader.buffers]]
+name = "lava"
+file = "flow.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 192
+height = 192
+
+[[params]]
+name = "eruption"
+label = "Eruption rate"
+type = "float"
+min = 0.0
+max = 3.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "cooling"
+label = "Cooling"
+type = "float"
+min = 0.0
+max = 4.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "speed"
+label = "Steps per frame"
+type = "int"
+min = 0
+max = 16
+default = 4
+
+[[params]]
+name = "exposure"
+label = "Exposure (stops)"
+type = "float"
+min = -8.0
+max = 4.0
+default = -7.5
+step = 0.25
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["The flow", "Temperature", "Thickness"]
+default = "The flow"
+
+[[presets]]
+name = "Runny (hot basalt)"
+values = { cooling = 0.4, eruption = 1.5 }
+
+[[presets]]
+name = "Stiff (fast cooling)"
+values = { cooling = 3.0 }
