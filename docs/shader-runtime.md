@@ -80,6 +80,8 @@ A pass's `iResolution` is its buffer's size, and `iMouse` is the pointer in its 
 
 **Speed.** `steps` runs per displayed frame, so a simulation runs faster on a 120 Hz display than at 60 Hz; tie motion to the step count, not to `iTime`, when that matters. `steps = "speed"` names an `int` parameter (between 0 and 64): 0 holds the simulation still while the image keeps drawing.
 
+**Meshes reading buffers.** In mesh mode the vertex stage samples buffers too, so a simulation can move the mesh: a height field eroding, sand slumping, a cloth's positions. A vertex's grid `uv` is the buffer's 0..1 coordinate (in GLSL, the `fragCoord / iResolution.xy` the buffer pass wrote at). Vertex stages have no derivatives, so sample with `textureLod(height, uv, 0.0)` or `texelFetch` (WGSL: `textureSampleLevel` or `textureLoad`), and use a `.vert` beside the buffers' `.frag` files and the mesh's own `.frag`.
+
 **Thumbnails** of a stateful shader (the reference test, `--example thumbnails`) run it from the start, frame by frame at 60 fps, for the time asked (`--time`).
 
 The **GLSL stateful shader (buffers)** template (**New algorithm**, or `--template glsl-buffers`) is a small heat-diffusion simulation to start from.

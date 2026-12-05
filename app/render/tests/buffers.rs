@@ -416,3 +416,72 @@ fn buffer_errors_name_their_file_or_entry_point() {
     .expect("fails");
     assert!(err.message.contains("fs_cells"), "{err}");
 }
+
+/// A mesh whose vertex stage reads a buffer (a height field, say): the
+/// buffer pass writes a colour and a lift; each vertex samples both at its
+/// own grid `uv`, which is the buffer's 0..1 coordinate.
+fn mesh_reading_a_buffer(gpu: &Gpu, files: &[SourceText], wgsl: bool) -> ShaderAlgorithm {
+    let mut state = buffer("state", (!wgsl).then_some("state.frag"));
+    state.format = BufferFormat::Rgba16float;
+    compile(gpu, files, &[], &options(vec![state], 1)).expect("compiles")
+}
+
+#[test]
+fn a_mesh_vertex_stage_reads_buffers_in_glsl() {
+    let gpu = gpu();
+    // Vertex stages have no derivatives: sample with textureLod or texelFetch.
+    let vert = "layout(location = 0) out vec3 vColor;\nvoid main() {\n    vec4 s = textureLod(state, uv, 0.0);\n    vColor = s.rgb;\n    gl_Position = viewProjection * vec4(position + vec3(0.0, s.a, 0.0), 1.0);\n}\n";
+    let frag = "layout(location = 0) in vec3 vColor;\nvoid main() { fragColor = vec4(vColor, 1.0); }\n";
+    let files = |lift: &str| {
+        vec![
+            src(
+                "state.frag",
+                &format!("void main() {{ fragColor = vec4(0.25, 0.5, 0.75, {lift}); }}\n"),
+            ),
+            src("ground.vert", vert),
+            src("ground.frag", frag),
+        ]
+    };
+    let mut alg = mesh_reading_a_buffer(&gpu, &files("0.0"), false);
+    let centre = frame(&gpu, &mut alg, (64, 48), 1, None).pixel(32, 24).unwrap();
+    assert!(
+        close(centre, [64, 128, 191]),
+        "the buffer's colour on the mesh: {centre:?}"
+    );
+
+    // Lifted far above the camera by the buffer: the centre shows nothing.
+    let mut lifted = mesh_reading_a_buffer(&gpu, &files("1000.0"), false);
+    let centre = frame(&gpu, &mut lifted, (64, 48), 1, None).pixel(32, 24).unwrap();
+    assert!(close(centre, [0, 0, 0]), "displaced out of view: {centre:?}");
+}
+
+#[test]
+fn a_mesh_vertex_stage_reads_buffers_in_wgsl() {
+    let gpu = gpu();
+    let shader = "\
+struct Out { @builtin(position) position: vec4<f32>, @location(0) color: vec3<f32> }
+@fragment
+fn fs_state() -> @location(0) vec4<f32> { return vec4<f32>(0.25, 0.5, 0.75, 0.0); }
+@vertex
+fn vs_main(v: VertexInput) -> Out {
+    let s = textureSampleLevel(state, state_sampler, v.uv, 0.0);
+    var out: Out;
+    out.position = frame.view_projection * vec4<f32>(v.position + vec3<f32>(0.0, s.a, 0.0), 1.0);
+    out.color = s.rgb;
+    return out;
+}
+@fragment
+fn fs_main(in: Out) -> @location(0) vec4<f32> { return vec4<f32>(in.color, 1.0); }
+";
+    let mut alg = mesh_reading_a_buffer(&gpu, &[src("ground.wgsl", shader)], true);
+    let centre = frame(&gpu, &mut alg, (64, 48), 1, None).pixel(32, 24).unwrap();
+    assert!(
+        close(centre, [64, 128, 191]),
+        "the buffer's colour on the mesh: {centre:?}"
+    );
+}
+
+/// Within 2 of an RGB colour (GPUs round differently).
+fn close(px: [u8; 4], rgb: [u8; 3]) -> bool {
+    px.iter().zip(rgb).all(|(a, b)| a.abs_diff(b) <= 2)
+}
