@@ -149,15 +149,15 @@ impl Library {
         for experiment in &self.experiments {
             for algorithm in &experiment.algorithms {
                 let manifest = Path::new(&experiment.id).join(&algorithm.id).join(ALGORITHM_MANIFEST);
-                // Listed files by library path: a shared file
-                // (`../shared/grid.ts`) is `<experiment>/shared/grid.ts`, so
-                // saving it re-runs every algorithm that lists it.
+                // Listed files (and the pictures a shader samples) by library
+                // path: a shared file (`../shared/grid.ts`) is
+                // `<experiment>/shared/grid.ts`, so saving it re-runs every
+                // algorithm that lists it.
                 let listed: Vec<PathBuf> = algorithm
                     .manifest
                     .as_ref()
                     .map(|m| {
-                        m.files
-                            .iter()
+                        m.watched_files()
                             .map(|f| algorithm.library_path(&experiment.id, f))
                             .collect()
                     })
@@ -260,6 +260,33 @@ mod tests {
         assert_eq!(ids(lib.affected(&["paths/shared/grid.ts".into()])), ["astar", "bfs"]);
         assert_eq!(ids(lib.affected(&["paths/solo/main.ts".into()])), ["solo"]);
         assert!(lib.affected(&["paths/shared/other.ts".into()]).is_empty());
+    }
+
+    #[test]
+    fn a_shader_texture_affects_the_algorithms_sampling_it() {
+        let root = tempfile::tempdir().unwrap();
+        let exp = root.path().join("effects");
+        std::fs::create_dir_all(exp.join("shared")).unwrap();
+        std::fs::write(exp.join(EXPERIMENT_MANIFEST), "title = \"Effects\"\n").unwrap();
+        std::fs::write(exp.join("shared/street.png"), "").unwrap();
+        for (alg, file) in [("blur", "../shared/street.png"), ("edges", "own.png")] {
+            std::fs::create_dir_all(exp.join(alg)).unwrap();
+            std::fs::write(exp.join(alg).join("image.frag"), "").unwrap();
+            std::fs::write(exp.join(alg).join("own.png"), "").unwrap();
+            std::fs::write(
+                exp.join(alg).join(ALGORITHM_MANIFEST),
+                format!(
+                    "title = \"{alg}\"\nlanguage = \"glsl\"\nruntime = \"shader\"\noutput = \"surface\"\nfiles = [\"image.frag\"]\n\n[[shader.textures]]\nname = \"photo\"\nfile = \"{file}\"\n"
+                ),
+            )
+            .unwrap();
+        }
+        let lib = Library::scan(root.path()).unwrap();
+        let ids = |refs: Vec<AlgorithmRef>| refs.into_iter().map(|r| r.algorithm).collect::<Vec<_>>();
+        assert_eq!(ids(lib.affected(&["effects/shared/street.png".into()])), ["blur"]);
+        assert_eq!(ids(lib.affected(&["effects/edges/own.png".into()])), ["edges"]);
+        // A picture no manifest names is just a file in the folder.
+        assert!(lib.affected(&["effects/blur/own.png".into()]).is_empty());
     }
 
     #[test]

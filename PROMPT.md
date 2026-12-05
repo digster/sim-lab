@@ -70,3 +70,11 @@
   * Do the same for rubyrium
 - Yes, reword it
 - Yes, push
+
+## 2026-12-05
+
+- Create a plan to add more interesting experiments.
+- (Answers to the plan's questions) Graphics: Black Holes, Sky and Atmosphere, 2D Global Illumination, Image Effects; also think of some interesting 3D experiments, and material experiments (jelly, glass, water on glass etc). Simulation: N-Body Gravity, Cloth, Quantum Wave Packets, Terrain and Erosion; also a wind tunnel, and a sand or snow mound in 3D. Algorithms: Chaos, Maze Generation.
+- For materials you just took my options. You did not add any more from your side.
+- We can skip quantum wave packets.
+- (Plan approved.)

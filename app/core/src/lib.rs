@@ -35,6 +35,6 @@ pub use issue::{Issue, Severity};
 pub use library::{Algorithm, Experiment, Library, LibraryError};
 pub use manifest::{
     AlgorithmManifest, BufferFilter, BufferFormat, BufferOptions, BufferWrap, CameraOptions, ExperimentManifest,
-    Motion, Output, ParamSpec, PlaneOptions, Preset, Runtime, ShaderOptions, Steps,
+    Motion, Output, ParamSpec, PlaneOptions, Preset, Runtime, ShaderOptions, Steps, TextureOptions,
 };
 pub use params::{ParamValue, ParamValues};

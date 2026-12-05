@@ -4,7 +4,7 @@ A Mac desktop lab for trying out algorithms, materials, graphics effects and sim
 
 ## Status
 
-Everything in [the plan](docs/PLAN.md) is built: the three screens; three runtimes, the `shader` runtime on a native Metal surface, native programs in any language (GPU programs sharing the app's surface, CPU programs sending frames, still images, clips played on a loop) and JavaScript or TypeScript sketches in the web view; parameters, pointer and keyboard input; thumbnails; editing with re-run on save and a live view of the experiments folder; search across algorithms; snapshots and video recording; templates for new experiments and algorithms; side-by-side comparison of two algorithms; and a packaged Mac app. Since then: stateful shaders (buffers kept between frames, as ShaderToy's), pan and zoom for 2D shaders, dropdown parameters and presets, and files an experiment's algorithms share.
+Everything in [the plan](docs/PLAN.md) is built: the three screens; three runtimes, the `shader` runtime on a native Metal surface, native programs in any language (GPU programs sharing the app's surface, CPU programs sending frames, still images, clips played on a loop) and JavaScript or TypeScript sketches in the web view; parameters, pointer and keyboard input; thumbnails; editing with re-run on save and a live view of the experiments folder; search across algorithms; snapshots and video recording; templates for new experiments and algorithms; side-by-side comparison of two algorithms; and a packaged Mac app. Since then: stateful shaders (buffers kept between frames, as ShaderToy's), pan and zoom for 2D shaders, dropdown parameters and presets, files an experiment's algorithms share, and pictures (PNG) for shaders to sample.
 
 ## The library
 

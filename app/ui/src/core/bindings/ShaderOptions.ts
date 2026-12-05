@@ -3,6 +3,7 @@ import type { BufferOptions } from "./BufferOptions";
 import type { CameraOptions } from "./CameraOptions";
 import type { PlaneOptions } from "./PlaneOptions";
 import type { Steps } from "./Steps";
+import type { TextureOptions } from "./TextureOptions";
 
 /**
  * `[shader]` in `algorithm.toml`: settings for the shader runtime. Only
@@ -35,6 +36,11 @@ plane?: PlaneOptions,
  * contents of every buffer (ShaderToy's Buffer A, B, ...).
  */
 buffers: Array<BufferOptions>, 
+/**
+ * `[[shader.textures]]`: pictures (PNG files) every pass can sample,
+ * such as a photo to filter or a backdrop to refract.
+ */
+textures: Array<TextureOptions>, 
 /**
  * How many times the buffer passes run per displayed frame: a number,
  * or the name of an `int` parameter (a speed control).

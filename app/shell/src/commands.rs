@@ -229,8 +229,36 @@ fn open_blocking(
             let values = resolve(&manifest.params, &values);
             // A plane view only exists for full-screen shaders.
             let plane = manifest.shader.as_ref().is_some_and(|s| s.plane.is_some());
+            // Pictures are read here, off the compositor thread. One that
+            // cannot be read stops the open like a compile error; a re-run
+            // leaves the running version alone.
+            let images = match simlab_render::textures::load_images(&dir, &options.textures) {
+                Ok(images) => images,
+                Err(error) => {
+                    events::console_for(app, slot, Level::Error, "shader", error.to_string());
+                    if !rerun {
+                        compositor.send(slot, Command::Clear { request });
+                    }
+                    return Ok(OpenResult {
+                        running: rerun,
+                        message: Some(error.to_string()),
+                        camera: rerun && manifest.shader.is_some(),
+                        pan: rerun && plane,
+                        entry: None,
+                    });
+                }
+            };
             let started = std::time::Instant::now();
-            match compositor.load_shader(slot, request, sources, manifest.params.clone(), options, values, rerun) {
+            match compositor.load_shader(
+                slot,
+                request,
+                sources,
+                images,
+                manifest.params.clone(),
+                options,
+                values,
+                rerun,
+            ) {
                 Ok(mesh) => {
                     // Mesh shaders always orbit; full-screen shaders that set up
                     // a camera in [shader] (ray marchers) orbit too.

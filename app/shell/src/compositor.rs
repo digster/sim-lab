@@ -116,8 +116,11 @@ pub enum Command {
     LoadShader {
         request: u64,
         sources: Vec<SourceText>,
+        /// The pictures of `[[shader.textures]]`, read in manifest order.
+        images: Vec<Image>,
         params: Vec<ParamSpec>,
-        options: ShaderOptions,
+        /// Boxed: the largest variant by far, and commands are moved often.
+        options: Box<ShaderOptions>,
         values: ParamValues,
         /// A re-run of the shader already showing (its code changed): keep
         /// its clock and camera, and keep it running if this one fails.
@@ -219,6 +222,7 @@ impl CompositorHandle {
         slot: usize,
         request: u64,
         sources: Vec<SourceText>,
+        images: Vec<Image>,
         params: Vec<ParamSpec>,
         options: ShaderOptions,
         values: ParamValues,
@@ -230,8 +234,9 @@ impl CompositorHandle {
             Command::LoadShader {
                 request,
                 sources,
+                images,
                 params,
-                options,
+                options: Box::new(options),
                 values,
                 rerun,
                 reply,
@@ -663,6 +668,7 @@ impl Compositor<'_> {
             }
             Command::LoadShader {
                 sources,
+                images,
                 params,
                 options,
                 values,
@@ -670,7 +676,12 @@ impl Compositor<'_> {
                 reply,
                 ..
             } => {
-                let result = ShaderAlgorithm::compile(&self.gpu.device, COLOR_FORMAT, &sources, &params, &options);
+                let device = &self.gpu.device;
+                let result =
+                    ShaderAlgorithm::compile(device, COLOR_FORMAT, &sources, &params, &options).and_then(|mut alg| {
+                        alg.set_images(device, &self.gpu.queue, &images)?;
+                        Ok(alg)
+                    });
                 let running = matches!(self.active, Active::Shader(_));
                 let answer = match result {
                     Ok(mut alg) => {

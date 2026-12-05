@@ -9,6 +9,7 @@ use crate::frame::{FrameInputs, Pointer};
 use crate::image::{Image, ImageError};
 use crate::offscreen::OffscreenTarget;
 use crate::shader::{CompileError, ShaderAlgorithm, SourceText};
+use crate::textures::{TextureError, load_images};
 
 #[derive(Debug, thiserror::Error)]
 pub enum SnapshotError {
@@ -24,6 +25,8 @@ pub enum SnapshotError {
     Compile(#[from] CompileError),
     #[error(transparent)]
     Image(#[from] ImageError),
+    #[error(transparent)]
+    Texture(#[from] TextureError),
 }
 
 /// Reads the shader files a shader algorithm lists.
@@ -67,6 +70,7 @@ pub fn render_shader(
     let sources = shader_sources(algorithm)?;
     let options = manifest.shader.clone().unwrap_or_default();
     let mut alg = ShaderAlgorithm::compile(device, COLOR_FORMAT, &sources, &manifest.params, &options)?;
+    alg.set_images(device, queue, &load_images(&algorithm.dir, &options.textures)?)?;
     alg.set_params(queue, &resolve(&manifest.params, values));
     let last = ((time * 60.0) as u64).max(1);
     let first = if alg.has_buffers() { 1 } else { last };

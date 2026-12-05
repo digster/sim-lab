@@ -19,8 +19,9 @@ pub enum GlslStage {
     Buffer,
 }
 
-/// The buffers every stage can sample, in manifest order: buffer `k` is at
-/// bindings `2k` (texture) and `2k + 1` (sampler) of group 1.
+/// What every stage can sample, by name: the buffers in manifest order, then
+/// the pictures (`[[shader.textures]]`). Entry `k` is at bindings `2k`
+/// (texture) and `2k + 1` (sampler) of group 1.
 pub type BufferNames<'a> = &'a [&'a str];
 
 /// GLSL declarations for the buffers: a texture and a sampler each, and the

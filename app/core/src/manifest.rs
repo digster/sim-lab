@@ -189,6 +189,10 @@ pub struct ShaderOptions {
     /// contents of every buffer (ShaderToy's Buffer A, B, ...).
     #[serde(default)]
     pub buffers: Vec<BufferOptions>,
+    /// `[[shader.textures]]`: pictures (PNG files) every pass can sample,
+    /// such as a photo to filter or a backdrop to refract.
+    #[serde(default)]
+    pub textures: Vec<TextureOptions>,
     /// How many times the buffer passes run per displayed frame: a number,
     /// or the name of an `int` parameter (a speed control).
     #[serde(default)]
@@ -252,6 +256,24 @@ impl BufferOptions {
     }
 }
 
+/// `[[shader.textures]]`: a picture read from a PNG file, which every pass
+/// samples by name like a buffer. It is not a source file: it is not listed
+/// in `files` and gets no code tab, but changing it re-runs the algorithm.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct TextureOptions {
+    /// What every pass samples it as (`texture(photo, uv)` in GLSL,
+    /// `textureSample(photo, photo_sampler, uv)` in WGSL).
+    pub name: String,
+    /// A PNG in the algorithm's folder, or `../shared/<path>`.
+    pub file: String,
+    #[serde(default)]
+    pub filter: BufferFilter,
+    #[serde(default)]
+    pub wrap: BufferWrap,
+}
+
 /// A buffer's texel format.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
@@ -308,6 +330,8 @@ pub const MAX_STEPS: u32 = 64;
 pub const MAX_REPEAT: u32 = 256;
 /// The most buffers per algorithm.
 pub const MAX_BUFFERS: usize = 8;
+/// The most textures (pictures) per algorithm.
+pub const MAX_TEXTURES: usize = 8;
 /// The largest fixed buffer side.
 pub const MAX_BUFFER_SIDE: u32 = 8192;
 
@@ -350,6 +374,7 @@ impl Default for ShaderOptions {
             background: None,
             plane: None,
             buffers: Vec::new(),
+            textures: Vec::new(),
             steps: None,
             reset_on: Vec::new(),
         }
@@ -537,6 +562,13 @@ impl AlgorithmManifest {
         issues
     }
 
+    /// Every file whose change re-runs the algorithm: the listed source
+    /// files, then the pictures its shader samples (`[[shader.textures]]`).
+    pub fn watched_files(&self) -> impl Iterator<Item = &String> {
+        let textures = self.shader.iter().flat_map(|s| s.textures.iter().map(|t| &t.file));
+        self.files.iter().chain(textures)
+    }
+
     fn validate_shader_options(&self, issues: &mut Vec<Issue>) {
         let Some(options) = &self.shader else { return };
         if self.runtime != Runtime::Shader {
@@ -576,6 +608,7 @@ impl AlgorithmManifest {
             }
         }
         self.validate_buffers(options, issues);
+        self.validate_textures(options, issues);
         if let Some(background) = &options.background {
             if !self.files.contains(background) {
                 issues.push(Issue::error(
@@ -647,9 +680,17 @@ impl AlgorithmManifest {
         if let Some(thumbnail) = &self.thumbnail {
             listed.push(("thumbnail", thumbnail, is_inside(thumbnail)));
         }
+        if let Some(options) = &self.shader {
+            listed.extend(
+                options
+                    .textures
+                    .iter()
+                    .map(|t| ("shader.textures", &t.file, is_listable(&t.file))),
+            );
+        }
         for (field, file, allowed) in listed {
             if !allowed {
-                let shared = if field == "files" {
+                let shared = if field != "thumbnail" {
                     ", or in the experiment's shared folder (\"../shared/...\")"
                 } else {
                     ""
@@ -867,6 +908,41 @@ impl AlgorithmManifest {
                 None => issues.push(Issue::error("shader.steps", format!("no parameter named \"{name}\""))),
             },
             _ => {}
+        }
+    }
+
+    /// `[[shader.textures]]`: names that clash with nothing else, PNG files
+    /// (existence is checked with the listed files), and a limit.
+    fn validate_textures(&self, options: &ShaderOptions, issues: &mut Vec<Issue>) {
+        if options.textures.len() > MAX_TEXTURES {
+            issues.push(Issue::error(
+                "shader.textures",
+                format!("at most {MAX_TEXTURES} textures"),
+            ));
+        }
+        let mut names: HashSet<&str> = HashSet::new();
+        for (i, texture) in options.textures.iter().enumerate() {
+            let field = format!("shader.textures[{i}]");
+            let name = texture.name.as_str();
+            if !is_identifier(name) {
+                issues.push(Issue::error(
+                    &field,
+                    format!("name \"{name}\" must be letters, digits and _ (not starting with a digit)"),
+                ));
+            } else if !names.insert(name) {
+                issues.push(Issue::error(&field, format!("duplicate texture \"{name}\"")));
+            } else if options.buffers.iter().any(|b| b.name == name) {
+                issues.push(Issue::error(&field, format!("\"{name}\" is also a buffer's name")));
+            } else if self.params.iter().any(|p| p.name() == name) {
+                issues.push(Issue::error(&field, format!("\"{name}\" is also a parameter's name")));
+            }
+            let png = Path::new(&texture.file)
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| e.eq_ignore_ascii_case("png"));
+            if !png {
+                issues.push(Issue::error(&field, "file must be a PNG image (.png)"));
+            }
         }
     }
 
@@ -1406,5 +1482,66 @@ default = "blue"
         assert_eq!(shader_stage("dir/water.frag"), Some(ShaderStage::GlslFragment));
         assert_eq!(shader_stage("waves.wgsl"), Some(ShaderStage::Wgsl));
         assert_eq!(shader_stage("main.rs"), None);
+    }
+
+    #[test]
+    fn textures_are_pictures_with_their_own_names() {
+        let text = r##"
+title = "Kuwahara"
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["image.frag"]
+
+[[shader.textures]]
+name = "photo"
+file = "street.png"
+wrap = "repeat"
+
+[[params]]
+name = "radius"
+type = "int"
+min = 1
+max = 8
+default = 4
+"##;
+        let dir = dir_with(&["image.frag", "street.png"]);
+        let m = AlgorithmManifest::parse(text).unwrap();
+        assert!(
+            errors(&m.validate(dir.path())).is_empty(),
+            "{:?}",
+            m.validate(dir.path())
+        );
+        let photo = &m.shader.as_ref().unwrap().textures[0];
+        assert_eq!(
+            (photo.name.as_str(), photo.filter, photo.wrap),
+            ("photo", BufferFilter::Linear, BufferWrap::Repeat)
+        );
+        // The picture is watched with the source files, after them.
+        assert_eq!(m.watched_files().collect::<Vec<_>>(), ["image.frag", "street.png"]);
+
+        let errs = |text: String| errors(&AlgorithmManifest::parse(&text).unwrap().validate(dir.path()));
+        let missing = errs(text.replace("street.png", "night.png"));
+        assert!(
+            missing
+                .iter()
+                .any(|e| e.contains("shader.textures: \"night.png\" does not exist")),
+            "{missing:?}"
+        );
+        let jpeg = errs(text.replace("street.png", "image.frag"));
+        assert!(jpeg.iter().any(|e| e.contains("must be a PNG image")), "{jpeg:?}");
+        let outside = errs(text.replace("street.png", "../../street.png"));
+        assert!(
+            outside.iter().any(|e| e.contains("must be a relative path")),
+            "{outside:?}"
+        );
+        let clash = errs(text.replace(r#"name = "photo""#, r#"name = "radius""#));
+        assert!(clash.iter().any(|e| e.contains("also a parameter's name")), "{clash:?}");
+        let twice = errs(format!(
+            "{text}\n[[shader.textures]]\nname = \"photo\"\nfile = \"street.png\"\n"
+        ));
+        assert!(twice.iter().any(|e| e.contains("duplicate texture")), "{twice:?}");
+        let unknown = AlgorithmManifest::parse(&text.replace("wrap = \"repeat\"", "mipmaps = true"));
+        assert!(unknown.is_err(), "unknown keys are errors");
     }
 }

@@ -16,6 +16,10 @@
 //! moves, none while it stands still) and `encode` runs them before the
 //! image pass. See `Buffer` and `plan_steps`.
 //!
+//! Pictures (`[[shader.textures]]`, PNG files) are sampled the same way, by
+//! name; they sit after the buffers in group 1 and never change while the
+//! shader runs (`set_images` uploads them; see `textures.rs`).
+//!
 //! Compilation goes through naga directly, so errors carry the file, line
 //! and column inside the user's file (the prelude's lines are subtracted).
 //! Pipeline creation runs inside a wgpu error scope, so a mistake that only
@@ -32,9 +36,11 @@ use simlab_core::{BufferFilter, BufferFormat, BufferOptions, BufferWrap, ParamSp
 use wgpu::naga;
 
 use crate::frame::{FrameInputs, FrameUniforms, OrbitCamera, PlaneView, Pointer};
+use crate::image::Image;
 use crate::mesh::GridMesh;
 use crate::params::ParamsLayout;
 use crate::prelude::{self, BufferNames, GlslStage, Prelude};
+use crate::textures;
 
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
@@ -200,7 +206,13 @@ fn parse_stages(
     options: &ShaderOptions,
 ) -> Result<Stages, CompileError> {
     let by_ext = |ext: &str| sources.iter().find(|s| has_extension(&s.name, ext));
-    let names: Vec<&str> = options.buffers.iter().map(|b| b.name.as_str()).collect();
+    // Group 1 holds the buffers, then the pictures; both are sampled by name.
+    let names: Vec<&str> = options
+        .buffers
+        .iter()
+        .map(|b| b.name.as_str())
+        .chain(options.textures.iter().map(|t| t.name.as_str()))
+        .collect();
 
     // WGSL: every .wgsl file, in listed order, joined into one module.
     let wgsl: Vec<prelude::UserFile<'_>> = sources
@@ -383,6 +395,13 @@ impl Buffer {
     }
 }
 
+/// One `[[shader.textures]]` picture: a placeholder until `set_images`.
+struct Picture {
+    name: String,
+    view: wgpu::TextureView,
+    sampler: wgpu::Sampler,
+}
+
 fn texture_format(format: BufferFormat) -> wgpu::TextureFormat {
     match format {
         BufferFormat::Rgba16float => wgpu::TextureFormat::Rgba16Float,
@@ -430,8 +449,13 @@ pub struct ShaderAlgorithm {
     /// The current parameter values, resolved (for `steps` from a parameter).
     values: ParamValues,
     buffers: Vec<Buffer>,
-    /// Group 1: every buffer's current image and sampler. Present only with
-    /// buffers.
+    /// `[[shader.textures]]`, in manifest order.
+    pictures: Vec<Picture>,
+    /// Pictures are stored bottom row first (GLSL's bottom-left convention);
+    /// WGSL keeps the top-left one.
+    flip_pictures: bool,
+    /// Group 1: every buffer's current image and sampler, then every
+    /// picture. Present only with buffers or pictures.
     textures_layout: Option<wgpu::BindGroupLayout>,
     /// Group 1 bind groups by which image of each buffer is current (bit k
     /// for buffer k), made as needed.
@@ -555,15 +579,22 @@ impl ShaderAlgorithm {
         };
         let bind_group = frame_group(&frame_buffer);
 
-        // Group 1: each buffer's texture (binding 2k) and sampler (2k + 1).
-        let textures_layout = (!options.buffers.is_empty()).then(|| {
-            let entries: Vec<wgpu::BindGroupLayoutEntry> = options
+        // Group 1: each buffer's texture (binding 2k) and sampler (2k + 1),
+        // then each picture's, numbered on after the buffers.
+        let has_group_1 = !options.buffers.is_empty() || !options.textures.is_empty();
+        let textures_layout = has_group_1.then(|| {
+            let buffers = options
                 .buffers
                 .iter()
+                .map(|b| (b.format != BufferFormat::Rgba32float, b.filter == BufferFilter::Linear));
+            let pictures = options
+                .textures
+                .iter()
+                .map(|t| (true, t.filter == BufferFilter::Linear));
+            let entries: Vec<wgpu::BindGroupLayoutEntry> = buffers
+                .chain(pictures)
                 .enumerate()
-                .flat_map(|(k, b)| {
-                    let filterable = b.format != BufferFormat::Rgba32float;
-                    let filtering = b.filter == BufferFilter::Linear;
+                .flat_map(|(k, (filterable, filtering))| {
                     [
                         wgpu::BindGroupLayoutEntry {
                             binding: 2 * k as u32,
@@ -718,6 +749,16 @@ impl ShaderAlgorithm {
             })
             .collect();
 
+        let pictures: Vec<Picture> = options
+            .textures
+            .iter()
+            .map(|t| Picture {
+                name: t.name.clone(),
+                view: textures::placeholder(device, &t.name),
+                sampler: textures::sampler(device, t),
+            })
+            .collect();
+
         if let Some(error) = pollster::block_on(scope.pop()) {
             return Err(CompileError::plain(error_chain(&error)));
         }
@@ -737,6 +778,8 @@ impl ShaderAlgorithm {
             params: params.to_vec(),
             values: resolve(params, &ParamValues::new()),
             buffers,
+            pictures,
+            flip_pictures: !sources.iter().any(|s| has_extension(&s.name, "wgsl")),
             textures_layout,
             texture_groups: HashMap::new(),
             stride,
@@ -806,6 +849,29 @@ impl ShaderAlgorithm {
     /// Clears the buffers before the next frame (Restart).
     pub fn restart(&mut self) {
         self.reset_requested = true;
+    }
+
+    /// Uploads the pictures of `[[shader.textures]]`, in manifest order (as
+    /// `textures::load_images` reads them). Until then each samples as
+    /// transparent black.
+    pub fn set_images(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        images: &[Image],
+    ) -> Result<(), CompileError> {
+        if images.len() != self.pictures.len() {
+            return Err(CompileError::plain(format!(
+                "{} textures declared, {} images given",
+                self.pictures.len(),
+                images.len()
+            )));
+        }
+        for (picture, image) in self.pictures.iter_mut().zip(images) {
+            picture.view = textures::upload(device, queue, &picture.name, image, self.flip_pictures);
+        }
+        self.texture_groups.clear();
+        Ok(())
     }
 
     pub fn set_params(&mut self, queue: &wgpu::Queue, values: &ParamValues) {
@@ -916,6 +982,7 @@ impl ShaderAlgorithm {
             textures_layout,
             texture_groups,
             buffers,
+            pictures,
             ..
         } = self;
         let layout = textures_layout.as_ref()?;
@@ -924,18 +991,20 @@ impl ShaderAlgorithm {
             .enumerate()
             .fold(0u32, |key, (k, b)| key | ((b.current as u32) << k));
         let group = texture_groups.entry(key).or_insert_with(|| {
+            let buffers = buffers.iter().map(|b| (&b.images[b.current], &b.sampler));
+            let pictures = pictures.iter().map(|p| (&p.view, &p.sampler));
             let entries: Vec<wgpu::BindGroupEntry> = buffers
-                .iter()
+                .chain(pictures)
                 .enumerate()
-                .flat_map(|(k, b)| {
+                .flat_map(|(k, (view, sampler))| {
                     [
                         wgpu::BindGroupEntry {
                             binding: 2 * k as u32,
-                            resource: wgpu::BindingResource::TextureView(&b.images[b.current]),
+                            resource: wgpu::BindingResource::TextureView(view),
                         },
                         wgpu::BindGroupEntry {
                             binding: 2 * k as u32 + 1,
-                            resource: wgpu::BindingResource::Sampler(&b.sampler),
+                            resource: wgpu::BindingResource::Sampler(sampler),
                         },
                     ]
                 })

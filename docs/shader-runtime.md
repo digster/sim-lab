@@ -84,6 +84,26 @@ A pass's `iResolution` is its buffer's size, and `iMouse` is the pointer in its 
 
 The **GLSL stateful shader (buffers)** template (**New algorithm**, or `--template glsl-buffers`) is a small heat-diffusion simulation to start from.
 
+## Textures: pictures to sample
+
+`[[shader.textures]]` gives a shader pictures read from PNG files: a photo to filter, a backdrop to refract through glass or raindrops, a pattern to tile.
+
+```toml
+files = ["image.frag"]
+
+[[shader.textures]]
+name = "photo"                  # sampled as `photo` in every pass
+file = "../shared/street.png"   # a PNG in the folder, or the experiment's shared folder
+filter = "linear"               # linear (default) or nearest
+wrap = "clamp"                  # clamp (default) or repeat
+```
+
+- **Sampling** works as for a buffer: in GLSL the name is a `sampler2D` (a macro, with the same limits), in WGSL a `texture_2d<f32>` with a sampler `<name>_sampler`. Every pass sees every picture, buffer passes included. Up to 8 per algorithm.
+- **Upright** in both languages with the coordinates buffers use: GLSL `texture(photo, fragCoord / iResolution.xy)` (or `uv`), bottom-left origin; WGSL `position.xy / frame.resolution.xy`, top-left. `textureSize(photo, 0)` is the picture's size in pixels.
+- **Blur for free:** pictures come with every mip level, averaged in linear light, so `textureLod(photo, uv, 3.0)` reads an 8×-smaller blur (fractional levels blend between two). With `filter = "linear"` sampling is trilinear.
+- **Values** are the file's own (display-ready sRGB, like the colours shaders write): pass them through as they are, or turn them into linear light with `pow(c, vec3(2.2))` before lighting maths.
+- A picture is not a source file: it is not listed in `files` and has no code tab. Replacing the PNG (from any program) re-runs the algorithm, as saving a listed file does. A file that cannot be read stops the open with its name in the console.
+
 ## Several files
 
 - **GLSL libraries:** a listed `.glsl` file holds functions and constants (no `main`) that the app puts in front of every stage, after its own declarations and in the order `files` lists them. Use it for code several stages, or several algorithms, share (see [Shared files](#shared-files)). GLSL has no `#include`; list the file instead.

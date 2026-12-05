@@ -21,6 +21,7 @@ pub mod params;
 pub mod prelude;
 pub mod shader;
 pub mod snapshot;
+pub mod textures;
 
 pub use blit::{BlitPass, BlitSource, Fit};
 pub use frame::{FrameInputs, Keys, OrbitCamera, PlaneView, Pointer, key_code};
