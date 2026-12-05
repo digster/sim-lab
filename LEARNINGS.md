@@ -211,6 +211,10 @@ Several of the new experiments looked right in code and wrong on screen, and onl
 
 `(y − uy) % NY` in 32-bit floats returns exactly `NY` for a tiny negative operand, an index one past the end. Wrap integer indices again after the cast (the Lattice Boltzmann smoke).
 
+## Labels in the smoke check's scripts need real escaping
+
+`click(app, label)` builds JavaScript for `window.eval`. With the label in a single-quoted JS string, an apostrophe ("Cat's Eye and Star") ended the string early, the script failed silently and nothing opened; the library tour reported the algorithm as never starting. Build such scripts with Rust's `{:?}` (a double-quoted literal with escapes) for the CSS selector and again for the JS string around it (`click_script` in `smoke.rs`).
+
 ## Measure claims before writing them
 
 An explainer said next-event estimation with MIS was clearly less noisy than shadow rays alone; measured, the difference was 3 to 7% on this all-matte scene. READMEs state what was measured (`scripts/headless/` and a little NumPy make it quick).

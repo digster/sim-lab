@@ -187,9 +187,16 @@ pub(crate) fn window_visible(app: &AppHandle) -> bool {
 
 pub(crate) fn click(app: &AppHandle, label: &str) {
     if let Some(window) = app.get_webview_window("main") {
-        let label = label.replace('"', "\\\"");
-        let _ = window.eval(format!("document.querySelector('[aria-label=\"{label}\"]')?.click()"));
+        let _ = window.eval(click_script(label));
     }
+}
+
+/// The script that clicks the element labelled `label`. The CSS selector and
+/// the JavaScript string around it are both quoted with escapes (Rust's
+/// `{:?}`), so labels with quotes or apostrophes ("Cat's Eye") work.
+fn click_script(label: &str) -> String {
+    let selector = format!("[aria-label={label:?}]");
+    format!("document.querySelector({selector:?})?.click()")
 }
 
 /// Runs a command through the page, as the interface does.
@@ -1177,4 +1184,21 @@ fn state_of(app: &AppHandle) -> Option<RunState> {
 
 fn state_is(state: &Option<RunState>, expected: RunState) -> bool {
     *state == Some(expected)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn click_scripts_quote_labels_with_apostrophes_and_quotes() {
+        assert_eq!(
+            click_script("Open Cat's Eye and Star"),
+            r#"document.querySelector("[aria-label=\"Open Cat's Eye and Star\"]")?.click()"#
+        );
+        assert_eq!(
+            click_script(r#"Open "Quoted""#),
+            r#"document.querySelector("[aria-label=\"Open \\\"Quoted\\\"\"]")?.click()"#
+        );
+    }
 }
