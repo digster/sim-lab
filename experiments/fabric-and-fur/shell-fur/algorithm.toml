@@ -1,0 +1,73 @@
+title = "Shell Fur"
+description = "A ball of fur: the ray is marched through the fur layer and tested against strands rooted all over the ball, tapering to their tips and bending under gravity and a breeze. Lit as fibres, and darker the deeper in the fur, which is most of what makes fur look soft. Games draw the same thing as a stack of transparent shells. Drag to orbit."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["fur.frag", "../shared/fabric.glsl"]
+tags = ["fur", "ray marching", "fibres"]
+order = 4
+
+[shader]
+camera = { distance = 3.9, pitch = 12.0, yaw = 15.0, target = [0.0, 0.0, 0.0], fov = 40.0 }
+
+[[params]]
+name = "furColor"
+label = "Fur colour"
+type = "color"
+default = "#c08a52"
+
+[[params]]
+name = "furLength"
+label = "Fur length"
+type = "float"
+min = 0.05
+max = 0.5
+default = 0.22
+step = 0.01
+
+[[params]]
+name = "density"
+label = "Strands (per unit)"
+type = "float"
+min = 20.0
+max = 120.0
+default = 60.0
+step = 1.0
+
+[[params]]
+name = "droop"
+label = "Droop"
+type = "float"
+min = 0.0
+max = 2.0
+default = 0.6
+step = 0.01
+
+[[params]]
+name = "breeze"
+label = "Breeze"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.25
+step = 0.01
+
+[[params]]
+name = "steps"
+label = "March steps"
+type = "int"
+min = 8
+max = 128
+default = 48
+
+[[presets]]
+name = "Teddy bear"
+values = { furColor = "#c08a52", furLength = 0.22, droop = 0.6 }
+
+[[presets]]
+name = "Short velvet pile"
+values = { furColor = "#5a2a6a", furLength = 0.07, density = 100.0, droop = 0.1 }
+
+[[presets]]
+name = "Long shaggy"
+values = { furColor = "#e8e2d6", furLength = 0.45, droop = 1.4, density = 45.0 }

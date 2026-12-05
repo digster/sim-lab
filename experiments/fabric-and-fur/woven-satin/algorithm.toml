@@ -1,0 +1,73 @@
+title = "Woven Satin"
+description = "Woven cloth, yarn by yarn: warp and weft crossing in a plain, twill or satin weave, each yarn lit as a bundle of fibres whose highlight is a streak across it. Satin's long floats line the fibres up, so its sheen is broad and glossy; dye warp and weft differently for shot silk that changes colour as you turn it. Drag to orbit."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["cloth.frag", "../shared/fabric.glsl"]
+tags = ["anisotropic", "cloth", "weave"]
+order = 2
+
+[shader]
+camera = { distance = 4.4, pitch = 30.0, yaw = 20.0, target = [0.0, -0.1, 0.0], fov = 40.0 }
+
+[[params]]
+name = "weave"
+label = "Weave"
+type = "choice"
+options = ["Plain", "Twill", "Satin"]
+default = "Satin"
+
+[[params]]
+name = "warpColor"
+label = "Warp colour"
+type = "color"
+default = "#c9a227"
+
+[[params]]
+name = "weftColor"
+label = "Weft colour"
+type = "color"
+default = "#9a6b12"
+
+[[params]]
+name = "threads"
+label = "Threads per unit"
+type = "float"
+min = 8.0
+max = 80.0
+default = 60.0
+step = 1.0
+
+[[params]]
+name = "shininess"
+label = "Fibre shininess"
+type = "float"
+min = 4.0
+max = 200.0
+default = 60.0
+step = 1.0
+
+[[params]]
+name = "gloss"
+label = "Gloss"
+type = "float"
+min = 0.0
+max = 4.0
+default = 1.0
+step = 0.05
+
+[[presets]]
+name = "Gold satin"
+values = { weave = "Satin", warpColor = "#c9a227", weftColor = "#9a6b12", shininess = 60.0, gloss = 1.0 }
+
+[[presets]]
+name = "Shot silk (red and blue)"
+values = { weave = "Satin", warpColor = "#c02040", weftColor = "#2040c0", shininess = 80.0, gloss = 2.0 }
+
+[[presets]]
+name = "Denim (twill)"
+values = { weave = "Twill", warpColor = "#1f3a6b", weftColor = "#d8d4c8", shininess = 12.0, gloss = 0.3 }
+
+[[presets]]
+name = "Cotton (plain)"
+values = { weave = "Plain", warpColor = "#d8d0c0", weftColor = "#d0c8b8", shininess = 8.0, gloss = 0.2, threads = 70.0 }

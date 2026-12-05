@@ -8,7 +8,7 @@ Everything in [the plan](docs/PLAN.md) is built: the three screens; three runtim
 
 ## The library
 
-Fifteen experiments, 58 algorithms, each with an explainer README (open it in the **About** tab):
+Sixteen experiments, 62 algorithms, each with an explainer README (open it in the **About** tab):
 
 | Experiment | Algorithms |
 |------------|------------|
@@ -21,6 +21,7 @@ Fifteen experiments, 58 algorithms, each with an explainer README (open it in th
 | [Surface Detail](experiments/surface-detail/README.md) | Normal mapping, parallax mapping, parallax occlusion mapping, ray-marched displacement |
 | [Molten Rock and Metal](experiments/molten/README.md) | Heated steel (temper colours, blackbody glow), cooling crust, flowing lava (simulated, drawn as a mesh) |
 | [Frost and Ice](experiments/frost-and-ice/README.md) | Frost by aggregation, phase-field dendrite, Reiter's snowflake automaton, path-traced ice block |
+| [Fabric and Fur](experiments/fabric-and-fur/README.md) | Velvet (sheen), woven satin (weaves, filtered), hair (Marschner), shell fur |
 | [Fractals](experiments/fractals/README.md) | Mandelbrot set, Julia sets, Mandelbulb, Buddhabrot |
 | [Shading Models](experiments/shading-models/README.md) | Blinn-Phong, Cook-Torrance GGX, anisotropic GGX, clear coat, thin-film iridescence |
 | [Light Transport](experiments/light-transport/README.md) | Direct lighting, path tracing, next-event estimation with MIS |

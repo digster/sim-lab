@@ -1,0 +1,58 @@
+title = "Velvet"
+description = "Fuzzy cloth with a sheen: short fibres standing up from the weave hide the pile when you look head on and catch the light at grazing angles, so velvet is dark where it faces you and glows at its edges. Estevez and Kulla's sheen lobe over a diffuse pile. Compare with the same colour as plain matte cloth. Drag to orbit."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["cloth.frag", "../shared/fabric.glsl"]
+tags = ["sheen", "cloth", "brdf"]
+order = 1
+
+[shader]
+camera = { distance = 4.4, pitch = 30.0, yaw = 20.0, target = [0.0, -0.1, 0.0], fov = 40.0 }
+
+[[params]]
+name = "color"
+label = "Colour"
+type = "color"
+default = "#7a0f2e"
+
+[[params]]
+name = "sheen"
+label = "Sheen"
+type = "float"
+min = 0.0
+max = 2.0
+default = 1.0
+step = 0.01
+
+[[params]]
+name = "roughness"
+label = "Sheen roughness"
+type = "float"
+min = 0.1
+max = 1.0
+default = 0.45
+step = 0.01
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["Velvet", "Same colour, matte (no sheen)", "Sheen only"]
+default = "Velvet"
+
+[[presets]]
+name = "Burgundy velvet"
+values = { color = "#7a0f2e", sheen = 1.0, roughness = 0.45 }
+
+[[presets]]
+name = "Royal blue velvet"
+values = { color = "#1b2f8a", sheen = 1.1, roughness = 0.4 }
+
+[[presets]]
+name = "Velour (soft)"
+values = { color = "#3d6b4f", sheen = 0.8, roughness = 0.8 }
+
+[[presets]]
+name = "Peach fuzz"
+values = { color = "#e8a98a", sheen = 1.4, roughness = 0.6 }

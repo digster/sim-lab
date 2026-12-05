@@ -1,0 +1,65 @@
+title = "Hair"
+description = "Marschner's model of light in a hair fibre, on a ball of combed hair: a white highlight reflected off the surface, a coloured one from light that went in, bounced off the far wall and came out, shifted along the hair by the tilt of its scales, and light passing straight through. Compare with Kajiya and Kay's single white highlight. Drag to orbit."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["hair.frag", "../shared/fabric.glsl"]
+tags = ["fibres", "anisotropic", "brdf"]
+order = 3
+
+[shader]
+camera = { distance = 3.6, pitch = 12.0, yaw = 15.0, target = [0.0, 0.0, 0.0], fov = 40.0 }
+
+[[params]]
+name = "hairColor"
+label = "Pigment"
+type = "color"
+default = "#6b3a1c"
+
+[[params]]
+name = "scaleTilt"
+label = "Scale tilt (degrees)"
+type = "float"
+min = 0.0
+max = 8.0
+default = 3.0
+step = 0.1
+
+[[params]]
+name = "roughness"
+label = "Roughness (degrees)"
+type = "float"
+min = 2.0
+max = 20.0
+default = 7.0
+step = 0.5
+
+[[params]]
+name = "model"
+label = "Model"
+type = "choice"
+options = ["Marschner", "Kajiya-Kay"]
+default = "Marschner"
+
+[[params]]
+name = "show"
+label = "Show (Marschner)"
+type = "choice"
+options = ["All lobes", "R (surface reflection)", "TT (through)", "TRT (inside reflection)"]
+default = "All lobes"
+
+[[presets]]
+name = "Brown"
+values = { hairColor = "#6b3a1c" }
+
+[[presets]]
+name = "Blonde"
+values = { hairColor = "#d9b26a", roughness = 8.0 }
+
+[[presets]]
+name = "Black"
+values = { hairColor = "#1c1410", roughness = 5.0 }
+
+[[presets]]
+name = "Red"
+values = { hairColor = "#a8401c" }
