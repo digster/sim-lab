@@ -1,0 +1,63 @@
+title = "Displacement"
+description = "The reference: the relief as real geometry, ray-marched. Bumps hide, shadow and stand out at the slab's edge, where the tricks above show a straight line. The cost is a march through real geometry for every pixel. Drag to orbit."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["surface.frag", "../shared/surface.glsl"]
+tags = ["ray marching", "geometry", "reference"]
+order = 4
+
+[shader]
+camera = { distance = 6.4, pitch = 28.0, yaw = 30.0, target = [0.0, -0.15, 0.0], fov = 40.0 }
+
+[[params]]
+name = "pattern"
+label = "Pattern"
+type = "choice"
+options = ["Bricks", "Cobblestones", "Sand ripples"]
+default = "Bricks"
+
+[[params]]
+name = "depth"
+label = "Relief depth"
+type = "float"
+min = 0.0
+max = 0.4
+default = 0.15
+step = 0.005
+
+[[params]]
+name = "sunHeight"
+label = "Sun height (degrees)"
+type = "float"
+min = 5.0
+max = 85.0
+default = 28.0
+step = 1.0
+
+[[params]]
+name = "steps"
+label = "March steps"
+type = "int"
+min = 16
+max = 512
+default = 160
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["Everything", "Shadows"]
+default = "Everything"
+
+[[presets]]
+name = "Brick wall, low sun"
+values = { pattern = "Bricks", sunHeight = 12.0 }
+
+[[presets]]
+name = "Cobbled street"
+values = { pattern = "Cobblestones", depth = 0.2 }
+
+[[presets]]
+name = "Dunes at dusk"
+values = { pattern = "Sand ripples", sunHeight = 8.0, depth = 0.25 }

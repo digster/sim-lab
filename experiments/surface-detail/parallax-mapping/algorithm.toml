@@ -1,0 +1,54 @@
+title = "Parallax Mapping"
+description = "Shift the texture by the height under it, from one guess: deep parts slide away from the eye as you orbit, so the relief seems to have depth. Smears at grazing angles and where the height changes fast; offset limiting trades depth for stability. Drag to orbit."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["surface.frag", "../shared/surface.glsl"]
+tags = ["real-time", "texturing"]
+order = 2
+
+[shader]
+camera = { distance = 6.4, pitch = 28.0, yaw = 30.0, target = [0.0, -0.15, 0.0], fov = 40.0 }
+
+[[params]]
+name = "pattern"
+label = "Pattern"
+type = "choice"
+options = ["Bricks", "Cobblestones", "Sand ripples"]
+default = "Bricks"
+
+[[params]]
+name = "depth"
+label = "Relief depth"
+type = "float"
+min = 0.0
+max = 0.4
+default = 0.15
+step = 0.005
+
+[[params]]
+name = "sunHeight"
+label = "Sun height (degrees)"
+type = "float"
+min = 5.0
+max = 85.0
+default = 28.0
+step = 1.0
+
+[[params]]
+name = "limit"
+label = "Offset limiting"
+type = "bool"
+default = false
+
+[[presets]]
+name = "Brick wall, low sun"
+values = { pattern = "Bricks", sunHeight = 12.0 }
+
+[[presets]]
+name = "Cobbled street"
+values = { pattern = "Cobblestones", depth = 0.2 }
+
+[[presets]]
+name = "Dunes at dusk"
+values = { pattern = "Sand ripples", sunHeight = 8.0, depth = 0.25 }

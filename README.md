@@ -8,7 +8,7 @@ Everything in [the plan](docs/PLAN.md) is built: the three screens; three runtim
 
 ## The library
 
-Twelve experiments, 47 algorithms, each with an explainer README (open it in the **About** tab):
+Thirteen experiments, 51 algorithms, each with an explainer README (open it in the **About** tab):
 
 | Experiment | Algorithms |
 |------------|------------|
@@ -18,6 +18,7 @@ Twelve experiments, 47 algorithms, each with an explainer README (open it in the
 | [Water on Glass](experiments/water-on-glass/README.md) | Procedural drops, simulated drops (cellular automaton), condensation you wipe |
 | [Soap Bubbles](experiments/soap-bubbles/README.md) | Static film, draining film (simulated on the sphere, pops), foam with shared walls |
 | [Gemstones](experiments/gemstones/README.md) | Diamond (facets, dispersion), coloured stones (absorption), opal (Bragg diffraction), cat's eye and star (needle scattering) |
+| [Surface Detail](experiments/surface-detail/README.md) | Normal mapping, parallax mapping, parallax occlusion mapping, ray-marched displacement |
 | [Fractals](experiments/fractals/README.md) | Mandelbrot set, Julia sets, Mandelbulb, Buddhabrot |
 | [Shading Models](experiments/shading-models/README.md) | Blinn-Phong, Cook-Torrance GGX, anisotropic GGX, clear coat, thin-film iridescence |
 | [Light Transport](experiments/light-transport/README.md) | Direct lighting, path tracing, next-event estimation with MIS |

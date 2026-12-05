@@ -1,0 +1,4 @@
+title = "Surface Detail"
+description = "Faking bumps on a flat surface, from the cheapest trick to the real thing: normal mapping, parallax mapping, parallax occlusion mapping with self-shadowing, and true ray-marched displacement. Bricks, cobblestones and sand ripples under a low sun. Orbit low across the slab to see each trick give way."
+tags = ["graphics", "materials", "real-time"]
+cover = "parallax-occlusion"
