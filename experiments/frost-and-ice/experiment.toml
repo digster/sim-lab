@@ -1,0 +1,4 @@
+title = "Frost and Ice"
+description = "Water freezing into fractal shapes, and ice as a material: frost growing up a window by random aggregation, a dendrite grown by a phase-field model with six-fold anisotropy, Reiter's hexagonal automaton growing snowflakes from vapour, and a block of ice with trapped bubbles and cracks."
+tags = ["simulation", "materials", "crystal growth"]
+cover = "snowflake-automaton"

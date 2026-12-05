@@ -1,0 +1,66 @@
+title = "Ice Block"
+description = "A block of ice, path-traced: lower-index than glass, very faintly blue, cloudy in the middle where the last water froze and trapped its air as bubbles, which shine like silver beads because light inside meets them past the critical angle. Cracks are thin sheets of air that reflect in interference colours. Progressive: it sharpens frame by frame. Drag to orbit (each change starts over)."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["sample.frag", "display.frag"]
+tags = ["path tracing", "total internal reflection", "thin film"]
+order = 4
+
+[shader]
+camera = { distance = 4.6, pitch = 18.0, yaw = 25.0, target = [0.0, -0.1, 0.0], fov = 40.0 }
+steps = "samples"
+reset_on = ["camera", "params"]
+
+# The running sum of every path (rgb) and their count (a).
+[[shader.buffers]]
+name = "accum"
+file = "sample.frag"
+format = "rgba32float"
+filter = "nearest"
+
+[[params]]
+name = "bubbles"
+label = "Bubble size"
+type = "float"
+min = 0.0
+max = 3.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "cracks"
+label = "Cracks"
+type = "int"
+min = 0
+max = 3
+default = 2
+
+[[params]]
+name = "absorption"
+label = "Blue absorption"
+type = "float"
+min = 0.0
+max = 5.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "samples"
+label = "Paths per frame"
+type = "int"
+min = 0
+max = 16
+default = 4
+
+[[presets]]
+name = "Clear ice (no bubbles)"
+values = { bubbles = 0.0, cracks = 0 }
+
+[[presets]]
+name = "Cloudy freezer ice"
+values = { bubbles = 2.5, cracks = 1 }
+
+[[presets]]
+name = "Glacier ice (deep blue)"
+values = { absorption = 4.0, bubbles = 0.5 }

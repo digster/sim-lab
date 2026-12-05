@@ -1,0 +1,76 @@
+title = "Snowflake Automaton"
+description = "Reiter's hexagonal cellular automaton: vapour diffuses across a hexagonal grid, cells next to ice gather it, and ice grows where vapour arrives fastest. Three numbers, the background humidity β, the vapour added γ and diffusion α, choose between plates, stars, ferny dendrites and sectored plates, as humidity and temperature do for real snow. Click to start another crystal."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["snowflake.frag", "image.frag"]
+tags = ["cellular automaton", "crystal growth", "hexagonal"]
+order = 3
+
+[shader]
+steps = "speed"
+reset_on = ["alpha", "beta", "gamma"]
+
+# The hexagonal grid: water (x) and the step each cell froze at (y).
+[[shader.buffers]]
+name = "snow"
+file = "snowflake.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 401
+height = 401
+
+[[params]]
+name = "beta"
+label = "Background vapour (β)"
+type = "float"
+min = 0.3
+max = 0.95
+default = 0.4
+step = 0.005
+
+[[params]]
+name = "gamma"
+label = "Vapour added (γ)"
+type = "float"
+min = 0.0
+max = 0.01
+default = 0.0001
+step = 0.00005
+
+[[params]]
+name = "alpha"
+label = "Diffusion (α)"
+type = "float"
+min = 0.5
+max = 2.0
+default = 1.0
+step = 0.01
+
+[[params]]
+name = "speed"
+label = "Steps per frame"
+type = "int"
+min = 0
+max = 64
+default = 8
+
+[[presets]]
+name = "Fern dendrite"
+values = { beta = 0.4, gamma = 0.0001, alpha = 1.0 }
+
+[[presets]]
+name = "Thin star"
+values = { beta = 0.35, gamma = 0.001, alpha = 1.0 }
+
+[[presets]]
+name = "Fern-armed star"
+values = { beta = 0.45, gamma = 0.0005, alpha = 1.0 }
+
+[[presets]]
+name = "Broad stellar dendrite"
+values = { beta = 0.5, gamma = 0.0001, alpha = 1.0 }
+
+[[presets]]
+name = "Broad arms (sectored)"
+values = { beta = 0.6, gamma = 0.0, alpha = 1.0 }

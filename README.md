@@ -8,7 +8,7 @@ Everything in [the plan](docs/PLAN.md) is built: the three screens; three runtim
 
 ## The library
 
-Fourteen experiments, 54 algorithms, each with an explainer README (open it in the **About** tab):
+Fifteen experiments, 58 algorithms, each with an explainer README (open it in the **About** tab):
 
 | Experiment | Algorithms |
 |------------|------------|
@@ -20,6 +20,7 @@ Fourteen experiments, 54 algorithms, each with an explainer README (open it in t
 | [Gemstones](experiments/gemstones/README.md) | Diamond (facets, dispersion), coloured stones (absorption), opal (Bragg diffraction), cat's eye and star (needle scattering) |
 | [Surface Detail](experiments/surface-detail/README.md) | Normal mapping, parallax mapping, parallax occlusion mapping, ray-marched displacement |
 | [Molten Rock and Metal](experiments/molten/README.md) | Heated steel (temper colours, blackbody glow), cooling crust, flowing lava (simulated, drawn as a mesh) |
+| [Frost and Ice](experiments/frost-and-ice/README.md) | Frost by aggregation, phase-field dendrite, Reiter's snowflake automaton, path-traced ice block |
 | [Fractals](experiments/fractals/README.md) | Mandelbrot set, Julia sets, Mandelbulb, Buddhabrot |
 | [Shading Models](experiments/shading-models/README.md) | Blinn-Phong, Cook-Torrance GGX, anisotropic GGX, clear coat, thin-film iridescence |
 | [Light Transport](experiments/light-transport/README.md) | Direct lighting, path tracing, next-event estimation with MIS |

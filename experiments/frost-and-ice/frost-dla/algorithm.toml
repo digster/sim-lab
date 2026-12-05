@@ -1,0 +1,68 @@
+title = "Frost (Aggregation)"
+description = "Frost growing up a window pane by diffusion-limited aggregation: thousands of water molecules wander at random and freeze where they touch frost. Tips catch wanderers before the hollows behind them can, so they grow faster and split into ferns. Fresh frost is white, older frost bluer. Press on the pane to breathe on it: frost creeps back into the hole from its edges."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "dla.ts"]
+tags = ["aggregation", "random walk", "fractal"]
+order = 1
+
+[[params]]
+name = "walkers"
+label = "Walkers"
+type = "int"
+min = 100
+max = 20000
+default = 1500
+
+[[params]]
+name = "speed"
+label = "Steps per frame"
+type = "int"
+min = 1
+max = 200
+default = 3
+
+[[params]]
+name = "stickiness"
+label = "Stickiness"
+type = "float"
+min = 0.01
+max = 1.0
+default = 0.9
+step = 0.01
+
+[[params]]
+name = "drift"
+label = "Drift towards the cold edge"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.15
+step = 0.01
+
+[[params]]
+name = "seed"
+label = "Seed"
+type = "int"
+min = 1
+max = 999
+default = 7
+
+[[params]]
+name = "showWalkers"
+label = "Show walkers"
+type = "bool"
+default = false
+
+[[presets]]
+name = "Feathery (sticky)"
+values = { stickiness = 1.0, drift = 0.0 }
+
+[[presets]]
+name = "Dense (slippery)"
+values = { stickiness = 0.08, drift = 0.0 }
+
+[[presets]]
+name = "Fast growth"
+values = { speed = 20, walkers = 6000 }

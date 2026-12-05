@@ -1,0 +1,91 @@
+title = "Phase-Field Dendrite"
+description = "An ice crystal growing into undercooled water, by Kobayashi's phase-field model: a smooth field marks ice and water, latent heat released at the front must diffuse away, and the front's six-fold stiffness picks the directions of the arms. Bumps that stick out shed heat faster and grow: the front splits into a dendrite with side branches. Click to plant another seed."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["field.frag", "aniso.frag", "image.frag"]
+tags = ["phase field", "crystal growth", "pde"]
+order = 2
+
+[shader]
+steps = "speed"
+reset_on = ["symmetry", "anisotropy", "latent"]
+
+# The anisotropy terms from the phase field's gradient (aniso.frag).
+[[shader.buffers]]
+name = "aniso"
+file = "aniso.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 320
+height = 320
+
+# The phase and the temperature (field.frag).
+[[shader.buffers]]
+name = "field"
+file = "field.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 320
+height = 320
+
+[[params]]
+name = "symmetry"
+label = "Symmetry"
+type = "choice"
+options = ["Six-fold (ice)", "Four-fold (cubic crystal)"]
+default = "Six-fold (ice)"
+
+[[params]]
+name = "anisotropy"
+label = "Anisotropy (δ)"
+type = "float"
+min = 0.0
+max = 0.08
+default = 0.03
+step = 0.001
+
+[[params]]
+name = "latent"
+label = "Latent heat (K)"
+type = "float"
+min = 0.6
+max = 2.2
+default = 1.6
+step = 0.05
+
+[[params]]
+name = "noiseAmount"
+label = "Noise (side branching)"
+type = "float"
+min = 0.0
+max = 0.1
+default = 0.01
+step = 0.001
+
+[[params]]
+name = "speed"
+label = "Steps per frame"
+type = "int"
+min = 0
+max = 64
+default = 4
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["The crystal", "Temperature"]
+default = "The crystal"
+
+[[presets]]
+name = "Snowflake-like (six arms)"
+values = { symmetry = "Six-fold (ice)", anisotropy = 0.03, latent = 1.6 }
+
+[[presets]]
+name = "Cubic dendrite (Kobayashi's figure)"
+values = { symmetry = "Four-fold (cubic crystal)", anisotropy = 0.02, latent = 1.6 }
+
+[[presets]]
+name = "Seaweed (no anisotropy)"
+values = { anisotropy = 0.0 }
