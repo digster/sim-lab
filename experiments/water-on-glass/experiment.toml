@@ -1,0 +1,4 @@
+title = "Water on Glass"
+description = "Rain and condensation on a window at night, three ways: drops worked out afresh every frame from a hash of position (the game approach), drops simulated on a grid so they grow, slide, merge and leave trails, and a fogged pane you wipe with the pointer, its droplets growing back. The street behind is out of focus, so every drop is a little lens."
+tags = ["graphics", "materials", "simulation"]
+cover = "procedural-drops"

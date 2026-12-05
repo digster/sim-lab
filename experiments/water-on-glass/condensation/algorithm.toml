@@ -1,0 +1,82 @@
+title = "Condensation"
+description = "A fogged window you wipe with the pointer. Fog is droplets too small to see; as it ages they grow and merge, from an even haze to sparkling lenses with clear gaps between them. A wipe clears a stroke, pushes the water to its edges as beads, and the fog slowly grows back. Drag to wipe."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["fog.frag", "image.frag", "../shared/window.glsl"]
+tags = ["condensation", "simulation", "interactive"]
+order = 3
+
+# Each spot's fog age, edge water and film, at a quarter of the pane's
+# resolution (see fog.frag).
+[[shader.buffers]]
+name = "condensed"
+file = "fog.frag"
+format = "rgba32float"
+filter = "nearest"
+scale = 0.25
+
+# The night street behind the glass (drawn by ../shared/make_street.py).
+[[shader.textures]]
+name = "street"
+file = "../shared/street.png"
+
+[[params]]
+name = "brushSize"
+label = "Wipe width"
+type = "float"
+min = 0.01
+max = 0.15
+default = 0.035
+step = 0.005
+
+[[params]]
+name = "regrow"
+label = "Fog returns in (s)"
+type = "float"
+min = 3.0
+max = 60.0
+default = 15.0
+step = 1.0
+
+[[params]]
+name = "refraction"
+label = "Refraction"
+type = "float"
+min = 0.0
+max = 2.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "fog"
+label = "Fog"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.9
+step = 0.01
+
+[[params]]
+name = "fogBlur"
+label = "Fog blur"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.8
+step = 0.01
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["The window", "Fog age"]
+default = "The window"
+
+[[presets]]
+name = "Bathroom mirror (fast fog)"
+values = { regrow = 4.0 }
+
+[[presets]]
+name = "Cold morning (slow fog)"
+values = { regrow = 45.0 }

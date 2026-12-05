@@ -1,0 +1,96 @@
+title = "Simulated Drops"
+description = "Drops that remember: the pane is a grid of cells, each holding at most one drop. Rain adds droplets; a drop heavy enough slides down, leaving a trail of droplets behind; drops that land in the same cell merge, so a sliding drop gathers the droplets in its path and speeds up. Press and hold to pour water on the glass."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["water.frag", "image.frag", "../shared/window.glsl"]
+tags = ["cellular automaton", "simulation", "refraction"]
+order = 2
+
+[shader]
+steps = "speed"
+
+# The drops: one per cell, about 12 pixels across (see water.frag).
+[[shader.buffers]]
+name = "water"
+file = "water.frag"
+format = "rgba32float"
+filter = "nearest"
+scale = 0.08
+
+# The night street behind the glass (drawn by ../shared/make_street.py).
+[[shader.textures]]
+name = "street"
+file = "../shared/street.png"
+
+[[params]]
+name = "rain"
+label = "Rain"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.6
+step = 0.01
+
+[[params]]
+name = "stickiness"
+label = "Stickiness (mass that slides)"
+type = "float"
+min = 0.4
+max = 3.0
+default = 1.2
+step = 0.05
+
+[[params]]
+name = "speed"
+label = "Steps per frame"
+type = "int"
+min = 0
+max = 8
+default = 2
+
+[[params]]
+name = "refraction"
+label = "Refraction"
+type = "float"
+min = 0.0
+max = 2.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "fog"
+label = "Fog"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.8
+step = 0.01
+
+[[params]]
+name = "fogBlur"
+label = "Fog blur"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.75
+step = 0.01
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["The window", "Water height", "Wet trails"]
+default = "The window"
+
+[[presets]]
+name = "Slippery glass"
+values = { stickiness = 0.6 }
+
+[[presets]]
+name = "Sticky glass"
+values = { stickiness = 2.2 }
+
+[[presets]]
+name = "Heavy rain"
+values = { rain = 1.0, speed = 4 }
