@@ -1,0 +1,92 @@
+title = "Dispersion"
+description = "Glass bends blue light more than red. Every frame traces more paths, each for one wavelength with that wavelength's index of refraction, and adds them up: the strip lights and the key light split into spectra at the edges and through the prism. Real crown glass splits only a little; slide Dispersion up to see it plainly. Drag to orbit (each change starts over)."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["sample.frag", "../shared/scene.glsl", "../shared/display.frag"]
+tags = ["spectral", "ray tracing", "progressive"]
+order = 3
+
+[shader]
+camera = { distance = 5.2, pitch = 13.0, yaw = 22.0, target = [0.0, -0.25, 0.0], fov = 40.0 }
+steps = "samples"
+reset_on = ["camera", "params"]
+
+# The running sum of every sample (rgb) and their count (a).
+[[shader.buffers]]
+name = "accum"
+file = "sample.frag"
+format = "rgba32float"
+filter = "nearest"
+
+[[params]]
+name = "shape"
+label = "Shape"
+type = "choice"
+options = ["Sphere", "Rounded cube", "Torus", "Prism"]
+default = "Prism"
+
+[[params]]
+name = "ior"
+label = "Index of refraction"
+type = "float"
+min = 1.0
+max = 2.6
+default = 1.52
+step = 0.01
+
+[[params]]
+name = "tint"
+label = "Tint (per unit)"
+type = "color"
+default = "#ffffff"
+
+[[params]]
+name = "density"
+label = "Tint density"
+type = "float"
+min = 0.0
+max = 3.0
+default = 0.0
+step = 0.01
+
+[[params]]
+name = "dispersion"
+label = "Dispersion (Cauchy B, µm²)"
+type = "float"
+min = 0.0
+max = 0.06
+default = 0.02
+step = 0.0001
+
+[[params]]
+name = "bounces"
+label = "Internal bounces"
+type = "int"
+min = 1
+max = 12
+default = 6
+
+[[params]]
+name = "samples"
+label = "Wavelengths per frame"
+type = "int"
+min = 0
+max = 16
+default = 4
+
+[[presets]]
+name = "Crown glass (as it is)"
+values = { ior = 1.517, dispersion = 0.0042 }
+
+[[presets]]
+name = "Dense flint glass"
+values = { ior = 1.785, dispersion = 0.016 }
+
+[[presets]]
+name = "Diamond"
+values = { ior = 2.417, dispersion = 0.0135, bounces = 10 }
+
+[[presets]]
+name = "Exaggerated"
+values = { ior = 1.52, dispersion = 0.05 }

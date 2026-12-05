@@ -1,0 +1,90 @@
+title = "One-Bounce Refraction"
+description = "The game-engine shortcut: bend the view ray once at the front surface and look the scene up along it, as if the glass never ended. Cheap, and convincing for thin or distant glass; but there is no back surface, so no second bend, no total internal reflection and no true thickness. Try the screen-space lookup too. Drag to orbit."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["glass.frag", "../shared/scene.glsl"]
+tags = ["real-time", "refraction", "approximation"]
+order = 1
+
+[shader]
+camera = { distance = 5.2, pitch = 13.0, yaw = 22.0, target = [0.0, -0.25, 0.0], fov = 40.0 }
+
+[[params]]
+name = "shape"
+label = "Shape"
+type = "choice"
+options = ["Sphere", "Rounded cube", "Torus", "Prism"]
+default = "Sphere"
+
+[[params]]
+name = "ior"
+label = "Index of refraction"
+type = "float"
+min = 1.0
+max = 2.6
+default = 1.5
+step = 0.01
+
+[[params]]
+name = "tint"
+label = "Tint (per unit)"
+type = "color"
+default = "#d8efe4"
+
+[[params]]
+name = "density"
+label = "Tint density"
+type = "float"
+min = 0.0
+max = 3.0
+default = 0.35
+step = 0.01
+
+[[params]]
+name = "lookup"
+label = "Look up the scene"
+type = "choice"
+options = ["Along the bent ray", "Screen-space offset"]
+default = "Along the bent ray"
+
+[[params]]
+name = "strength"
+label = "Screen-space strength"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.35
+step = 0.01
+
+[[params]]
+name = "thickness"
+label = "Assumed thickness"
+type = "float"
+min = 0.0
+max = 3.0
+default = 1.2
+step = 0.05
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["Everything", "Refraction only", "Reflection only", "Fresnel"]
+default = "Everything"
+
+[[presets]]
+name = "Window glass"
+values = { ior = 1.52, tint = "#d8efe4", density = 0.35 }
+
+[[presets]]
+name = "Water"
+values = { ior = 1.33, tint = "#d9ecf7", density = 0.2 }
+
+[[presets]]
+name = "Diamond"
+values = { ior = 2.42, tint = "#ffffff", density = 0.0 }
+
+[[presets]]
+name = "Green bottle"
+values = { ior = 1.52, tint = "#5f9e6e", density = 1.0 }

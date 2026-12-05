@@ -1,0 +1,4 @@
+title = "Glass"
+description = "Four ways to render a clear object, from the one-bounce trick in game engines to light traced through both surfaces, split into a rainbow by dispersion, or scattered by a frosted surface. Same glass, same studio, so you can see what each shortcut costs. Drag to orbit."
+tags = ["graphics", "materials", "refraction"]
+cover = "ray-traced"
