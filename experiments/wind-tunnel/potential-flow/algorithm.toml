@@ -1,0 +1,52 @@
+title = "Potential Flow"
+description = "The textbook flow, exact at every pixel: an ideal fluid round a circle, mapped onto an airfoil by the Joukowski transform, with the circulation that makes flow leave the trailing edge smoothly (the Kutta condition). Streamlines bend and crowd over the top: lift. But with no viscosity there is no drag and no wake at all, which is d'Alembert's paradox."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["flow.frag", "../shared/tunnel.glsl"]
+tags = ["analytic", "complex analysis", "aerodynamics"]
+order = 1
+
+[[params]]
+name = "shape"
+label = "Obstacle"
+type = "choice"
+options = ["Cylinder", "Airfoil", "Flat plate"]
+default = "Airfoil"
+
+[[params]]
+name = "angle"
+label = "Angle of attack (degrees)"
+type = "float"
+min = -15.0
+max = 25.0
+default = 8.0
+step = 0.5
+
+[[params]]
+name = "spin"
+label = "Cylinder spin (circulation)"
+type = "float"
+min = -1.2
+max = 1.2
+default = 0.0
+step = 0.01
+
+[[params]]
+name = "view"
+label = "View"
+type = "choice"
+options = ["Streamlines", "Speed", "Pressure"]
+default = "Streamlines"
+
+[[presets]]
+name = "Airfoil, cruising"
+values = { shape = "Airfoil", angle = 4.0 }
+
+[[presets]]
+name = "Airfoil, steep (still no stall)"
+values = { shape = "Airfoil", angle = 20.0 }
+
+[[presets]]
+name = "Spinning cylinder (Magnus)"
+values = { shape = "Cylinder", spin = 0.7 }

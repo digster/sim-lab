@@ -1,0 +1,129 @@
+title = "Lattice Boltzmann"
+description = "Air as a lattice gas on the GPU: at each of 400×160 nodes, nine populations of particles stream to their neighbours and relax towards equilibrium (D2Q9, BGK), bouncing back off walls. The Navier-Stokes equations emerge on average. Set the Reynolds number and watch the wake change from steady eddies to a Kármán vortex street. Drag to draw walls (Shift erases)."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["f0.frag", "f1.frag", "f2.frag", "copy0.frag", "copy1.frag", "copy2.frag", "smoke.frag", "walls.frag", "image.frag", "../shared/tunnel.glsl", "common.glsl"]
+tags = ["lattice boltzmann", "kinetic", "aerodynamics"]
+order = 3
+
+[shader]
+steps = "speed"
+reset_on = ["shape", "angle", "reynolds"]
+
+[[shader.buffers]]
+name = "walls"
+file = "walls.frag"
+format = "rgba16float"
+filter = "nearest"
+scale = 0.5
+
+[[shader.buffers]]
+name = "c0"
+file = "copy0.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 400
+height = 160
+
+[[shader.buffers]]
+name = "c1"
+file = "copy1.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 400
+height = 160
+
+[[shader.buffers]]
+name = "c2"
+file = "copy2.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 400
+height = 160
+
+[[shader.buffers]]
+name = "f0"
+file = "f0.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 400
+height = 160
+
+[[shader.buffers]]
+name = "f1"
+file = "f1.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 400
+height = 160
+
+[[shader.buffers]]
+name = "f2"
+file = "f2.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 400
+height = 160
+
+[[shader.buffers]]
+name = "streaks"
+file = "smoke.frag"
+width = 800
+height = 320
+
+[[params]]
+name = "shape"
+label = "Obstacle"
+type = "choice"
+options = ["Cylinder", "Airfoil", "Flat plate"]
+default = "Cylinder"
+
+[[params]]
+name = "angle"
+label = "Angle of attack (degrees)"
+type = "float"
+min = -15.0
+max = 90.0
+default = 8.0
+step = 0.5
+
+[[params]]
+name = "reynolds"
+label = "Reynolds number"
+type = "float"
+min = 10.0
+max = 400.0
+default = 150.0
+step = 1.0
+
+[[params]]
+name = "speed"
+label = "Steps per frame"
+type = "int"
+min = 0
+max = 32
+default = 8
+
+[[params]]
+name = "view"
+label = "View"
+type = "choice"
+options = ["Smoke", "Speed", "Pressure", "Vorticity"]
+default = "Vorticity"
+
+[[presets]]
+name = "Steady eddies (Re 30)"
+values = { shape = "Cylinder", reynolds = 30.0 }
+
+[[presets]]
+name = "Vortex street (Re 150)"
+values = { shape = "Cylinder", reynolds = 150.0 }
+
+[[presets]]
+name = "Airfoil, stalled"
+values = { shape = "Airfoil", angle = 18.0, reynolds = 300.0 }
+
+[[presets]]
+name = "Flat plate across the flow"
+values = { shape = "Flat plate", angle = 90.0, reynolds = 150.0 }

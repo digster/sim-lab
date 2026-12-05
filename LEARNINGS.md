@@ -215,6 +215,14 @@ Several of the new experiments looked right in code and wrong on screen, and onl
 
 `click(app, label)` builds JavaScript for `window.eval`. With the label in a single-quoted JS string, an apostrophe ("Cat's Eye and Star") ended the string early, the script failed silently and nothing opened; the library tour reported the algorithm as never starting. Build such scripts with Rust's `{:?}` (a double-quoted literal with escapes) for the CSS selector and again for the JS string around it (`click_script` in `smoke.rs`).
 
+## GLSL buffer names collide with ordinary words
+
+A buffer's name is a `#define` in every pass (see "A GLSL buffer's name is a macro"), so it collides with any identifier of the same name anywhere in the files the pass sees, a shared library's local variable included: `pane`, `smoke` and `fog` each broke a compile in this round (the error points into Sim Lab's generated declarations). Give buffers names nothing else uses (`condensed`, `streaks`), and check the shared files too. A parameter with the buffer's name is caught by the manifest check instead.
+
+## Library order matters
+
+`.glsl` libraries are put in front of each stage in the order `files` lists them, so a library that uses another's functions must come after it (`../shared/tunnel.glsl` before `common.glsl`). The error is an unknown function in the later file.
+
 ## Measure claims before writing them
 
 An explainer said next-event estimation with MIS was clearly less noisy than shadow rays alone; measured, the difference was 3 to 7% on this all-matte scene. READMEs state what was measured (`scripts/headless/` and a little NumPy make it quick).

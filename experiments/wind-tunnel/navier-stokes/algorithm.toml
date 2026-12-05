@@ -1,0 +1,109 @@
+title = "Navier-Stokes Grid"
+description = "Air simulated on a 400×160 grid with Stam's stable fluids: the velocity carried by itself, then made incompressible by a pressure solve, with walls where the obstacle is. A rake of smoke streams shows the flow: a boundary layer, a wake, and vortices shed from side to side behind a cylinder. Drag to draw walls (Shift erases)."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["velocity.frag", "divergence.frag", "pressure.frag", "project.frag", "smoke.frag", "walls.frag", "image.frag", "../shared/tunnel.glsl", "common.glsl"]
+tags = ["eulerian", "incompressible", "aerodynamics"]
+order = 2
+
+[shader]
+steps = "speed"
+reset_on = ["shape", "angle"]
+
+[[shader.buffers]]
+name = "walls"
+file = "walls.frag"
+format = "rgba16float"
+filter = "nearest"
+scale = 0.5
+
+[[shader.buffers]]
+name = "velocity"
+file = "velocity.frag"
+width = 400
+height = 160
+
+[[shader.buffers]]
+name = "divergence"
+file = "divergence.frag"
+filter = "nearest"
+width = 400
+height = 160
+
+[[shader.buffers]]
+name = "pressure"
+file = "pressure.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 400
+height = 160
+repeat = 40
+
+[[shader.buffers]]
+name = "projected"
+file = "project.frag"
+width = 400
+height = 160
+
+[[shader.buffers]]
+name = "streaks"
+file = "smoke.frag"
+width = 800
+height = 320
+
+[[params]]
+name = "shape"
+label = "Obstacle"
+type = "choice"
+options = ["Cylinder", "Airfoil", "Flat plate"]
+default = "Cylinder"
+
+[[params]]
+name = "angle"
+label = "Angle of attack (degrees)"
+type = "float"
+min = -15.0
+max = 90.0
+default = 8.0
+step = 0.5
+
+[[params]]
+name = "wind"
+label = "Wind speed (cells per step)"
+type = "float"
+min = 0.1
+max = 1.0
+default = 0.5
+step = 0.01
+
+[[params]]
+name = "speed"
+label = "Steps per frame"
+type = "int"
+min = 0
+max = 8
+default = 2
+
+[[params]]
+name = "view"
+label = "View"
+type = "choice"
+options = ["Smoke", "Speed", "Pressure", "Vorticity"]
+default = "Smoke"
+
+[[presets]]
+name = "Vortex street (cylinder)"
+values = { shape = "Cylinder" }
+
+[[presets]]
+name = "Airfoil, cruising"
+values = { shape = "Airfoil", angle = 4.0 }
+
+[[presets]]
+name = "Airfoil, stalled"
+values = { shape = "Airfoil", angle = 20.0 }
+
+[[presets]]
+name = "Flat plate across the flow"
+values = { shape = "Flat plate", angle = 90.0 }

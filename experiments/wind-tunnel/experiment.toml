@@ -1,0 +1,4 @@
+title = "Wind Tunnel"
+description = "Air flowing past a cylinder, an airfoil or a flat plate, three ways: the exact potential flow of an ideal fluid (lift, but no drag and no wake), a grid solver for the incompressible Navier-Stokes equations, and Lattice Boltzmann on the GPU. The simulations shed vortices and stall; draw your own walls in them."
+tags = ["simulation", "physics", "aerodynamics"]
+cover = "lattice-boltzmann"
