@@ -190,7 +190,7 @@ Off the Mac, `scripts/check-cloud.sh` runs every layer above except the shell's 
 
 ## The library (`experiments/`)
 
-Eleven experiments. Patterns worth copying:
+Twelve experiments. Patterns worth copying:
 
 - **Shared scenes.** Shading Models and Light Transport keep the scene in a `.glsl` library in `shared/` (and Light Transport its image pass in `shared/display.frag`); each algorithm's file holds only what differs, so a linked comparison isolates the algorithm.
 - **Stateful shaders.** Gray-Scott, Life-like CA, GPU Fluid (six buffers, one repeated 30 times, and a 1×1 buffer that remembers the pointer) and the three Light Transport renderers (accumulation in 32-bit floats, `reset_on` naming the parameters that matter).
@@ -199,6 +199,7 @@ Eleven experiments. Patterns worth copying:
 - **A picture behind the effect.** Water on Glass samples `shared/street.png` through `[[shader.textures]]`; the picture is drawn by `shared/make_street.py` (seeded, so it is the lab's own) and blurred by reading its mip levels with a B-spline bicubic filter (`streetLevel` in `shared/window.glsl`), since a coarse level stretched bilinearly shows its texels.
 - **Gather, don't scatter.** Simulated Drops moves drops between grid cells on the GPU by having every cell gather: each cell recomputes its neighbours' moves with the same hash of cell and step, so sender and receiver agree and mass is conserved.
 - **A simulation on a sphere, with a life cycle.** Draining Film keeps the film on a 512×256 latitude-longitude buffer, and a 1×1 `life` buffer listed before it reads the film's top (as the last step left it) to decide when the bubble pops and when a new one starts; the film pass restarts itself when `life` says so.
+- **Convex shapes from planes.** Gemstones' cuts are intersections of half-spaces (`shared/facets.glsl`), built once per pixel into a module-level array (`planes[]`) that the entry and exit functions read: no mesh, exact facets, any cut a list of planes. A shared file that reads parameters (`cut`, `pavilion`) is listed only by the algorithms that declare them; the others share `gem.glsl` and `dome.glsl`.
 - **Searches as generators.** Grid Pathfinding's algorithms yield the cells they touch; `shared/grid.ts` animates any of them.
 - **Python image output.** The Buddhabrot refines a still with `lab.image()`.
 

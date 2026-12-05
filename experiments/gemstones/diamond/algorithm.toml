@@ -1,0 +1,97 @@
+title = "Diamond"
+description = "A round brilliant traced through its 73 facets, once per wavelength. Total internal reflection sends light entering the top back out of the top (brilliance), dispersion splits it into colours (fire), and as it turns the reflections of the spotlights flash (scintillation). Change the pavilion angle and watch light leak out of the bottom. Drag to orbit."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["gem.frag", "../shared/gem.glsl", "../shared/facets.glsl"]
+tags = ["ray tracing", "dispersion", "total internal reflection"]
+order = 1
+
+[shader]
+camera = { distance = 4.2, pitch = 42.0, yaw = 15.0, target = [0.0, -0.15, 0.0], fov = 36.0 }
+
+[[params]]
+name = "cut"
+label = "Cut"
+type = "choice"
+options = ["Round brilliant", "Emerald cut"]
+default = "Round brilliant"
+
+[[params]]
+name = "pavilion"
+label = "Pavilion angle (degrees)"
+type = "float"
+min = 34.0
+max = 48.0
+default = 40.75
+step = 0.25
+
+[[params]]
+name = "ior"
+label = "Index of refraction (d-line)"
+type = "float"
+min = 1.4
+max = 2.8
+default = 2.417
+step = 0.001
+
+[[params]]
+name = "dispersion"
+label = "Dispersion (Cauchy B, µm²)"
+type = "float"
+min = 0.0
+max = 0.05
+default = 0.0135
+step = 0.0005
+
+[[params]]
+name = "wavelengths"
+label = "Wavelengths per pixel"
+type = "int"
+min = 1
+max = 16
+default = 5
+
+[[params]]
+name = "bounces"
+label = "Internal bounces"
+type = "int"
+min = 1
+max = 16
+default = 6
+
+[[params]]
+name = "spin"
+label = "Turntable (radians per second)"
+type = "float"
+min = 0.0
+max = 1.5
+default = 0.25
+step = 0.01
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["The stone", "Light leaking out of the pavilion"]
+default = "The stone"
+
+[[presets]]
+name = "Ideal cut"
+values = { pavilion = 40.75 }
+
+[[presets]]
+name = "Too shallow (a window)"
+values = { pavilion = 37.0 }
+
+[[presets]]
+name = "Too deep (dark centre)"
+values = { pavilion = 44.5 }
+
+[[presets]]
+name = "Cubic zirconia"
+values = { ior = 2.17, dispersion = 0.0185 }
+
+[[presets]]
+name = "Glass imitation"
+values = { ior = 1.52, dispersion = 0.0045 }

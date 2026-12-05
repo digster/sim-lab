@@ -1,0 +1,67 @@
+title = "Opal"
+description = "Play of colour: precious opal is a mosaic of tiny crystals of silica spheres, each a 3D diffraction grating that reflects one wavelength by Bragg's law, towards wherever its layers mirror the light. As the stone turns, patches flash green, blue, gold and red. White or black body. Drag to orbit."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["opal.frag", "../shared/gem.glsl", "../shared/dome.glsl"]
+tags = ["diffraction", "bragg's law", "structural colour"]
+order = 3
+
+[shader]
+camera = { distance = 3.8, pitch = 38.0, yaw = 15.0, target = [0.0, -0.15, 0.0], fov = 36.0 }
+
+[[params]]
+name = "bodyColor"
+label = "Body colour"
+type = "color"
+default = "#d8dde0"
+
+[[params]]
+name = "patchSize"
+label = "Patches per unit"
+type = "float"
+min = 2.0
+max = 20.0
+default = 7.0
+step = 0.5
+
+[[params]]
+name = "brilliance"
+label = "Play of colour"
+type = "float"
+min = 0.0
+max = 3.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "spin"
+label = "Turntable (radians per second)"
+type = "float"
+min = 0.0
+max = 1.5
+default = 0.3
+step = 0.01
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["The stone", "Play of colour only"]
+default = "The stone"
+
+[[presets]]
+name = "White opal"
+values = { bodyColor = "#d8dde0", brilliance = 1.0 }
+
+[[presets]]
+name = "Black opal"
+values = { bodyColor = "#1a1e26", brilliance = 1.4 }
+
+[[presets]]
+name = "Harlequin (large patches)"
+values = { patchSize = 3.5 }
+
+[[presets]]
+name = "Pinfire (tiny patches)"
+values = { patchSize = 16.0 }

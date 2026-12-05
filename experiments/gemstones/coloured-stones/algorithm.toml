@@ -1,0 +1,99 @@
+title = "Coloured Stones"
+description = "Ruby, emerald, sapphire, amethyst and more: the same faceted tracing, with each stone's colour coming from what it absorbs over the distance light travels inside. Deep colour where the path is long, pale where light finds a short way out; a step cut shows its long flashes and windows. Drag to orbit."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["gem.frag", "../shared/gem.glsl", "../shared/facets.glsl"]
+tags = ["ray tracing", "absorption", "beer-lambert"]
+order = 2
+
+[shader]
+camera = { distance = 4.2, pitch = 42.0, yaw = 15.0, target = [0.0, -0.15, 0.0], fov = 36.0 }
+
+[[params]]
+name = "cut"
+label = "Cut"
+type = "choice"
+options = ["Round brilliant", "Emerald cut"]
+default = "Emerald cut"
+
+[[params]]
+name = "pavilion"
+label = "Pavilion angle (degrees)"
+type = "float"
+min = 34.0
+max = 48.0
+default = 40.75
+step = 0.25
+
+[[params]]
+name = "ior"
+label = "Index of refraction"
+type = "float"
+min = 1.4
+max = 2.8
+default = 1.58
+step = 0.01
+
+[[params]]
+name = "tint"
+label = "Colour (per unit)"
+type = "color"
+default = "#4fc47a"
+
+[[params]]
+name = "density"
+label = "Colour density"
+type = "float"
+min = 0.0
+max = 3.0
+default = 0.5
+step = 0.05
+
+[[params]]
+name = "bounces"
+label = "Internal bounces"
+type = "int"
+min = 1
+max = 16
+default = 8
+
+[[params]]
+name = "spin"
+label = "Turntable (radians per second)"
+type = "float"
+min = 0.0
+max = 1.5
+default = 0.25
+step = 0.01
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["The stone", "Distance travelled inside"]
+default = "The stone"
+
+[[presets]]
+name = "Emerald"
+values = { cut = "Emerald cut", ior = 1.58, tint = "#4fc47a", density = 0.5 }
+
+[[presets]]
+name = "Ruby"
+values = { cut = "Round brilliant", ior = 1.77, tint = "#e0304e", density = 0.6 }
+
+[[presets]]
+name = "Sapphire"
+values = { cut = "Round brilliant", ior = 1.77, tint = "#3c64e0", density = 0.6 }
+
+[[presets]]
+name = "Amethyst"
+values = { cut = "Emerald cut", ior = 1.55, tint = "#a86ee0", density = 0.45 }
+
+[[presets]]
+name = "Citrine"
+values = { cut = "Round brilliant", ior = 1.55, tint = "#f5b440", density = 0.4 }
+
+[[presets]]
+name = "Aquamarine"
+values = { cut = "Emerald cut", ior = 1.58, tint = "#9fd8ec", density = 0.3 }

@@ -1,0 +1,75 @@
+title = "Cat's Eye and Star"
+description = "Chatoyancy and asterism: fine needles inside a domed stone scatter light into a cone around themselves, which under the dome becomes a bright line across the stone. One set of needles makes a cat's eye; three at 60° make a six-rayed star. Turn the stone and the line slides; add a second light and the eye splits. Drag to orbit."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["stone.frag", "../shared/gem.glsl", "../shared/dome.glsl"]
+tags = ["scattering", "anisotropic", "chatoyancy"]
+order = 4
+
+[shader]
+camera = { distance = 3.6, pitch = 76.0, yaw = 15.0, target = [0.0, -0.1, 0.0], fov = 36.0 }
+
+[[params]]
+name = "kind"
+label = "Needles"
+type = "choice"
+options = ["One set (cat's eye)", "Three sets (star)"]
+default = "Three sets (star)"
+
+[[params]]
+name = "bodyColor"
+label = "Body colour"
+type = "color"
+default = "#3b5ab0"
+
+[[params]]
+name = "silk"
+label = "Silk (needle density)"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.7
+step = 0.01
+
+[[params]]
+name = "sharpness"
+label = "Line width"
+type = "float"
+min = 0.01
+max = 0.3
+default = 0.06
+step = 0.005
+
+[[params]]
+name = "lights"
+label = "Lights"
+type = "int"
+min = 1
+max = 2
+default = 1
+
+[[params]]
+name = "spin"
+label = "Turntable (radians per second)"
+type = "float"
+min = 0.0
+max = 1.5
+default = 0.2
+step = 0.01
+
+[[presets]]
+name = "Star sapphire"
+values = { kind = "Three sets (star)", bodyColor = "#3b5ab0" }
+
+[[presets]]
+name = "Star ruby"
+values = { kind = "Three sets (star)", bodyColor = "#b02848" }
+
+[[presets]]
+name = "Cat's eye chrysoberyl"
+values = { kind = "One set (cat's eye)", bodyColor = "#b8962e", sharpness = 0.045 }
+
+[[presets]]
+name = "Milk and honey (two lights)"
+values = { kind = "One set (cat's eye)", bodyColor = "#b8962e", lights = 2 }
