@@ -136,6 +136,52 @@ def test_images_are_whole_pngs_replaced_in_place(tmp_path, monkeypatch):
         simlab.encode_png(b"\x00" * 4)
 
 
+def _png_with_filters(image, filters):
+    """A PNG of ``image`` (h, w, 4) whose rows use the given filter types, so
+    decode_png's handling of every filter is checked, not just "none"."""
+    import zlib
+
+    h, w = image.shape[:2]
+    bpp, stride = 4, w * 4
+    rows = image.reshape(h, stride).astype(np.int32)
+    raw = b""
+    for y in range(h):
+        kind = filters[y % len(filters)]
+        line, up = rows[y], rows[y - 1] if y else np.zeros(stride, np.int32)
+        left = np.concatenate([np.zeros(bpp, np.int32), line[:-bpp]])
+        upleft = np.concatenate([np.zeros(bpp, np.int32), up[:-bpp]])
+        if kind == 0:
+            out = line
+        elif kind == 1:
+            out = line - left
+        elif kind == 2:
+            out = line - up
+        elif kind == 3:
+            out = line - (left + up) // 2
+        else:
+            p = left + up - upleft
+            pa, pb, pc = abs(p - left), abs(p - up), abs(p - upleft)
+            out = line - np.where((pa <= pb) & (pa <= pc), left, np.where(pb <= pc, up, upleft))
+        raw += bytes([kind]) + (out & 255).astype(np.uint8).tobytes()
+    chunk = lambda k, b: struct.pack(">I", len(b)) + k + b + struct.pack(">I", zlib.crc32(k + b) & 0xFFFFFFFF)
+    head = struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", head) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+
+
+def test_pngs_decode_back_to_their_pixels(tmp_path):
+    rng = np.random.default_rng(3)
+    image = rng.integers(0, 256, (7, 5, 4), dtype=np.uint8)
+    assert np.array_equal(simlab.decode_png(simlab.encode_png(image)), image)
+    # Every filter type, as other tools write them.
+    assert np.array_equal(simlab.decode_png(_png_with_filters(image, [0, 1, 2, 3, 4])), image)
+    path = tmp_path / "rgb.png"
+    path.write_bytes(simlab.encode_png(image[:, :, :3]))
+    loaded = simlab.load_png(path)
+    assert loaded.shape == (7, 5, 4) and (loaded[:, :, 3] == 255).all(), "RGB gains opaque alpha"
+    with pytest.raises(ValueError):
+        simlab.decode_png(b"GIF89a")
+
+
 @pytest.mark.skipif(not __import__("shutil").which("ffmpeg"), reason="ffmpeg not installed")
 def test_video_clips_appear_only_when_complete(tmp_path, monkeypatch):
     import subprocess

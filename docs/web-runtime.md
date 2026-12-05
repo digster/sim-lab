@@ -41,6 +41,25 @@ Code several algorithms of an experiment share goes in the experiment's `shared/
 | `pointer` | `{ x, y, down, inside }`, updated before `pointer(...)` is called. |
 | `keys` | A `Set` of the physical keys held (`lab.keys.has("KeyW")`), updated before `key(...)` is called. |
 
+## WebGL
+
+For GPU drawing in a sketch, make a WebGL2 context in `setup` instead of using `lab.ctx` (a canvas has one kind of context):
+
+```ts
+let gl: WebGL2RenderingContext;
+export function setup(lab: Lab) {
+  // preserveDrawingBuffer keeps the last frame readable between frames,
+  // which is when snapshots and thumbnails capture the canvas.
+  gl = lab.canvas.getContext("webgl2", { preserveDrawingBuffer: true, antialias: true })!;
+}
+export function draw(lab: Lab) {
+  gl.viewport(0, 0, lab.width, lab.height);   // the canvas follows the pane's size
+  // ...
+}
+```
+
+Rendering into float textures needs `gl.getExtension("EXT_color_buffer_float")`. Shaders write display-ready colours, as in the shader runtime.
+
 ## Where it runs, and what that means
 
 The module runs in a dedicated worker, not in the page: a slow or looping sketch cannot freeze the interface, Pause and Restart always work (Restart starts a fresh worker), and the sketch has no access to the page or the app's own commands. Workers have no DOM: draw on `lab.canvas`, and use `OffscreenCanvas` for scratch images.

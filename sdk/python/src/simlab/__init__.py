@@ -33,7 +33,19 @@ import threading
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Iterator
 
-__all__ = ["Program", "FrameFile", "VideoWriter", "PointerEvent", "KeyEvent", "connect", "encode_png", "HEADER", "MAGIC"]
+__all__ = [
+    "Program",
+    "FrameFile",
+    "VideoWriter",
+    "PointerEvent",
+    "KeyEvent",
+    "connect",
+    "encode_png",
+    "decode_png",
+    "load_png",
+    "HEADER",
+    "MAGIC",
+]
 
 MAGIC = b"SLFR"
 VERSION = 1
@@ -206,6 +218,104 @@ def encode_png(image: Any, width: int | None = None, height: int | None = None) 
 
     header = _struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b"")
+
+
+_PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+# PNG colour type -> channels, for the 8-bit layouts decode_png reads.
+_PNG_CHANNELS = {0: 1, 4: 2, 2: 3, 6: 4}
+
+
+def decode_png(data: bytes) -> Any:
+    """A ``(height, width, 4)`` uint8 RGBA NumPy array from PNG bytes.
+
+    Reads 8-bit greyscale, grey with alpha, RGB and RGBA images that are not
+    interlaced: what image editors and Sim Lab itself write. Like
+    :func:`encode_png` it needs only the standard library (zlib) and NumPy.
+    Rows filtered with "none", "sub" or "up" are undone with NumPy; "average"
+    and "Paeth" rows byte by byte, which takes about a second per megapixel.
+    """
+    import zlib
+
+    import numpy as np
+
+    if data[:8] != _PNG_SIGNATURE:
+        raise ValueError("not a PNG file")
+    header = None
+    compressed = []
+    pos = 8
+    while pos + 8 <= len(data):
+        (length,) = struct.unpack(">I", data[pos : pos + 4])
+        kind = data[pos + 4 : pos + 8]
+        body = data[pos + 8 : pos + 8 + length]
+        if kind == b"IHDR":
+            header = struct.unpack(">IIBBBBB", body)
+        elif kind == b"IDAT":
+            compressed.append(body)
+        elif kind == b"IEND":
+            break
+        pos += 12 + length
+    if header is None:
+        raise ValueError("PNG has no IHDR chunk")
+    width, height, depth, color, _, _, interlace = header
+    channels = _PNG_CHANNELS.get(color)
+    if depth != 8 or channels is None or interlace:
+        raise ValueError(f"unsupported PNG layout (bit depth {depth}, colour type {color}, interlace {interlace})")
+
+    stride = width * channels
+    raw = np.frombuffer(zlib.decompress(b"".join(compressed)), np.uint8).reshape(height, stride + 1)
+    out = np.empty((height, stride), np.uint8)
+    previous = np.zeros(stride, np.uint8)
+    for y in range(height):
+        kind, line = int(raw[y, 0]), raw[y, 1:]
+        if kind == 0:  # none
+            row = line.copy()
+        elif kind == 1:  # sub: each byte adds the one a pixel to its left
+            sums = np.cumsum(line.reshape(width, channels), axis=0, dtype=np.uint32)
+            row = (sums & 255).astype(np.uint8).reshape(stride)
+        elif kind == 2:  # up: adds the byte above (uint8 wraps like the spec)
+            row = line + previous
+        elif kind in (3, 4):
+            row = _unfilter_bytewise(kind, line, previous, channels)
+        else:
+            raise ValueError(f"unknown PNG filter type {kind} in row {y}")
+        out[y] = row
+        previous = row
+
+    image = out.reshape(height, width, channels)
+    if channels == 4:
+        return image
+    alpha = image[:, :, 1:2] if channels == 2 else np.full((height, width, 1), 255, np.uint8)
+    rgb = image[:, :, :3] if channels == 3 else np.repeat(image[:, :, :1], 3, axis=2)
+    return np.concatenate([rgb, alpha], axis=2)
+
+
+def _unfilter_bytewise(kind: int, line: Any, previous: Any, bpp: int) -> Any:
+    """Undoes the "average" (3) or "Paeth" (4) filter of one row: each byte
+    depends on the one just decoded to its left, so this runs byte by byte."""
+    import numpy as np
+
+    cur = bytearray(line.tobytes())
+    up = previous.tobytes()
+    for i in range(len(cur)):
+        a = cur[i - bpp] if i >= bpp else 0
+        b = up[i]
+        if kind == 3:
+            cur[i] = (cur[i] + ((a + b) >> 1)) & 255
+        else:
+            c = up[i - bpp] if i >= bpp else 0
+            p = a + b - c
+            pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+            predictor = a if pa <= pb and pa <= pc else (b if pb <= pc else c)
+            cur[i] = (cur[i] + predictor) & 255
+    return np.frombuffer(bytes(cur), np.uint8)
+
+
+def load_png(path: str | os.PathLike[str]) -> Any:
+    """Reads a PNG file into a ``(height, width, 4)`` uint8 array (see
+    :func:`decode_png`): a picture the experiment shares, for example
+    ``simlab.load_png("../shared/street.png")``."""
+    with open(path, "rb") as f:
+        return decode_png(f.read())
 
 
 def _rgba_bytes(image: Any, width: int, height: int) -> bytes | memoryview:
