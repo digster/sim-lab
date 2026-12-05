@@ -25,6 +25,7 @@ mod protocol;
 mod smoke;
 mod state;
 mod thumbnail;
+mod tour;
 
 use objc2::MainThreadMarker;
 use tauri::Manager;
@@ -163,7 +164,9 @@ fn main() {
                     Err(error) => tracing::error!(%error, "could not install the native output layer"),
                 }
             })?;
-            if smoke::enabled() {
+            if tour::enabled() {
+                tour::spawn(app.handle().clone());
+            } else if smoke::enabled() {
                 smoke::spawn(app.handle().clone());
             }
             Ok(())

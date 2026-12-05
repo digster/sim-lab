@@ -67,22 +67,22 @@ pub fn output_dir() -> PathBuf {
 }
 
 #[derive(Debug, Serialize)]
-struct Check {
-    what: String,
-    passed: bool,
-    detail: String,
+pub(crate) struct Check {
+    pub(crate) what: String,
+    pub(crate) passed: bool,
+    pub(crate) detail: String,
 }
 
 #[derive(Debug, Serialize, Default)]
-struct Report {
-    passed: bool,
-    blocked: Option<String>,
-    checks: Vec<Check>,
-    images: Vec<String>,
+pub(crate) struct Report {
+    pub(crate) passed: bool,
+    pub(crate) blocked: Option<String>,
+    pub(crate) checks: Vec<Check>,
+    pub(crate) images: Vec<String>,
 }
 
 impl Report {
-    fn check(&mut self, what: &str, passed: bool, detail: impl Into<String>) {
+    pub(crate) fn check(&mut self, what: &str, passed: bool, detail: impl Into<String>) {
         let detail = detail.into();
         tracing::info!(passed, what, %detail, "smoke check");
         self.checks.push(Check {
@@ -92,7 +92,7 @@ impl Report {
         });
     }
 
-    fn keep(&mut self, dir: &Path, name: &str, image: &Image) {
+    pub(crate) fn keep(&mut self, dir: &Path, name: &str, image: &Image) {
         if image.save_png(&dir.join(name)).is_ok() {
             self.images.push(name.to_owned());
         }
@@ -132,7 +132,7 @@ pub fn spawn(app: AppHandle) {
 
 // ----------------------------------------------------------------- helpers --
 
-fn on_main<R: Send + 'static>(app: &AppHandle, f: impl FnOnce() -> R + Send + 'static) -> Option<R> {
+pub(crate) fn on_main<R: Send + 'static>(app: &AppHandle, f: impl FnOnce() -> R + Send + 'static) -> Option<R> {
     let (tx, rx) = mpsc::sync_channel(1);
     app.run_on_main_thread(move || {
         let _ = tx.send(f());
@@ -141,7 +141,7 @@ fn on_main<R: Send + 'static>(app: &AppHandle, f: impl FnOnce() -> R + Send + 's
     rx.recv_timeout(Duration::from_secs(5)).ok()
 }
 
-fn wait_until(timeout: Duration, mut condition: impl FnMut() -> bool) -> bool {
+pub(crate) fn wait_until(timeout: Duration, mut condition: impl FnMut() -> bool) -> bool {
     let deadline = Instant::now() + timeout;
     while Instant::now() < deadline {
         if condition() {
@@ -154,7 +154,7 @@ fn wait_until(timeout: Duration, mut condition: impl FnMut() -> bool) -> bool {
 
 /// Floats the window above other apps' windows without taking focus, so a
 /// covered window is not throttled while the check runs (see LEARNINGS.md).
-fn set_floating(app: &AppHandle, floating: bool) {
+pub(crate) fn set_floating(app: &AppHandle, floating: bool) {
     on_main(app, move || {
         let mtm = MainThreadMarker::new().expect("main thread");
         if floating {
@@ -173,7 +173,7 @@ fn set_floating(app: &AppHandle, floating: bool) {
     });
 }
 
-fn window_visible(app: &AppHandle) -> bool {
+pub(crate) fn window_visible(app: &AppHandle) -> bool {
     on_main(app, || {
         with_layer(|layer| {
             layer
@@ -185,7 +185,7 @@ fn window_visible(app: &AppHandle) -> bool {
     .unwrap_or(false)
 }
 
-fn click(app: &AppHandle, label: &str) {
+pub(crate) fn click(app: &AppHandle, label: &str) {
     if let Some(window) = app.get_webview_window("main") {
         let label = label.replace('"', "\\\"");
         let _ = window.eval(format!("document.querySelector('[aria-label=\"{label}\"]')?.click()"));
@@ -199,7 +199,7 @@ fn invoke(app: &AppHandle, command: &str, args: &serde_json::Value) {
     }
 }
 
-fn click_text(app: &AppHandle, text: &str) {
+pub(crate) fn click_text(app: &AppHandle, text: &str) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.eval(format!(
             "[...document.querySelectorAll('button')].find(b => b.textContent.trim() === {text:?})?.click()"
@@ -215,11 +215,11 @@ fn slot_layer_report(app: &AppHandle, slot: usize) -> Option<LayerReport> {
     on_main(app, move || with_slot_layer(slot, |l| l.report())).flatten()
 }
 
-fn capture_output(app: &AppHandle) -> Option<Image> {
+pub(crate) fn capture_output(app: &AppHandle) -> Option<Image> {
     capture_slot(app, 0)
 }
 
-fn capture_slot(app: &AppHandle, slot: usize) -> Option<Image> {
+pub(crate) fn capture_slot(app: &AppHandle, slot: usize) -> Option<Image> {
     app.state::<AppState>().compositor.get()?.capture(slot)
 }
 
@@ -597,7 +597,7 @@ fn decode_frame(video: &Path, seconds: f32) -> Option<Image> {
 }
 
 /// Brightest minus darkest pixel (sum of channels): a flat image is ~0.
-fn brightness_spread(image: &Image) -> u32 {
+pub(crate) fn brightness_spread(image: &Image) -> u32 {
     let lum: Vec<u32> = image
         .rgba
         .chunks(4)
@@ -794,7 +794,7 @@ fn is_colour(px: Option<[u8; 4]>, rgb: [u8; 3]) -> bool {
 }
 
 /// Files with `extension` in the captures folder.
-fn captures(extension: &str) -> Vec<PathBuf> {
+pub(crate) fn captures(extension: &str) -> Vec<PathBuf> {
     std::fs::read_dir(crate::captures::dir())
         .map(|dir| {
             dir.filter_map(Result::ok)
@@ -807,7 +807,7 @@ fn captures(extension: &str) -> Vec<PathBuf> {
 
 /// Runs `action`, then waits for a capture with `extension` that was not
 /// there before it.
-fn new_capture(extension: &str, timeout: Duration, action: impl FnOnce()) -> Option<PathBuf> {
+pub(crate) fn new_capture(extension: &str, timeout: Duration, action: impl FnOnce()) -> Option<PathBuf> {
     let before = captures(extension);
     action();
     let mut found = None;

@@ -120,6 +120,16 @@ Add `--smoke` to also run the desktop app's smoke check, which opens the real wi
 scripts/check.sh --smoke
 ```
 
+The **library tour** opens every algorithm in the real app, the way a person would, and checks that each one runs, shows a picture and keeps its frame rate: shaders compiled on Metal, sketches in WKWebView, native programs built and drawing (about three minutes, more when native programs build for the first time). Each capture lands in `smoke-output/tour/` to look at. Give experiments or `experiment/algorithm` pairs to visit only those; `scripts/check.sh --tour` runs it after the other checks:
+
+```bash
+scripts/tour.sh
+```
+
+```bash
+scripts/tour.sh glass,fractals/mandelbrot
+```
+
 Off the Mac, in a Linux container such as a Claude Code cloud session, `scripts/check-cloud.sh` runs what can run there: the Rust tests of the core, the renderer and the SDK (GPU tests on SwiftShader, the software Vulkan driver that comes with the container's Chromium), the Mac crates type-checked and linted for `aarch64-apple-darwin`, the Python SDK tests and the interface's tests (on the pre-installed Chromium). The app itself, its smoke check and native Rust or C/C++ programs still need the Mac:
 
 ```bash

@@ -12,7 +12,7 @@ pub fn dir() -> PathBuf {
     if let Some(path) = std::env::var_os("SIMLAB_CAPTURES") {
         return PathBuf::from(path);
     }
-    if crate::smoke::enabled() {
+    if crate::smoke::enabled() || crate::tour::enabled() {
         return crate::smoke::output_dir().join("captures");
     }
     let home = std::env::var_os("HOME").map_or_else(|| PathBuf::from("."), PathBuf::from);
