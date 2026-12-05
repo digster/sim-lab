@@ -1,0 +1,86 @@
+title = "Draining Film"
+description = "A bubble whose film is simulated on the sphere: gravity drains it, so colour bands stream downwards and the top thins through gold and magenta to black; swirls stir it; then it pops and a new one is blown. Press on the bubble to blow on it. Drag elsewhere to orbit."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["bubble.frag", "film.frag", "life.frag", "../shared/film.glsl"]
+tags = ["thin-film interference", "simulation", "fluid"]
+order = 2
+
+[shader]
+camera = { distance = 3.6, pitch = 8.0, yaw = 20.0, target = [0.0, 0.0, 0.0], fov = 45.0 }
+
+# The bubble's age and whether it has popped (see life.frag). Listed first,
+# so it reads the film as the last step left it.
+[[shader.buffers]]
+name = "life"
+file = "life.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 1
+height = 1
+
+# The film: thickness and stirring flow over the sphere, as a
+# latitude-longitude map (see film.frag).
+[[shader.buffers]]
+name = "film"
+file = "film.frag"
+format = "rgba16float"
+wrap = "repeat"
+width = 512
+height = 256
+
+[[params]]
+name = "drainage"
+label = "Drainage"
+type = "float"
+min = 0.0
+max = 3.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "evaporation"
+label = "Evaporation"
+type = "float"
+min = 0.0
+max = 3.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "swirl"
+label = "Swirls"
+type = "float"
+min = 0.0
+max = 2.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "popAt"
+label = "Pops below (nm)"
+type = "float"
+min = 2.0
+max = 60.0
+default = 15.0
+step = 1.0
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["The bubble", "Film thickness"]
+default = "The bubble"
+
+[[presets]]
+name = "Long-lived (glycerine)"
+values = { drainage = 0.4, evaporation = 0.3 }
+
+[[presets]]
+name = "Short-lived"
+values = { drainage = 2.5, evaporation = 2.5 }
+
+[[presets]]
+name = "Calm air"
+values = { swirl = 0.2 }

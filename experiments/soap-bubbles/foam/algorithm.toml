@@ -1,0 +1,43 @@
+title = "Foam"
+description = "A cluster of bubbles sharing walls. Each wall lies where the two bubbles' pressures balance (drawn flat, on their radical plane), a ray collects every film it crosses, and each film adds its own interference colours front to back. Plateau's films meet along curved seams; count the films a ray crosses with Show. Drag to orbit."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["foam.frag", "../shared/film.glsl"]
+tags = ["thin-film interference", "plateau's laws", "geometry"]
+order = 3
+
+[shader]
+camera = { distance = 5.2, pitch = 10.0, yaw = 25.0, target = [0.05, 0.05, 0.0], fov = 45.0 }
+
+[[params]]
+name = "bubbles"
+label = "Bubbles"
+type = "int"
+min = 1
+max = 5
+default = 5
+
+[[params]]
+name = "thinnest"
+label = "Thinnest film (nm)"
+type = "float"
+min = 20.0
+max = 600.0
+default = 200.0
+step = 5.0
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["The foam", "Films crossed"]
+default = "The foam"
+
+[[presets]]
+name = "Double bubble"
+values = { bubbles = 2 }
+
+[[presets]]
+name = "Thin, colourful"
+values = { thinnest = 80.0 }

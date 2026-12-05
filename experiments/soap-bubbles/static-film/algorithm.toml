@@ -1,0 +1,66 @@
+title = "Static Film"
+description = "A soap bubble whose film thickness is a formula: thinnest at the top, where gravity has drained it, thickening towards the bottom, with slow swirls. Thin-film interference, summed over 16 wavelengths, colours what the film reflects: bands of magenta, green and gold, and black where it is thinnest. Drag to orbit."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["bubble.frag", "../shared/film.glsl"]
+tags = ["thin-film interference", "wave optics", "iridescence"]
+order = 1
+
+[shader]
+camera = { distance = 3.6, pitch = 8.0, yaw = 20.0, target = [0.0, 0.0, 0.0], fov = 45.0 }
+
+[[params]]
+name = "topThickness"
+label = "Thickness at the top (nm)"
+type = "float"
+min = 0.0
+max = 600.0
+default = 120.0
+step = 5.0
+
+[[params]]
+name = "bottomThickness"
+label = "Thickness at the bottom (nm)"
+type = "float"
+min = 100.0
+max = 2000.0
+default = 900.0
+step = 10.0
+
+[[params]]
+name = "profile"
+label = "Drainage profile"
+type = "float"
+min = 0.3
+max = 3.0
+default = 1.4
+step = 0.05
+
+[[params]]
+name = "swirl"
+label = "Swirls"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.5
+step = 0.01
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["The bubble", "Film thickness", "Front reflection only"]
+default = "The bubble"
+
+[[presets]]
+name = "Fresh bubble"
+values = { topThickness = 400.0, bottomThickness = 1400.0, swirl = 0.3 }
+
+[[presets]]
+name = "About to pop (black top)"
+values = { topThickness = 10.0, bottomThickness = 700.0, profile = 0.8 }
+
+[[presets]]
+name = "Even film"
+values = { topThickness = 500.0, bottomThickness = 500.0, swirl = 0.0 }
