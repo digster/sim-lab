@@ -1,0 +1,99 @@
+title = "Single Scattering"
+description = "The jelly as a clear gel full of tiny particles, ray-marched: at each step, the key light that reaches that point through the jelly, scattered once towards the eye, dimmed on the way out. Glowing and right for clear jelly; too dark for milky jelly, where light scatters many times. Click the jelly (or press Space) to poke it; drag to orbit."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["jelly.frag", "../shared/scene.glsl", "../shared/wobble.frag"]
+tags = ["volume rendering", "ray marching", "participating media"]
+order = 3
+
+[shader]
+camera = { distance = 5.0, pitch = 16.0, yaw = 18.0, target = [0.0, -0.45, 0.0], fov = 40.0 }
+
+# The spring that makes it wobble (../shared/wobble.frag): 2x1 texels.
+[[shader.buffers]]
+name = "wobble"
+file = "../shared/wobble.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 2
+height = 1
+
+[[params]]
+name = "shape"
+label = "Shape"
+type = "choice"
+options = ["Fluted mould", "Cube", "Dome"]
+default = "Fluted mould"
+
+[[params]]
+name = "color"
+label = "Colour"
+type = "color"
+default = "#e0283f"
+
+[[params]]
+name = "cloudiness"
+label = "Cloudiness"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.15
+step = 0.01
+
+[[params]]
+name = "density"
+label = "Colour density"
+type = "float"
+min = 0.0
+max = 4.0
+default = 1.2
+step = 0.05
+
+[[params]]
+name = "anisotropy"
+label = "Anisotropy (g)"
+type = "float"
+min = -0.5
+max = 0.9
+default = 0.3
+step = 0.01
+
+[[params]]
+name = "marchSteps"
+label = "March steps"
+type = "int"
+min = 4
+max = 64
+default = 32
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["Everything", "Scattered light only", "Seen through only"]
+default = "Everything"
+
+[[presets]]
+name = "Strawberry"
+values = { color = "#e0283f", cloudiness = 0.15, density = 1.2 }
+
+[[presets]]
+name = "Lime"
+values = { color = "#7fd34a", cloudiness = 0.12, density = 1.0 }
+
+[[presets]]
+name = "Orange"
+values = { color = "#f39a2b", cloudiness = 0.3, density = 1.0 }
+
+[[presets]]
+name = "Milk pudding"
+values = { color = "#f4ead8", cloudiness = 0.85, density = 0.6 }
+
+[[presets]]
+name = "Wax"
+values = { color = "#f1d9a4", cloudiness = 0.95, density = 1.5 }
+
+[[presets]]
+name = "Jade"
+values = { color = "#5fbf86", cloudiness = 0.6, density = 1.6 }

@@ -190,11 +190,12 @@ Off the Mac, `scripts/check-cloud.sh` runs every layer above except the shell's 
 
 ## The library (`experiments/`)
 
-Eight experiments. Patterns worth copying:
+Nine experiments. Patterns worth copying:
 
 - **Shared scenes.** Shading Models and Light Transport keep the scene in a `.glsl` library in `shared/` (and Light Transport its image pass in `shared/display.frag`); each algorithm's file holds only what differs, so a linked comparison isolates the algorithm.
 - **Stateful shaders.** Gray-Scott, Life-like CA, GPU Fluid (six buffers, one repeated 30 times, and a 1×1 buffer that remembers the pointer) and the three Light Transport renderers (accumulation in 32-bit floats, `reset_on` naming the parameters that matter).
 - **Objects as distance fields.** Glass traces its shapes (a `shape` choice in the shared scene) from outside and from inside (`traceInside`, sphere tracing on the negated distance), so one tracer serves refraction through any shape.
+- **A tiny buffer as interactive state.** Jelly's wobble is a damped spring in a 2×1 `rgba32float` buffer (`shared/wobble.frag`, listed by all four algorithms): texel 0 the state, texel 1 the input from the last step, so a click (down and up without moving) is told apart from an orbit drag. The progressive algorithm restarts its average while the spring moves.
 - **Searches as generators.** Grid Pathfinding's algorithms yield the cells they touch; `shared/grid.ts` animates any of them.
 - **Python image output.** The Buddhabrot refines a still with `lab.image()`.
 

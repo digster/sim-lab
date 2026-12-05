@@ -1,0 +1,4 @@
+title = "Jelly"
+description = "Light inside a translucent, wobbling dessert, four ways: wrap lighting and Frostbite's backlight trick from games, single scattering ray-marched through the volume, and a random-walk path tracer as the reference. Strawberry, lime, milk pudding, wax and jade. Click it to make it wobble."
+tags = ["graphics", "materials", "subsurface scattering"]
+cover = "single-scattering"

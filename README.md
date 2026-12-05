@@ -8,12 +8,13 @@ Everything in [the plan](docs/PLAN.md) is built: the three screens; three runtim
 
 ## The library
 
-Eight experiments, 33 algorithms, each with an explainer README (open it in the **About** tab):
+Nine experiments, 37 algorithms, each with an explainer README (open it in the **About** tab):
 
 | Experiment | Algorithms |
 |------------|------------|
 | [Water Rendering](experiments/water-rendering/README.md) | Sum of sines, Gerstner waves, game-style water, FFT ocean, height-field ripples |
 | [Glass](experiments/glass/README.md) | One-bounce refraction, ray-traced glass, dispersion, frosted glass |
+| [Jelly](experiments/jelly/README.md) | Wrap lighting, thickness translucency, single scattering, random-walk subsurface |
 | [Fractals](experiments/fractals/README.md) | Mandelbrot set, Julia sets, Mandelbulb, Buddhabrot |
 | [Shading Models](experiments/shading-models/README.md) | Blinn-Phong, Cook-Torrance GGX, anisotropic GGX, clear coat, thin-film iridescence |
 | [Light Transport](experiments/light-transport/README.md) | Direct lighting, path tracing, next-event estimation with MIS |
