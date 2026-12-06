@@ -8,7 +8,7 @@ Everything in [the plan](docs/PLAN.md) is built: the three screens; three runtim
 
 ## The library
 
-Twenty-two experiments, 82 algorithms, each with an explainer README (open it in the **About** tab):
+Twenty-three experiments, 88 algorithms, each with an explainer README (open it in the **About** tab):
 
 | Experiment | Algorithms |
 |------------|------------|
@@ -28,6 +28,7 @@ Twenty-two experiments, 82 algorithms, each with an explainer README (open it in
 | [Sky and Atmosphere](experiments/sky/README.md) | Preetham analytic sky, single scattering (Nishita), multiple scattering with lookup tables and ozone (Hillaire), volumetric clouds |
 | [2D Global Illumination](experiments/gi-2d/README.md) | Brute-force rays, jump-flood distance field with sphere tracing, Radiance Cascades; paint lights and walls |
 | [Black Holes](experiments/black-holes/README.md) | Flat space, thin-lens deflection, Schwarzschild geodesics (photon ring, lifted disk, Doppler beaming) |
+| [Image Effects](experiments/image-effects/README.md) | Bilateral, Kuwahara (classic and generalised), edges (Sobel, DoG, XDoG), ordered dithering, CMYK halftone, error diffusion (Python); a before/after divider |
 | [Fractals](experiments/fractals/README.md) | Mandelbrot set, Julia sets, Mandelbulb, Buddhabrot |
 | [Shading Models](experiments/shading-models/README.md) | Blinn-Phong, Cook-Torrance GGX, anisotropic GGX, clear coat, thin-film iridescence |
 | [Light Transport](experiments/light-transport/README.md) | Direct lighting, path tracing, next-event estimation with MIS |

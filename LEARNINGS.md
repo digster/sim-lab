@@ -258,3 +258,11 @@ In Snow's GPU test, one command buffer with 1,500 compute steps (4,500 dispatche
 ## naga's GLSL wants matching integer operands
 
 `ivec2 % int` fails to compile ("Operation Modulo can't work with … Vector … and … Scalar"); write `texel % ivec2(b)` (and `/ ivec2(b)` to be safe). Floating-point vector-scalar arithmetic is fine.
+
+## Shader loops: bound them by the radius, and skip work that is zero
+
+Neighbourhood filters written with a fixed loop (−12…12) and `continue` outside the radius pay for the full 625 iterations whatever the radius; bounding the loops by the radius (a uniform-derived bound, which naga accepts) took the bilateral filter from 60 to 120 frames a second. And the generalised Kuwahara filter updated all eight sectors for every pixel though only two have non-zero weight: updating those two took it from 20 to 60.
+
+## Smooth angular windows: mind the period
+
+A window built from cos(2θ) over the whole circle is 1 again at θ = 180°, so a "sector" also takes the pixels opposite it. The generalised Kuwahara filter did this at first, straddled every edge and looked like a plain blur; limit the window to |θ| < 45° (or use a function with the right period).

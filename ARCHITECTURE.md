@@ -190,7 +190,7 @@ Off the Mac, `scripts/check-cloud.sh` runs every layer above except the shell's 
 
 ## The library (`experiments/`)
 
-Twenty-two experiments. Patterns worth copying:
+Twenty-three experiments. Patterns worth copying:
 
 - **Shared scenes.** Shading Models and Light Transport keep the scene in a `.glsl` library in `shared/` (and Light Transport its image pass in `shared/display.frag`); each algorithm's file holds only what differs, so a linked comparison isolates the algorithm.
 - **Stateful shaders.** Gray-Scott, Life-like CA, GPU Fluid (six buffers, one repeated 30 times, and a 1×1 buffer that remembers the pointer) and the three Light Transport renderers (accumulation in 32-bit floats, `reset_on` naming the parameters that matter).
@@ -211,6 +211,8 @@ Twenty-two experiments. Patterns worth copying:
 - **Lookup tables computed once.** Sky and Atmosphere's Hillaire sky keeps three tables in `rgba16float` buffers (linear filtering, unlike `rgba32float`): two are computed on step 0 and then copy themselves (`if (iStep > 0) { fragColor = texelFetch(own, …); return; }`), so they cost nothing per frame and are rebuilt only when `reset_on` names a parameter they depend on; the third is rebuilt every frame from the first two.
 - **A pass that knows its round.** 2D Global Illumination's jump flood needs a different step size in each of its 13 passes, but `repeat` runs the same shader 13 times. Each texel keeps its round number in its fourth channel and advances it modulo 13, so every repetition knows which round it is and the field is rebuilt from scratch each step (`shared/field.frag`).
 - **Cascades listed top down.** Radiance Cascades keeps one buffer per cascade, listed from the coarsest down, so each reads the one above as computed in the same step; with the scene, the pen and the distance field that is the runtime's limit of eight buffers.
+- **Pictures shared by an experiment.** Image Effects' shaders read three PNGs from `shared/` as `[[shader.textures]]` (the lab's own renders, made with the thumbnails example's `--size` and `--out`), and the Python algorithm reads the same files with `simlab.load_png`. A 1×1 buffer keeps the before/after divider where the pointer last pressed.
+- **Python tests beside a Python algorithm.** `experiments/*/*/test_*.py` run with pytest in the algorithm's own uv environment (`scripts/experiment-tests.sh`): Error Diffusion checks its vectorised wavefront order against the textbook loop.
 - **Searches as generators.** Grid Pathfinding's algorithms yield the cells they touch; `shared/grid.ts` animates any of them.
 - **Python image output.** The Buddhabrot refines a still with `lab.image()`.
 

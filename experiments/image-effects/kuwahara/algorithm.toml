@@ -1,0 +1,63 @@
+title = "Kuwahara Filter"
+description = "Smoothing that keeps edges by choosing, around each pixel, the neighbourhood that varies least: the classic four squares, or the generalised eight soft sectors that paint brush-like strokes. Drag the divider to compare."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["kuwahara.frag", "../shared/divider.frag", "../shared/picture.glsl"]
+tags = ["painterly", "edge-preserving"]
+order = 2
+
+[shader]
+
+[[shader.textures]]
+name = "mountains"
+file = "../shared/mountains.png"
+
+[[shader.textures]]
+name = "clouds"
+file = "../shared/clouds.png"
+
+[[shader.textures]]
+name = "blackhole"
+file = "../shared/black-hole.png"
+
+# Where the before/after divider is (drag to move it).
+[[shader.buffers]]
+name = "divider"
+file = "../shared/divider.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 1
+height = 1
+
+[[params]]
+name = "picture"
+label = "Picture"
+type = "choice"
+options = ["Mountains", "Clouds", "Black hole"]
+default = "Mountains"
+
+[[params]]
+name = "variant"
+label = "Variant"
+type = "choice"
+options = ["Classic (four squares)", "Generalised (eight sectors)"]
+default = "Generalised (eight sectors)"
+
+[[params]]
+name = "radius"
+label = "Radius (pixels)"
+type = "float"
+min = 2.0
+max = 12.0
+default = 6.0
+step = 1.0
+
+[[params]]
+name = "sharpness"
+label = "Sharpness q (generalised)"
+type = "float"
+min = 1.0
+max = 16.0
+default = 8.0
+step = 0.5

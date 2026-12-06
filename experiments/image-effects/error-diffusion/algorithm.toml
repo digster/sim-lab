@@ -1,0 +1,53 @@
+title = "Error Diffusion"
+description = "Dithering that passes each pixel's rounding error on to the pixels not yet done: Floyd-Steinberg, Atkinson, Jarvis-Judice-Ninke and Stucki. Sequential by nature, so in Python, vectorised along wavefronts of pixels that can be done together. A still, redone when you change it."
+language = "python"
+runtime = "native"
+output = "image"
+build = "uv sync --quiet"
+run = "uv run --quiet python main.py"
+files = ["main.py", "test_diffusion.py", "pyproject.toml"]
+tags = ["dithering", "Floyd-Steinberg", "numpy"]
+order = 6
+
+[[params]]
+name = "picture"
+label = "Picture"
+type = "choice"
+options = ["Mountains", "Clouds", "Black hole"]
+default = "Mountains"
+
+[[params]]
+name = "kernel"
+label = "Kernel"
+type = "choice"
+options = ["Floyd-Steinberg", "Atkinson", "Jarvis-Judice-Ninke", "Stucki"]
+default = "Floyd-Steinberg"
+
+[[params]]
+name = "levels"
+label = "Levels per channel"
+type = "int"
+min = 2
+max = 8
+default = 2
+
+[[params]]
+name = "colour"
+label = "Colour"
+type = "bool"
+default = false
+
+[[params]]
+name = "pixel"
+label = "Dot size (picture pixels)"
+type = "int"
+min = 1
+max = 4
+default = 2
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["Dithered", "Rounded (no dithering)", "Original"]
+default = "Dithered"

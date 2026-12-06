@@ -1,0 +1,68 @@
+title = "Dithering"
+description = "Showing a picture with a few levels per channel: plain rounding makes bands; random noise and the Bayer matrix trade them for grain or a regular cross-hatch whose average is right. Drag the divider to compare."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["dither.frag", "../shared/divider.frag", "../shared/picture.glsl"]
+tags = ["dithering", "quantisation"]
+order = 4
+
+[shader]
+
+[[shader.textures]]
+name = "mountains"
+file = "../shared/mountains.png"
+
+[[shader.textures]]
+name = "clouds"
+file = "../shared/clouds.png"
+
+[[shader.textures]]
+name = "blackhole"
+file = "../shared/black-hole.png"
+
+# Where the before/after divider is (drag to move it).
+[[shader.buffers]]
+name = "divider"
+file = "../shared/divider.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 1
+height = 1
+
+[[params]]
+name = "picture"
+label = "Picture"
+type = "choice"
+options = ["Mountains", "Clouds", "Black hole"]
+default = "Mountains"
+
+[[params]]
+name = "method"
+label = "Method"
+type = "choice"
+options = ["Threshold (no dithering)", "Random noise", "Bayer 8×8"]
+default = "Bayer 8×8"
+
+[[params]]
+name = "levels"
+label = "Levels per channel"
+type = "int"
+min = 2
+max = 8
+default = 2
+
+[[params]]
+name = "colour"
+label = "Colour"
+type = "bool"
+default = false
+
+[[params]]
+name = "cell"
+label = "Dot size (screen pixels)"
+type = "float"
+min = 1.0
+max = 8.0
+default = 3.0
+step = 1.0

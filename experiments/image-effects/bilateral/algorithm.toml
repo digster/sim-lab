@@ -1,0 +1,56 @@
+title = "Bilateral Filter"
+description = "A blur that stops at edges: neighbours are weighted by distance and by how alike their colour is. Smooth regions flatten, edges stay sharp; strongly applied, a cartoon. Drag the divider to compare."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["bilateral.frag", "../shared/divider.frag", "../shared/picture.glsl"]
+tags = ["edge-preserving", "smoothing"]
+order = 1
+
+[shader]
+
+[[shader.textures]]
+name = "mountains"
+file = "../shared/mountains.png"
+
+[[shader.textures]]
+name = "clouds"
+file = "../shared/clouds.png"
+
+[[shader.textures]]
+name = "blackhole"
+file = "../shared/black-hole.png"
+
+# Where the before/after divider is (drag to move it).
+[[shader.buffers]]
+name = "divider"
+file = "../shared/divider.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 1
+height = 1
+
+[[params]]
+name = "picture"
+label = "Picture"
+type = "choice"
+options = ["Mountains", "Clouds", "Black hole"]
+default = "Mountains"
+
+[[params]]
+name = "spatial"
+label = "Spatial σ (pixels)"
+type = "float"
+min = 0.5
+max = 8.0
+default = 4.0
+step = 0.1
+
+[[params]]
+name = "range"
+label = "Range σ (colour difference)"
+type = "float"
+min = 0.01
+max = 1.0
+default = 0.12
+step = 0.01

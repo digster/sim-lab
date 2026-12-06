@@ -1,0 +1,53 @@
+title = "Halftone"
+description = "Printing with four inks that are either there or not: cyan, magenta, yellow and black dots on grids turned to different angles, larger where the picture needs more ink. Drag the divider to compare."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["halftone.frag", "../shared/divider.frag", "../shared/picture.glsl"]
+tags = ["printing", "CMYK"]
+order = 5
+
+[shader]
+
+[[shader.textures]]
+name = "mountains"
+file = "../shared/mountains.png"
+
+[[shader.textures]]
+name = "clouds"
+file = "../shared/clouds.png"
+
+[[shader.textures]]
+name = "blackhole"
+file = "../shared/black-hole.png"
+
+# Where the before/after divider is (drag to move it).
+[[shader.buffers]]
+name = "divider"
+file = "../shared/divider.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 1
+height = 1
+
+[[params]]
+name = "picture"
+label = "Picture"
+type = "choice"
+options = ["Mountains", "Clouds", "Black hole"]
+default = "Mountains"
+
+[[params]]
+name = "cell"
+label = "Screen spacing (screen pixels)"
+type = "float"
+min = 3.0
+max = 32.0
+default = 9.0
+step = 0.5
+
+[[params]]
+name = "mono"
+label = "Black ink only"
+type = "bool"
+default = false

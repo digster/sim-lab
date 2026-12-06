@@ -1,0 +1,12 @@
+[project]
+name = "error-diffusion"
+version = "0.1.0"
+description = "Error-diffusion dithering (Floyd-Steinberg and relatives) with NumPy, for Sim Lab."
+requires-python = ">=3.10"
+dependencies = ["numpy>=2", "simlab"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+simlab = { path = "../../../sdk/python", editable = true }

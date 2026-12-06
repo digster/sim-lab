@@ -1,0 +1,4 @@
+title = "Image Effects"
+description = "Classic image filters on the lab's own renders, each with a before/after divider to drag: an edge-preserving blur, painterly smoothing, three edge detectors, ordered dithering, CMYK halftone, and error diffusion (the one filter that has to run in order, in Python)."
+tags = ["image processing", "filters", "non-photorealistic rendering"]
+cover = "kuwahara"

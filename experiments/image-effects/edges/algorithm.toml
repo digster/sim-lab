@@ -1,0 +1,81 @@
+title = "Edge Detection"
+description = "Where brightness changes: the Sobel gradient, the Difference of Gaussians (edges at one scale), and XDoG, which turns the difference into a pen-and-ink drawing with filled shadows. Drag the divider to compare."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["edges.frag", "../shared/divider.frag", "../shared/picture.glsl"]
+tags = ["edges", "line drawing"]
+order = 3
+
+[shader]
+
+[[shader.textures]]
+name = "mountains"
+file = "../shared/mountains.png"
+
+[[shader.textures]]
+name = "clouds"
+file = "../shared/clouds.png"
+
+[[shader.textures]]
+name = "blackhole"
+file = "../shared/black-hole.png"
+
+# Where the before/after divider is (drag to move it).
+[[shader.buffers]]
+name = "divider"
+file = "../shared/divider.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 1
+height = 1
+
+[[params]]
+name = "picture"
+label = "Picture"
+type = "choice"
+options = ["Mountains", "Clouds", "Black hole"]
+default = "Mountains"
+
+[[params]]
+name = "method"
+label = "Method"
+type = "choice"
+options = ["Sobel", "Difference of Gaussians", "XDoG"]
+default = "XDoG"
+
+[[params]]
+name = "sigma"
+label = "Scale σ (pixels; DoG and XDoG)"
+type = "float"
+min = 0.5
+max = 4.0
+default = 1.2
+step = 0.05
+
+[[params]]
+name = "threshold"
+label = "Threshold"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.45
+step = 0.01
+
+[[params]]
+name = "sharpen"
+label = "Sharpen p (XDoG)"
+type = "float"
+min = 0.0
+max = 60.0
+default = 20.0
+step = 0.5
+
+[[params]]
+name = "phi"
+label = "Softness φ (XDoG)"
+type = "float"
+min = 1.0
+max = 200.0
+default = 30.0
+step = 1.0
