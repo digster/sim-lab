@@ -1,0 +1,15 @@
+[package]
+name = "grains"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Not part of the Sim Lab workspace: an experiment builds on its own.
+[workspace]
+
+[dependencies]
+sand-snow-view = { path = "../shared/view" }
+glam = "0.34.3"
+
+[profile.release]
+debug = false

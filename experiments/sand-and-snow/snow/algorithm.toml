@@ -1,0 +1,80 @@
+title = "Snow (Material Point Method)"
+description = "Snow as a continuum that packs, sticks and breaks: particles carry how the material has been deformed, a grid handles contact and collisions, and plasticity decides what stays deformed (Stomakhin et al.'s snow; also Drucker-Prager sand and an elastic jelly). Snowballs collide, hit a wall, or a column collapses. MLS-MPM in 3D on the GPU, in Rust; drag to orbit."
+language = "rust"
+runtime = "native"
+output = "surface"
+build = "cargo build --release"
+run = "./target/release/snow"
+files = ["src/main.rs", "src/mpm.rs", "src/mpm.wgsl", "Cargo.toml", "../shared/view/src/lib.rs", "../shared/view/src/view.wgsl"]
+tags = ["MPM", "continuum", "GPU compute", "plasticity"]
+order = 3
+
+[[params]]
+name = "scene"
+label = "Scene"
+type = "choice"
+options = ["Two snowballs collide", "Throw at a wall", "Collapse a column"]
+default = "Two snowballs collide"
+
+[[params]]
+name = "material"
+label = "Material"
+type = "choice"
+options = ["Snow", "Sand", "Jelly"]
+default = "Snow"
+
+[[params]]
+name = "speed"
+label = "Throwing speed (m/s)"
+type = "float"
+min = 0.5
+max = 8.0
+default = 3.0
+step = 0.1
+
+[[params]]
+name = "friction"
+label = "Floor friction"
+type = "float"
+min = 0.0
+max = 1.5
+default = 0.4
+step = 0.01
+
+[[params]]
+name = "angle"
+label = "Sand friction angle (degrees)"
+type = "float"
+min = 15.0
+max = 60.0
+default = 35.0
+step = 0.5
+
+[[params]]
+name = "substeps"
+label = "Steps per frame"
+type = "int"
+min = 1
+max = 120
+default = 40
+
+[[params]]
+name = "dt"
+label = "Step (×10⁻⁴ s)"
+type = "float"
+min = 0.2
+max = 2.0
+default = 1.0
+step = 0.05
+
+[[presets]]
+name = "Sand column"
+values = { scene = "Collapse a column", material = "Sand" }
+
+[[presets]]
+name = "Jelly at a wall"
+values = { scene = "Throw at a wall", material = "Jelly" }
+
+[[presets]]
+name = "Hard throw (6 m/s)"
+values = { scene = "Throw at a wall", speed = 6.0 }

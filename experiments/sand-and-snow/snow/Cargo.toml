@@ -1,0 +1,17 @@
+[package]
+name = "snow"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Not part of the Sim Lab workspace: an experiment builds on its own.
+[workspace]
+
+[dependencies]
+sand-snow-view = { path = "../shared/view" }
+wgpu = "30.0.2"
+glam = "0.34.3"
+bytemuck = { version = "1.25.2", features = ["derive"] }
+
+[profile.release]
+debug = false

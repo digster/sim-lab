@@ -8,7 +8,7 @@ written. Outputs are PNGs to look at; nothing here is part of `check.sh`.
 | Tool | Runs | How |
 |------|------|-----|
 | `variant.py` | A **shader** algorithm, with some parameter defaults changed | Copies the experiment to a temporary library and renders it with `cargo run -p simlab-render --example thumbnails` (stateful shaders run from the start for `--time` seconds) |
-| `run_native.py` | A **native** program (`frames` or `image` output) | Builds and runs it as the app does (`SIMLAB_PARAMS`, `SIMLAB_FRAMES` / `SIMLAB_OUT`, JSON on stdin), optionally drags the pointer, reads the last frame or image, quits |
+| `run_native.py` | A **native** program (`frames` or `image` output; `surface` programs that can also write frames with `--output frames`, as Sand and Snow's do) | Builds and runs it as the app does (`SIMLAB_PARAMS`, `SIMLAB_FRAMES` / `SIMLAB_OUT`, JSON on stdin), optionally drags the pointer, reads the last frame or image, quits |
 | `sketch.mjs` + `serve_lab.mjs` | A **web** sketch (JavaScript or TypeScript) | Loads the app's own sketch worker from the Vite dev server in Chromium and gives it the sketch's files from `serve_lab.mjs`, which serves them like the app's `lab://` route (listed files only, shared files, TypeScript stripped); captures the canvas |
 | `pngio.py` | | PNG decoding and encoding with NumPy and zlib, and `fit` (a 640×400 thumbnail, letterboxed like the app's) |
 

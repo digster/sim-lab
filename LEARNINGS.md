@@ -238,3 +238,15 @@ With lacunarity 2 and gain 0.5, every octave adds as much *slope* as the first (
 ## Shade from interpolated slopes, not slopes of interpolated heights
 
 Upsampling a height grid bilinearly and differentiating per pixel puts a crease at every cell's edge, and a low sun shows each cell as a facet ("dimples"). Take slopes on the grid (central differences) and interpolate those (Droplet Erosion's `render`; the 3D terrain meshes do the same per vertex).
+
+## Neighbour rules on a grid are anisotropic
+
+A talus rule that compares each of eight neighbours with `tan(angle) × distance` lets slopes facing between the grid's directions stand about 8% steeper (the drop to any one neighbour is the slope times the cosine of the angle off downhill), and a poured heap grows as an octagonal pyramid. Measure "too steep" along the slope (a Sobel gradient) and give each neighbour the threshold `tan(angle) × distance × cos(angle off downhill)` (Sandpile's `avalanche.frag`). Thermal Erosion keeps the simple rule; its starting land hides the effect.
+
+## Frictional particles stand in perfect stacks
+
+Grains that cannot roll, placed exactly on top of each other (a spout dropping them in the same spots, a column filled as a lattice), stand as pillars indefinitely: the stacking weights and static friction hold an unstable equilibrium exactly. Randomise where they start (turn and shift the spout's pattern; let a column settle inside a temporary wall), and never jitter particles individually by more than the gap between them, or overlapping neighbours burst apart.
+
+## Keep GPU submissions to a few hundred passes
+
+In Snow's GPU test, one command buffer with 1,500 compute steps (4,500 dispatches) made the device invalid, and the next buffer creation failed with "invalid" rather than a clear error; three submissions of 500 ran fine. Split long runs (the program submits 40 steps a frame).

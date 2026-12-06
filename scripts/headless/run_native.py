@@ -3,7 +3,11 @@ output: build, run with SIMLAB_* set, feed stdin (params, pointer), read the
 frame file (frames) or SIMLAB_OUT (image), stop with quit.
 
 usage: run_native.py <algorithm dir> --seconds N --out out.png [--size 1280x800]
-       [--params '{"k": v}'] [--drag x0,y0,x1,y1] [--thumb]"""
+       [--params '{"k": v}'] [--drag x0,y0,x1,y1] [--thumb] [--output frames]
+
+--output frames runs a program as if its manifest said output = "frames":
+for surface programs that can also write frames (Sand and Snow's shared
+view does, when SIMLAB_FRAMES is set), so they can be checked headless."""
 import argparse, json, os, subprocess, sys, tempfile, threading, time, tomllib, struct, pathlib
 import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
@@ -13,9 +17,11 @@ a = argparse.ArgumentParser()
 a.add_argument("dir"); a.add_argument("--seconds", type=float, default=5); a.add_argument("--out", required=True)
 a.add_argument("--size", default="1280x800"); a.add_argument("--params", default="{}"); a.add_argument("--drag")
 a.add_argument("--thumb", action="store_true", help="shrink to a 640x400 thumbnail")
+a.add_argument("--output", help="override the manifest's output (frames, for surface programs that can write frames)")
 args = a.parse_args()
 d = pathlib.Path(args.dir).resolve(); m = tomllib.loads((d / "algorithm.toml").read_text())
 w, h = map(int, args.size.split("x"))
+if args.output: m["output"] = args.output
 params = {p["name"]: p["default"] for p in m.get("params", [])}; params.update(json.loads(args.params))
 tmp = tempfile.mkdtemp(); env = dict(os.environ, SIMLAB_PARAMS=json.dumps(params), SIMLAB_WIDTH=str(w), SIMLAB_HEIGHT=str(h))
 frames = os.path.join(tmp, "frames"); out = os.path.join(tmp, "out"); os.mkdir(out)

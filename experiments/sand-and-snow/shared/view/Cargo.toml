@@ -1,0 +1,15 @@
+[package]
+name = "sand-snow-view"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "What the Sand and Snow programs share: an orbit camera onto grains drawn as shadowed spheres, into Sim Lab's shared surface (or a frame file, for headless checks)."
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+simlab-sdk = { path = "../../../../sdk/rust" }
+wgpu = "30.0.2"
+glam = { version = "0.34.3", features = ["bytemuck"] }
+bytemuck = { version = "1.25.2", features = ["derive"] }

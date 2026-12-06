@@ -1,0 +1,108 @@
+title = "Sandpile"
+description = "A heap of sand as a height field on the GPU, with two critical angles: still sand gives way above about 35° and moving sand stops at about 32°, so a heap fed from the top grows in avalanches. Sand pours at the middle, or wherever you press; drawn as a 3D mesh. Drag to orbit."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["avalanche.frag", "aim.frag", "sand.vert", "sand.frag", "sky.frag", "pile.glsl"]
+tags = ["granular", "self-organised criticality", "cellular automaton"]
+order = 1
+
+[shader]
+grid = 256
+size = 3.0
+background = "sky.frag"
+camera = { distance = 2.4, pitch = 24.0, yaw = 30.0, target = [0.0, 0.18, 0.0], fov = 45.0 }
+steps = "speed"
+reset_on = ["material"]
+
+# Where sand pours this step (the spout, or the pointer).
+[[shader.buffers]]
+name = "aim"
+file = "aim.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 1
+height = 1
+
+# The sand: height, moving or not, freshly landed.
+[[shader.buffers]]
+name = "pile"
+file = "avalanche.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 256
+height = 256
+
+[[params]]
+name = "stop"
+label = "Angle of repose (stops)"
+type = "float"
+min = 10.0
+max = 60.0
+default = 32.0
+step = 0.5
+
+[[params]]
+name = "start"
+label = "Maximum angle of stability (starts)"
+type = "float"
+min = 10.0
+max = 70.0
+default = 35.0
+step = 0.5
+
+[[params]]
+name = "pour"
+label = "Pour rate"
+type = "float"
+min = 0.0
+max = 4.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "rate"
+label = "Slide rate"
+type = "float"
+min = 0.05
+max = 1.0
+default = 0.5
+step = 0.01
+
+[[params]]
+name = "material"
+label = "Material"
+type = "choice"
+options = ["Sand", "Snow", "Gravel"]
+default = "Sand"
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["The pile", "Moving sand", "Slope"]
+default = "The pile"
+
+[[params]]
+name = "speed"
+label = "Steps per frame"
+type = "int"
+min = 0
+max = 48
+default = 16
+
+[[presets]]
+name = "Dry sand"
+values = { material = "Sand", stop = 32.0, start = 35.0 }
+
+[[presets]]
+name = "No hysteresis (one angle)"
+values = { stop = 33.0, start = 33.0 }
+
+[[presets]]
+name = "Wet snow (cohesive, steep)"
+values = { material = "Snow", stop = 42.0, start = 52.0 }
+
+[[presets]]
+name = "Gravel"
+values = { material = "Gravel", stop = 38.0, start = 41.0 }

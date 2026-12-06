@@ -190,7 +190,7 @@ Off the Mac, `scripts/check-cloud.sh` runs every layer above except the shell's 
 
 ## The library (`experiments/`)
 
-Eighteen experiments. Patterns worth copying:
+Nineteen experiments. Patterns worth copying:
 
 - **Shared scenes.** Shading Models and Light Transport keep the scene in a `.glsl` library in `shared/` (and Light Transport its image pass in `shared/display.frag`); each algorithm's file holds only what differs, so a linked comparison isolates the algorithm.
 - **Stateful shaders.** Gray-Scott, Life-like CA, GPU Fluid (six buffers, one repeated 30 times, and a 1×1 buffer that remembers the pointer) and the three Light Transport renderers (accumulation in 32-bit floats, `reset_on` naming the parameters that matter).
@@ -205,6 +205,8 @@ Eighteen experiments. Patterns worth copying:
 - **More state than one texture holds.** Wind Tunnel's Lattice Boltzmann keeps nine populations in three buffers; since a pass sees the latest contents of buffers listed before it, three copy passes take the previous step's values first and the update passes read only the copies. **Pointer input in a fixed-size simulation** goes through a pane-scaled buffer (`walls`): only a buffer with the pane's shape can place the pointer in a letterboxed view.
 - **Work once per step in a 1×1 pass.** Terrain's erosion algorithms march the pointer's ray against the land in a 1×1 buffer (`shared/aim.frag`, listed first) and every simulation pass reads the result, instead of each of 65,536 cells marching the same ray. The shared pass calls `surfaceAt(uv)`, which each algorithm defines in its own library for its own buffers.
 - **One start, three methods.** Terrain's erosion algorithms all begin from `startingHeight` (`shared/land.glsl`); the Python one ports it to NumPy (`droplet-erosion/land.py`) so the comparison is like for like across runtimes.
+- **A Rust crate shared by algorithms.** Sand and Snow's two Rust programs depend on `shared/view` (a path dependency, outside the Sim Lab workspace like the programs): the orbit camera, the shared surface, the floor, a sun shadow map and spheres drawn as ray-traced impostors. A program hands it a slice of grains, or (Snow) a GPU buffer its compute passes fill, so particles never return to the CPU. With `SIMLAB_FRAMES` set the view renders offscreen and writes frames instead, which is how `run_native.py --output frames` checks surface programs headless.
+- **Scatter on the GPU with integer atomics.** Snow's MPM adds every particle's mass and momentum to grid nodes with `atomicAdd` on 32-bit integers (fixed point, 2¹⁶ per particle mass), since WGSL has no atomic float addition; a pass afterwards turns them back into floats.
 - **Searches as generators.** Grid Pathfinding's algorithms yield the cells they touch; `shared/grid.ts` animates any of them.
 - **Python image output.** The Buddhabrot refines a still with `lab.image()`.
 

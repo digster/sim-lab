@@ -1,0 +1,4 @@
+title = "Sand and Snow"
+description = "Heaps of granular matter in 3D, three ways: a height field that avalanches between two critical angles, thousands of grains with friction, and snow as a continuum with the Material Point Method, which packs, sticks and breaks."
+tags = ["simulation", "granular", "3D"]
+cover = "grains"
