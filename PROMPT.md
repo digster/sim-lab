@@ -89,3 +89,10 @@
 - The tags row in the main page has become too big. Make it collapsible.
 - Yes, clean them up (merge the duplicate tags in the experiment files and sort the tag list without regard to capitals).
 - Yes, merge it
+
+## 2026-12-06
+
+- Plan to add car physics experiments.
+- Can we also incorporate things from how the game BeamNG works? Also, maybe something in terms of how gears work, including manual gear systems, in terms of torque and other things.
+- (Comments on the plan) "rigid-body wheels on XPBD joints": let's also add this. "rear-wheel-drive": should we also have something to highlight the difference between rear-wheel drive, front-wheel drive and an all-wheel drive? "Game Car Physics": were some things removed from this section from the last revision?
+- (Plan approved.)
