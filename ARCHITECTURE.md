@@ -190,7 +190,7 @@ Off the Mac, `scripts/check-cloud.sh` runs every layer above except the shell's 
 
 ## The library (`experiments/`)
 
-Seventeen experiments. Patterns worth copying:
+Eighteen experiments. Patterns worth copying:
 
 - **Shared scenes.** Shading Models and Light Transport keep the scene in a `.glsl` library in `shared/` (and Light Transport its image pass in `shared/display.frag`); each algorithm's file holds only what differs, so a linked comparison isolates the algorithm.
 - **Stateful shaders.** Gray-Scott, Life-like CA, GPU Fluid (six buffers, one repeated 30 times, and a 1×1 buffer that remembers the pointer) and the three Light Transport renderers (accumulation in 32-bit floats, `reset_on` naming the parameters that matter).
@@ -203,6 +203,8 @@ Seventeen experiments. Patterns worth copying:
 - **A simulation drawn as a mesh.** Flowing Lava steps a virtual-pipes flow in two buffers (`flux`, then `lava`) and draws the grid mesh lifted by the result: its vertex stage reads `lava` with `textureLod`, and a GLSL library (`terrain.glsl`, listed after the shared file it uses) gives every pass the same ground.
 - **Filtering procedural detail.** Woven Satin measures a thread's size on screen with `fwidth` and blends from per-yarn shading to the cloth's average (warp and weft by their share of the weave) once threads are under about two pixels, instead of letting them alias into moiré.
 - **More state than one texture holds.** Wind Tunnel's Lattice Boltzmann keeps nine populations in three buffers; since a pass sees the latest contents of buffers listed before it, three copy passes take the previous step's values first and the update passes read only the copies. **Pointer input in a fixed-size simulation** goes through a pane-scaled buffer (`walls`): only a buffer with the pane's shape can place the pointer in a letterboxed view.
+- **Work once per step in a 1×1 pass.** Terrain's erosion algorithms march the pointer's ray against the land in a 1×1 buffer (`shared/aim.frag`, listed first) and every simulation pass reads the result, instead of each of 65,536 cells marching the same ray. The shared pass calls `surfaceAt(uv)`, which each algorithm defines in its own library for its own buffers.
+- **One start, three methods.** Terrain's erosion algorithms all begin from `startingHeight` (`shared/land.glsl`); the Python one ports it to NumPy (`droplet-erosion/land.py`) so the comparison is like for like across runtimes.
 - **Searches as generators.** Grid Pathfinding's algorithms yield the cells they touch; `shared/grid.ts` animates any of them.
 - **Python image output.** The Buddhabrot refines a still with `lab.image()`.
 

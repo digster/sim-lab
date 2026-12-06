@@ -1,0 +1,101 @@
+title = "Droplet Erosion"
+description = "Erosion one raindrop at a time: each drop rolls downhill with a little inertia, picks up soil while it speeds down and drops it where it slows, then dries up. Hundreds of thousands of them carve gullies into the same mountain range as the shader algorithms, shown from above as a shaded relief map. NumPy, drops in lockstep batches. Press and hold to rain on a spot."
+language = "python"
+runtime = "native"
+output = "frames"
+build = "uv sync --quiet"
+run = "uv run --quiet python main.py"
+files = ["main.py", "land.py", "pyproject.toml"]
+tags = ["erosion", "particles", "numpy"]
+order = 4
+
+[[params]]
+name = "inertia"
+label = "Inertia"
+type = "float"
+min = 0.0
+max = 0.9
+default = 0.05
+step = 0.01
+
+[[params]]
+name = "capacity"
+label = "Carrying capacity"
+type = "float"
+min = 0.5
+max = 16.0
+default = 4.0
+step = 0.1
+
+[[params]]
+name = "erosion"
+label = "Erosion rate"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.3
+step = 0.01
+
+[[params]]
+name = "deposition"
+label = "Deposition rate"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.3
+step = 0.01
+
+[[params]]
+name = "evaporation"
+label = "Evaporation (per step)"
+type = "float"
+min = 0.0
+max = 0.1
+default = 0.01
+step = 0.001
+
+[[params]]
+name = "radius"
+label = "Erosion radius (cells)"
+type = "float"
+min = 1.0
+max = 6.0
+default = 3.0
+step = 0.1
+
+[[params]]
+name = "droplets"
+label = "Drops (thousands)"
+type = "int"
+min = 10
+max = 1000
+default = 150
+
+[[params]]
+name = "batch"
+label = "Drops per frame"
+type = "int"
+min = 100
+max = 20000
+default = 2000
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["Shaded relief", "Erosion and deposition", "Droplet paths"]
+default = "Shaded relief"
+
+[[params]]
+name = "contours"
+label = "Contour lines"
+type = "bool"
+default = true
+
+[[presets]]
+name = "Lazy drops (high inertia)"
+values = { inertia = 0.5 }
+
+[[presets]]
+name = "Gully carving (strong, narrow)"
+values = { capacity = 10.0, erosion = 0.6, radius = 1.5 }

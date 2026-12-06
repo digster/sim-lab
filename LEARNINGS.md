@@ -226,3 +226,15 @@ A buffer's name is a `#define` in every pass (see "A GLSL buffer's name is a mac
 ## Measure claims before writing them
 
 An explainer said next-event estimation with MIS was clearly less noisy than shadow rays alone; measured, the difference was 3 to 7% on this all-matte scene. READMEs state what was measured (`scripts/headless/` and a little NumPy make it quick).
+
+## Particles in lockstep overshoot together
+
+Vectorising a one-at-a-time particle method (Droplet Erosion's raindrops in NumPy) runs thousands of particles in the same step against the same state. A rule that is safe for one particle ("never dig deeper than the drop ahead") is not safe for twenty on one cell: together they dig twenty times as deep, the pit draws in more drops, and heights reached 1e130. Scale each particle's share of a bounded change by how many share its cell that step (`np.bincount` of the cell index). Open boundaries need an anchor too: drops leaving the map left the edge cells with no base level, so the edges cut down without limit until erosion stopped at height 0.
+
+## fBm slopes: gain 0.5 puts the roughness in the finest octave
+
+With lacunarity 2 and gain 0.5, every octave adds as much *slope* as the first (half the height at twice the frequency), so the shading is dominated by the finest octave and the median slope of Terrain's starting range was 36°, steeper than the angle of repose. A gain of 0.4 leaves the big shapes in charge (median 28°). Look at slopes, not heights, when choosing fBm parameters for something that will be lit.
+
+## Shade from interpolated slopes, not slopes of interpolated heights
+
+Upsampling a height grid bilinearly and differentiating per pixel puts a crease at every cell's edge, and a low sun shows each cell as a facet ("dimples"). Take slopes on the grid (central differences) and interpolate those (Droplet Erosion's `render`; the 3D terrain meshes do the same per vertex).

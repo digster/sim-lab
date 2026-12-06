@@ -1,0 +1,129 @@
+title = "Hydraulic Erosion"
+description = "Rain falls on the mountains, runs downhill through virtual pipes between cells, dissolves soil where it runs fast and drops it where it slows. Gullies cut into the slopes, branch into valleys, and fans of sediment spread at their mouths. Simulated on a 256×256 grid (Mei et al., 2007) and drawn in 3D with the water. Press and hold for a cloudburst; drag to orbit."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["flux.frag", "water.frag", "moved.frag", "ground.frag", "land.vert", "land.frag", "../shared/aim.frag", "../shared/sky.frag", "../shared/land.glsl", "hydraulic.glsl"]
+tags = ["erosion", "shallow water", "simulation"]
+order = 3
+
+[shader]
+grid = 256
+size = 20.0
+background = "../shared/sky.frag"
+camera = { distance = 24.0, pitch = 34.0, yaw = 35.0, target = [0.0, 0.8, 0.0], fov = 45.0 }
+steps = "speed"
+
+# The land under the pointer, found once per step.
+[[shader.buffers]]
+name = "aim"
+file = "../shared/aim.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 1
+height = 1
+
+# Water each cell sends to its four neighbours.
+[[shader.buffers]]
+name = "flux"
+file = "flux.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 256
+height = 256
+
+# Water depth, sediment and velocity after the flow.
+[[shader.buffers]]
+name = "water"
+file = "water.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 256
+height = 256
+
+# Ground height, water depth and sediment after the sediment moved.
+[[shader.buffers]]
+name = "moved"
+file = "moved.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 256
+height = 256
+
+# The same at the end of the step, after steep banks collapsed.
+[[shader.buffers]]
+name = "ground"
+file = "ground.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 256
+height = 256
+
+[[params]]
+name = "rain"
+label = "Rain"
+type = "float"
+min = 0.0
+max = 4.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "evaporation"
+label = "Evaporation"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.15
+step = 0.01
+
+[[params]]
+name = "carrying"
+label = "Carrying capacity"
+type = "float"
+min = 0.0
+max = 4.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "erosion"
+label = "Erosion rate"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.5
+step = 0.01
+
+[[params]]
+name = "deposition"
+label = "Deposition rate"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.5
+step = 0.01
+
+[[params]]
+name = "bank"
+label = "Steepest bank (degrees)"
+type = "float"
+min = 20.0
+max = 80.0
+default = 45.0
+step = 0.5
+
+[[params]]
+name = "speed"
+label = "Steps per frame"
+type = "int"
+min = 0
+max = 32
+default = 8
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["The landscape", "Water depth", "Sediment carried", "Erosion and deposition"]
+default = "The landscape"

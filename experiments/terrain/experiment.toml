@@ -1,0 +1,4 @@
+title = "Terrain and Erosion"
+description = "Mountains from noise, and the weather that carves them: fractal noise of four kinds, thermal erosion that slumps steep slopes into scree, hydraulic erosion where rain carves valleys and lays down sediment (simulated and drawn in 3D; press to rain), and droplet erosion traced one raindrop at a time in Python."
+tags = ["simulation", "procedural", "geology"]
+cover = "hydraulic-erosion"

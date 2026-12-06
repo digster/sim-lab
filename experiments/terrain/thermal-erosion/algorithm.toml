@@ -1,0 +1,72 @@
+title = "Thermal Erosion"
+description = "Rock breaks loose and slides downhill wherever the ground is steeper than the angle of repose, until it is not: the simplest erosion. Sharp noise peaks slump into cones and aprons of scree, the way talus slopes form below cliffs. Material is conserved; heights are simulated on a 256×256 grid that lifts the mesh. Press and hold on the land to drop rock and watch it slump into a cone; drag to orbit."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["thermal.frag", "land.vert", "land.frag", "../shared/aim.frag", "../shared/sky.frag", "../shared/land.glsl", "thermal.glsl"]
+tags = ["erosion", "simulation", "cellular automaton"]
+order = 2
+
+[shader]
+grid = 256
+size = 20.0
+background = "../shared/sky.frag"
+camera = { distance = 24.0, pitch = 30.0, yaw = 35.0, target = [0.0, 0.8, 0.0], fov = 45.0 }
+steps = "speed"
+reset_on = ["repose"]
+
+# The land under the pointer, found once per step.
+[[shader.buffers]]
+name = "aim"
+file = "../shared/aim.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 1
+height = 1
+
+# The terrain's height, per cell.
+[[shader.buffers]]
+name = "land"
+file = "thermal.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 256
+height = 256
+
+[[params]]
+name = "repose"
+label = "Angle of repose (degrees)"
+type = "float"
+min = 15.0
+max = 60.0
+default = 33.0
+step = 0.5
+
+[[params]]
+name = "rate"
+label = "Rate"
+type = "float"
+min = 0.05
+max = 1.0
+default = 0.5
+step = 0.01
+
+[[params]]
+name = "speed"
+label = "Steps per frame"
+type = "int"
+min = 0
+max = 32
+default = 4
+
+[[presets]]
+name = "Dry sand (34°)"
+values = { repose = 34.0 }
+
+[[presets]]
+name = "Steep rock (50°)"
+values = { repose = 50.0 }
+
+[[presets]]
+name = "Slumping mud (20°)"
+values = { repose = 20.0 }
