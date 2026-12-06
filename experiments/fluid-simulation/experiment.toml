@@ -1,4 +1,4 @@
 title = "Fluid Simulation"
-description = "Four ways to make a liquid or gas move: Stam's stable fluids on the CPU and again on the GPU, a lattice of particle populations (Lattice Boltzmann) shedding a vortex street, and smoothed particles that splash. Stir them with the pointer."
+description = "Four ways to make a liquid or gas move: Stam's stable fluids on the CPU and again on the GPU, a lattice of particle populations (Lattice Boltzmann) shedding a vortex street, and smoothed particles that splash; stir them with the pointer. Then the GPU method in 3D: buoyant smoke in a volume, ray-marched with self-shadowing."
 tags = ["simulation", "physics"]
 cover = "gpu-fluid"

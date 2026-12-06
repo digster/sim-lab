@@ -8,7 +8,7 @@ Everything in [the plan](docs/PLAN.md) is built: the three screens; three runtim
 
 ## The library
 
-Twenty-nine experiments, 114 algorithms, each with an explainer README (open it in the **About** tab):
+Twenty-nine experiments, 115 algorithms, each with an explainer README (open it in the **About** tab):
 
 | Experiment | Algorithms |
 |------------|------------|
@@ -39,7 +39,7 @@ Twenty-nine experiments, 114 algorithms, each with an explainer README (open it 
 | [Shading Models](experiments/shading-models/README.md) | Blinn-Phong, Cook-Torrance GGX, anisotropic GGX, clear coat, thin-film iridescence |
 | [Light Transport](experiments/light-transport/README.md) | Direct lighting, path tracing, next-event estimation with MIS |
 | [Pattern Formation](experiments/pattern-formation/README.md) | Gray-Scott reaction-diffusion, Life-like cellular automata, multi-scale Turing patterns, Physarum |
-| [Fluid Simulation](experiments/fluid-simulation/README.md) | Stable fluids, GPU fluid, Lattice Boltzmann, SPH particles |
+| [Fluid Simulation](experiments/fluid-simulation/README.md) | Stable fluids, GPU fluid, Lattice Boltzmann, SPH particles, 3D smoke (a volume in a 2D buffer, ray-marched with self-shadowing) |
 | [Grid Pathfinding](experiments/grid-pathfinding/README.md) | Dijkstra, A*, greedy best-first, Jump Point Search |
 
 They are written in WGSL, GLSL, Rust, Python, JavaScript and TypeScript, across all three runtimes; most are made to be compared side by side (**Compare with…**).

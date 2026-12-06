@@ -1,0 +1,131 @@
+title = "3D Smoke"
+description = "Stable fluids in three dimensions: a 64³ volume stored as slices in a 2D buffer, advected, made divergence-free by a pressure solve, and kept swirling by vorticity confinement; hot smoke rises by buoyancy. The image ray-marches the volume with light that has passed through the smoke on its way in (self-shadowing), over a floor that catches the shadow. Drag to orbit."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["common.glsl", "curl.frag", "velocity.frag", "divergence.frag", "pressure.frag", "project.frag", "smoke.frag", "shadow.frag", "image.frag"]
+tags = ["3D", "volume rendering", "smoke", "vorticity confinement", "gpu simulation"]
+order = 5
+
+[shader]
+steps = "speed"
+reset_on = ["scene"]
+camera = { distance = 4.4, pitch = 14.0, yaw = 28.0, target = [0.0, -0.1, 0.0], fov = 40.0 }
+
+# The volume, 64³ as 8 × 8 slices of 64 × 64. Each pass reads the latest
+# contents of the buffers before it in this list, the previous step's of
+# the others.
+[[shader.buffers]]
+name = "curl"        # of last step's velocity
+file = "curl.frag"
+width = 512
+height = 512
+filter = "nearest"
+
+[[shader.buffers]]
+name = "velocity"    # advected, pushed by buoyancy, swirl and the source
+file = "velocity.frag"
+width = 512
+height = 512
+
+[[shader.buffers]]
+name = "divergence"
+file = "divergence.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 512
+height = 512
+
+[[shader.buffers]]
+name = "pressure"    # Jacobi iterations, warm-started from the last step
+file = "pressure.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 512
+height = 512
+repeat = 20
+
+[[shader.buffers]]
+name = "projected"   # the divergence-free velocity
+file = "project.frag"
+width = 512
+height = 512
+
+[[shader.buffers]]
+name = "smoke"       # density, temperature
+file = "smoke.frag"
+width = 512
+height = 512
+
+[[shader.buffers]]
+name = "shadow"      # light reaching each voxel
+file = "shadow.frag"
+width = 512
+height = 512
+
+[[params]]
+name = "scene"
+label = "Source"
+type = "choice"
+options = ["Rising plume", "Two jets", "Puffs"]
+default = "Rising plume"
+
+[[params]]
+name = "buoyancy"
+label = "Buoyancy"
+type = "float"
+min = 0.0
+max = 3.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "swirl"
+label = "Swirl (vorticity confinement)"
+type = "float"
+min = 0.0
+max = 20.0
+default = 5.0
+step = 0.1
+
+[[params]]
+name = "thickness"
+label = "Smoke thickness"
+type = "float"
+min = 0.1
+max = 4.0
+default = 0.9
+step = 0.05
+
+[[params]]
+name = "glow"
+label = "Glow of hot smoke"
+type = "float"
+min = 0.0
+max = 3.0
+default = 0.0
+step = 0.05
+
+[[params]]
+name = "speed"
+label = "Steps per frame"
+type = "int"
+min = 0
+max = 3
+default = 1
+
+[[presets]]
+name = "Puffs"
+values = { scene = "Puffs" }
+
+[[presets]]
+name = "Two jets"
+values = { scene = "Two jets" }
+
+[[presets]]
+name = "No swirl"
+values = { swirl = 0.0 }
+
+[[presets]]
+name = "Fire-like"
+values = { glow = 1.5, buoyancy = 1.6 }

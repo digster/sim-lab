@@ -82,3 +82,4 @@
 - (Continuing the approved plan: Wave 4, Isosurfaces.)
 - (Continuing the approved plan: Wave 5, Chaos.)
 - (Continuing the approved plan: Wave 5, Maze Generation.)
+- (Continuing the approved plan: Wave 5, 3D smoke in Fluid Simulation.)
