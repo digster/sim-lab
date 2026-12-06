@@ -278,3 +278,19 @@ A compliance that sounds tiny can still swamp a constraint whose gradient is sma
 ## Pointer grabs: ease with a time constant, not a fraction per substep
 
 Moving a grabbed particle half-way to the pointer every substep turns each pointer event (a jump of a few centimetres) into a velocity spike of tens of m/s, which a release then keeps: throws flew out of sight. Ease with a time constant (1 − e^(−h/τ)) and cap the speed.
+
+## A cold disk needs its speeds from the disk's actual pull
+
+N-Body's galaxies first set each star's circular speed from the mass inside its radius, as for a sphere. A flat disk pulls differently (up to 7% harder at its edge here), so every star at a given radius started the same radial oscillation, in step with its neighbours: with 50,000 stars the disks showed concentric rings within a few time units (hidden by noise at 2000). Measuring the pull around circles (`inwardPull`) and interpolating fixed it. Any equilibrium start (disks, orbits, fluids at rest) should be balanced against the forces the simulation will actually apply.
+
+## Ports that share a seeded sequence must not draw extra numbers from it
+
+The Rust port of N-Body's galaxies drew heights for the first galaxy's stars from the shared generator, which shifted every number the second galaxy drew: its stars no longer matched the TypeScript ones and the test failed. Extra draws go to their own generator.
+
+## Thumbnails of point-like sketches: render at thumbnail size
+
+A sketch drawing one-pixel stars at 1280×800 and shrunk to 640×400 averages each star with three black pixels and comes out dim and sparse. Render it at 640×400 directly (`sketch.mjs … 640x400`); shrink only pictures whose detail is bigger than a pixel.
+
+## WebKit's OffscreenCanvas strokes paths slowly
+
+Barnes-Hut drew its tree as one canvas path of rectangles (about 14,000 nodes on a Retina canvas). Headless Chromium ran it at 40 fps; the app's WKWebView worker at 18, against 58 with the tree off. Painting the outlines straight into the sketch's own pixel buffer (two tight loops per square, a max rather than a sum so shared edges do not stack to white) brought it to 59. Check sketches in the app (the tour), not only in Chromium, and prefer writing pixels to stroking thousands of paths.

@@ -8,7 +8,7 @@ Everything in [the plan](docs/PLAN.md) is built: the three screens; three runtim
 
 ## The library
 
-Twenty-five experiments, 95 algorithms, each with an explainer README (open it in the **About** tab):
+Twenty-six experiments, 99 algorithms, each with an explainer README (open it in the **About** tab):
 
 | Experiment | Algorithms |
 |------------|------------|
@@ -25,6 +25,7 @@ Twenty-five experiments, 95 algorithms, each with an explainer README (open it i
 | [Wind Tunnel](experiments/wind-tunnel/README.md) | Potential flow (Joukowski, Kutta), Navier-Stokes grid, Lattice Boltzmann on the GPU |
 | [Cloth](experiments/cloth/README.md) | Explicit springs, Verlet relaxation, XPBD, implicit Euler with conjugate gradients (TypeScript, WebGL2) |
 | [Soft Bodies](experiments/soft-bodies/README.md) | Mass-spring lattice, shape matching, XPBD tetrahedra with volume constraints; grab, throw and squash a jelly cube (TypeScript, WebGL2) |
+| [N-Body Gravity](experiments/n-body/README.md) | Two galaxies colliding: direct sum, Barnes-Hut (the tree drawn), particle-mesh with FFTs (Python), the direct sum in 3D on the GPU (Rust) |
 | [Sand and Snow](experiments/sand-and-snow/README.md) | Sandpile height field with avalanches, grains with friction (Rust), snow by the Material Point Method on the GPU (Rust) |
 | [Terrain and Erosion](experiments/terrain/README.md) | Fractal noise (value, gradient, ridged, domain-warped), thermal erosion, hydraulic erosion (virtual pipes, in 3D with the water), droplet erosion (Python) |
 | [Sky and Atmosphere](experiments/sky/README.md) | Preetham analytic sky, single scattering (Nishita), multiple scattering with lookup tables and ozone (Hillaire), volumetric clouds |

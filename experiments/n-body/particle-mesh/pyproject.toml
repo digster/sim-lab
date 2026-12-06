@@ -1,0 +1,12 @@
+[project]
+name = "particle-mesh"
+version = "0.1.0"
+description = "Particle-mesh gravity (cloud-in-cell and FFT convolution) for colliding galaxies, with NumPy, for Sim Lab."
+requires-python = ">=3.10"
+dependencies = ["numpy>=2", "simlab"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+simlab = { path = "../../../sdk/python", editable = true }

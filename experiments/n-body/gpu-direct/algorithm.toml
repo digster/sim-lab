@@ -1,0 +1,96 @@
+title = "GPU Direct Sum (3D)"
+description = "The direct sum again, every star on every star, but in 3D and on the GPU: a compute shader adds up the pull in tiles of 256 stars shared by a workgroup, so 16,000 stars (256 million pairs) take a step in a few milliseconds. The disks are tilted against the orbit, and their tidal tails curl out of the plane. Rust and WGSL; drag to orbit, scroll to zoom."
+language = "rust"
+runtime = "native"
+output = "surface"
+build = "cargo build --release"
+run = "./target/release/gpu-direct"
+files = ["src/main.rs", "src/galaxies.rs", "src/gravity.rs", "src/nbody.wgsl", "src/render.rs", "src/view.wgsl", "Cargo.toml"]
+tags = ["N-body", "GPU compute", "3D", "workgroup memory"]
+order = 4
+
+[[params]]
+name = "stars"
+label = "Stars"
+type = "int"
+min = 1024
+max = 65536
+default = 16384
+
+[[params]]
+name = "tilt1"
+label = "First disk's tilt (degrees)"
+type = "float"
+min = 0.0
+max = 180.0
+default = 15.0
+step = 1.0
+
+[[params]]
+name = "tilt2"
+label = "Second disk's tilt (degrees)"
+type = "float"
+min = 0.0
+max = 180.0
+default = 60.0
+step = 1.0
+
+[[params]]
+name = "pericentre"
+label = "Closest approach"
+type = "float"
+min = 0.3
+max = 4.0
+default = 1.2
+step = 0.05
+
+[[params]]
+name = "disk"
+label = "Disk's share of the mass"
+type = "float"
+min = 0.1
+max = 0.6
+default = 0.3
+step = 0.05
+
+[[params]]
+name = "softening"
+label = "Softening ε"
+type = "float"
+min = 0.02
+max = 0.2
+default = 0.1
+step = 0.01
+
+[[params]]
+name = "speed"
+label = "Steps per frame"
+type = "int"
+min = 0
+max = 20
+default = 2
+
+[[params]]
+name = "brightness"
+label = "Brightness"
+type = "float"
+min = 0.2
+max = 5.0
+default = 1.0
+step = 0.05
+
+[[presets]]
+name = "Flat, as in 2D"
+values = { tilt1 = 0.0, tilt2 = 0.0 }
+
+[[presets]]
+name = "One against the orbit"
+values = { tilt1 = 0.0, tilt2 = 180.0 }
+
+[[presets]]
+name = "Edge-on intruder (90°)"
+values = { tilt1 = 0.0, tilt2 = 90.0 }
+
+[[presets]]
+name = "65,536 stars"
+values = { stars = 65536, speed = 1 }

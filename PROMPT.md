@@ -78,3 +78,4 @@
 - For materials you just took my options. You did not add any more from your side.
 - We can skip quantum wave packets.
 - (Plan approved.)
+- (Continuing the approved plan: Wave 4, N-Body Gravity.)

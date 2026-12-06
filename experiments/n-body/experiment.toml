@@ -1,0 +1,4 @@
+title = "N-Body Gravity"
+description = "Two galaxies colliding, four ways to add up their gravity: every star on every star (direct sum), a tree that lumps distant stars together (Barnes-Hut), a grid and a Fourier transform (particle-mesh, Python), and the direct sum in 3D on the GPU (Rust). Tidal tails, bridges and a merger, the way Toomre and Toomre first showed them."
+tags = ["simulation", "gravity", "astrophysics"]
+cover = "gpu-direct"

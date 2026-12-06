@@ -1,0 +1,89 @@
+title = "Barnes-Hut"
+description = "A quadtree that lumps distant stars together: a far-away clump pulls as one body at its centre of mass. N log N instead of N²: at 10,000 stars it is five times faster than the direct sum. The opening angle θ trades accuracy for time. The tree is drawn over the stars. Drag to pan, scroll to zoom."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "tree.ts", "../shared/nbody.ts", "../shared/sketch.ts"]
+tags = ["N-body", "tree code", "quadtree"]
+order = 2
+
+[[params]]
+name = "stars"
+label = "Stars"
+type = "int"
+min = 200
+max = 20000
+default = 5000
+
+[[params]]
+name = "theta"
+label = "Opening angle θ"
+type = "float"
+min = 0.0
+max = 1.5
+default = 0.5
+step = 0.05
+
+[[params]]
+name = "showTree"
+label = "Show the tree"
+type = "bool"
+default = true
+
+[[params]]
+name = "pericentre"
+label = "Closest approach"
+type = "float"
+min = 0.3
+max = 4.0
+default = 1.2
+step = 0.05
+
+[[params]]
+name = "spin"
+label = "Spins"
+type = "choice"
+options = ["Both with the orbit", "One against the orbit"]
+default = "Both with the orbit"
+
+[[params]]
+name = "disk"
+label = "Disk's share of the mass"
+type = "float"
+min = 0.1
+max = 0.6
+default = 0.3
+step = 0.05
+
+[[params]]
+name = "softening"
+label = "Softening ε"
+type = "float"
+min = 0.02
+max = 0.2
+default = 0.1
+step = 0.01
+
+[[params]]
+name = "speed"
+label = "Steps per frame"
+type = "int"
+min = 0
+max = 10
+default = 2
+
+[[presets]]
+name = "Grazing pass"
+values = { pericentre = 2.5 }
+
+[[presets]]
+name = "Head-on merger"
+values = { pericentre = 0.3 }
+
+[[presets]]
+name = "One retrograde"
+values = { spin = "One against the orbit" }
+
+[[presets]]
+name = "Heavy, unstable disks"
+values = { disk = 0.6, softening = 0.03 }
