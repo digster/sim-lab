@@ -190,7 +190,7 @@ Off the Mac, `scripts/check-cloud.sh` runs every layer above except the shell's 
 
 ## The library (`experiments/`)
 
-Twenty-one experiments. Patterns worth copying:
+Twenty-two experiments. Patterns worth copying:
 
 - **Shared scenes.** Shading Models and Light Transport keep the scene in a `.glsl` library in `shared/` (and Light Transport its image pass in `shared/display.frag`); each algorithm's file holds only what differs, so a linked comparison isolates the algorithm.
 - **Stateful shaders.** Gray-Scott, Life-like CA, GPU Fluid (six buffers, one repeated 30 times, and a 1×1 buffer that remembers the pointer) and the three Light Transport renderers (accumulation in 32-bit floats, `reset_on` naming the parameters that matter).
@@ -209,6 +209,8 @@ Twenty-one experiments. Patterns worth copying:
 - **Scatter on the GPU with integer atomics.** Snow's MPM adds every particle's mass and momentum to grid nodes with `atomicAdd` on 32-bit integers (fixed point, 2¹⁶ per particle mass), since WGSL has no atomic float addition; a pass afterwards turns them back into floats.
 - **Only the path differs.** Black Holes' three algorithms share everything but how a ray travels (`shared/space.glsl`: stars, the disk's light and its shifts), so linked cameras compare straight rays, one thin-lens kink and exact geodesics with nothing else changing. Star footprints come from `fwidth` of the final direction, looked up after the tracing loop so every pixel reaches it.
 - **Lookup tables computed once.** Sky and Atmosphere's Hillaire sky keeps three tables in `rgba16float` buffers (linear filtering, unlike `rgba32float`): two are computed on step 0 and then copy themselves (`if (iStep > 0) { fragColor = texelFetch(own, …); return; }`), so they cost nothing per frame and are rebuilt only when `reset_on` names a parameter they depend on; the third is rebuilt every frame from the first two.
+- **A pass that knows its round.** 2D Global Illumination's jump flood needs a different step size in each of its 13 passes, but `repeat` runs the same shader 13 times. Each texel keeps its round number in its fourth channel and advances it modulo 13, so every repetition knows which round it is and the field is rebuilt from scratch each step (`shared/field.frag`).
+- **Cascades listed top down.** Radiance Cascades keeps one buffer per cascade, listed from the coarsest down, so each reads the one above as computed in the same step; with the scene, the pen and the distance field that is the runtime's limit of eight buffers.
 - **Searches as generators.** Grid Pathfinding's algorithms yield the cells they touch; `shared/grid.ts` animates any of them.
 - **Python image output.** The Buddhabrot refines a still with `lab.image()`.
 

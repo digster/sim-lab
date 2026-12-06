@@ -1,0 +1,4 @@
+title = "2D Global Illumination"
+description = "Light bouncing around a scene you paint: how much light reaches each point from every direction. Brute-force rays, rays that leap through a jump-flood distance field, and Radiance Cascades, which gets the whole answer every frame by tracing short rays near and long rays far. Paint lights and walls with the pointer."
+tags = ["global illumination", "ray marching", "2D"]
+cover = "radiance-cascades"

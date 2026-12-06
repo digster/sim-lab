@@ -8,7 +8,7 @@ Everything in [the plan](docs/PLAN.md) is built: the three screens; three runtim
 
 ## The library
 
-Twenty-one experiments, 79 algorithms, each with an explainer README (open it in the **About** tab):
+Twenty-two experiments, 82 algorithms, each with an explainer README (open it in the **About** tab):
 
 | Experiment | Algorithms |
 |------------|------------|
@@ -26,6 +26,7 @@ Twenty-one experiments, 79 algorithms, each with an explainer README (open it in
 | [Sand and Snow](experiments/sand-and-snow/README.md) | Sandpile height field with avalanches, grains with friction (Rust), snow by the Material Point Method on the GPU (Rust) |
 | [Terrain and Erosion](experiments/terrain/README.md) | Fractal noise (value, gradient, ridged, domain-warped), thermal erosion, hydraulic erosion (virtual pipes, in 3D with the water), droplet erosion (Python) |
 | [Sky and Atmosphere](experiments/sky/README.md) | Preetham analytic sky, single scattering (Nishita), multiple scattering with lookup tables and ozone (Hillaire), volumetric clouds |
+| [2D Global Illumination](experiments/gi-2d/README.md) | Brute-force rays, jump-flood distance field with sphere tracing, Radiance Cascades; paint lights and walls |
 | [Black Holes](experiments/black-holes/README.md) | Flat space, thin-lens deflection, Schwarzschild geodesics (photon ring, lifted disk, Doppler beaming) |
 | [Fractals](experiments/fractals/README.md) | Mandelbrot set, Julia sets, Mandelbulb, Buddhabrot |
 | [Shading Models](experiments/shading-models/README.md) | Blinn-Phong, Cook-Torrance GGX, anisotropic GGX, clear coat, thin-film iridescence |

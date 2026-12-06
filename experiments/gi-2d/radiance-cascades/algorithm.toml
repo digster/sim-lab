@@ -1,0 +1,118 @@
+title = "Radiance Cascades"
+description = "The whole answer every frame, without noise: probes near each point trace short rays in a few directions, coarser probes further out trace longer rays in more directions, and each level merges the one above (Sannikov, 2023). Paint lights and walls with the pointer."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["image.frag", "c4.frag", "c3.frag", "c2.frag", "c1.frag", "c0.frag", "../shared/field.frag", "../shared/scene.frag", "../shared/pen.frag", "../shared/gi.glsl", "../shared/trace.glsl", "cascades.glsl"]
+tags = ["radiance cascades", "probes", "real time"]
+order = 3
+
+[shader]
+
+[[shader.buffers]]
+name = "scene"
+file = "../shared/scene.frag"
+format = "rgba16float"
+filter = "nearest"
+scale = 0.5
+
+# Where the pointer was last step, for unbroken strokes.
+[[shader.buffers]]
+name = "pen"
+file = "../shared/pen.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 1
+height = 1
+
+# Nearest solid texel, by jump flooding (13 rounds per step).
+[[shader.buffers]]
+name = "field"
+file = "../shared/field.frag"
+format = "rgba32float"
+filter = "nearest"
+scale = 0.5
+repeat = 13
+
+# Cascade 4: probes every 32 texels, 1024 directions.
+[[shader.buffers]]
+name = "c4"
+file = "c4.frag"
+format = "rgba16float"
+filter = "nearest"
+scale = 0.5
+
+# Cascade 3: probes every 16 texels, 256 directions.
+[[shader.buffers]]
+name = "c3"
+file = "c3.frag"
+format = "rgba16float"
+filter = "nearest"
+scale = 0.5
+
+# Cascade 2: probes every 8 texels, 64 directions.
+[[shader.buffers]]
+name = "c2"
+file = "c2.frag"
+format = "rgba16float"
+filter = "nearest"
+scale = 0.5
+
+# Cascade 1: probes every 4 texels, 16 directions.
+[[shader.buffers]]
+name = "c1"
+file = "c1.frag"
+format = "rgba16float"
+filter = "nearest"
+scale = 0.5
+
+# Cascade 0: probes every 2 texels, 4 directions.
+[[shader.buffers]]
+name = "c0"
+file = "c0.frag"
+format = "rgba16float"
+filter = "nearest"
+scale = 0.5
+
+[[params]]
+name = "brush"
+label = "Brush"
+type = "choice"
+options = ["Light", "Wall", "Erase"]
+default = "Light"
+
+[[params]]
+name = "hue"
+label = "Light colour (hue)"
+type = "float"
+min = 0.0
+max = 360.0
+default = 45.0
+step = 1.0
+
+[[params]]
+name = "intensity"
+label = "Light intensity"
+type = "float"
+min = 0.2
+max = 10.0
+default = 3.0
+step = 0.1
+
+[[params]]
+name = "brushSize"
+label = "Brush size (texels)"
+type = "float"
+min = 2.0
+max = 60.0
+default = 10.0
+step = 1.0
+
+[[params]]
+name = "exposure"
+label = "Exposure (stops)"
+type = "float"
+min = -4.0
+max = 6.0
+default = 1.5
+step = 0.1

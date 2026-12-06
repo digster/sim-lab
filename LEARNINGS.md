@@ -254,3 +254,7 @@ In Snow's GPU test, one command buffer with 1,500 compute steps (4,500 dispatche
 ## The thumbnails example keeps existing pictures
 
 `cargo run -p simlab-render --example thumbnails -- --only <exp>/<alg>` skips an algorithm that already has a thumbnail unless `--force` is given. Rendering a modified copy of an experiment twice (as when checking a camera or a fake pointer press) silently shows the first render the second time; a "fixed" seam looked unfixed until the render was forced. `variant.py` deletes thumbnails in its copy; hand-made copies should too, or pass `--force`.
+
+## naga's GLSL wants matching integer operands
+
+`ivec2 % int` fails to compile ("Operation Modulo can't work with … Vector … and … Scalar"); write `texel % ivec2(b)` (and `/ ivec2(b)` to be safe). Floating-point vector-scalar arithmetic is fine.
