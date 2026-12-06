@@ -4,7 +4,7 @@ language = "glsl"
 runtime = "shader"
 output = "surface"
 files = ["sample.frag", "../shared/cornell.glsl", "../shared/display.frag"]
-tags = ["monte carlo", "area lights"]
+tags = ["Monte Carlo", "area lights"]
 order = 1
 
 [shader]

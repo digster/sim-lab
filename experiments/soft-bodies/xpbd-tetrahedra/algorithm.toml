@@ -4,7 +4,7 @@ language = "typescript"
 runtime = "web"
 output = "canvas"
 files = ["main.ts", "solver.ts", "../shared/body.ts", "../shared/sketch.ts", "../shared/view.ts"]
-tags = ["XPBD", "tetrahedra", "volume"]
+tags = ["XPBD", "tetrahedra", "volume preservation"]
 order = 3
 
 [[params]]

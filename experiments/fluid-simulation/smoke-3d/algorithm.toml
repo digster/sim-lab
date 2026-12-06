@@ -4,7 +4,7 @@ language = "glsl"
 runtime = "shader"
 output = "surface"
 files = ["common.glsl", "curl.frag", "velocity.frag", "divergence.frag", "pressure.frag", "project.frag", "smoke.frag", "shadow.frag", "image.frag"]
-tags = ["3D", "volume rendering", "smoke", "vorticity confinement", "gpu simulation"]
+tags = ["3D", "volume rendering", "smoke", "vorticity confinement", "GPU simulation"]
 order = 5
 
 [shader]

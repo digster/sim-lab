@@ -6,7 +6,7 @@ output = "frames"
 build = "uv sync --quiet"
 run = "uv run --quiet python main.py"
 files = ["main.py", "pyproject.toml"]
-tags = ["turing patterns", "multi-scale", "fft"]
+tags = ["turing patterns", "multi-scale", "FFT"]
 order = 3
 
 [[params]]

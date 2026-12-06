@@ -87,4 +87,30 @@ describe("gallery search", () => {
   it("collects tags from experiments and algorithms", () => {
     expect(allTags([water, particles], algorithms)).toEqual(["graphics", "simulation", "water"]);
   });
+
+  it("sorts tags alphabetically whatever their case, numbers by value", () => {
+    const tagged = (tags: string[]) => [{ ...particles, tags }];
+    expect(allTags(tagged(["fluid", "FFT", "2D", "C", "cloth", "10D", "Eller"]), [])).toEqual([
+      "2D",
+      "10D",
+      "C",
+      "cloth",
+      "Eller",
+      "FFT",
+      "fluid",
+    ]);
+  });
+
+  it("treats tags that differ only in case as one, spelled as most of them are", () => {
+    const fftOcean = algorithm("water", "fft", "FFT Ocean", "python", ["fft"]);
+    const particleMesh = algorithm("particles", "pm", "Particle-Mesh", "python", ["FFT"]);
+    const spectral = algorithm("particles", "spectral", "Spectral", "python", ["FFT"]);
+    expect(allTags([], [fftOcean, particleMesh, spectral])).toEqual(["FFT"]);
+
+    // The one chip filters all three, at both levels.
+    const results = search([water, particles], [fftOcean, particleMesh, spectral], "", "FFT");
+    expect(results.algorithms.map((a) => a.id)).toEqual(["fft", "pm", "spectral"]);
+    expect(results.experiments.map((e) => e.id)).toEqual(["water", "particles"]);
+    expect(experimentMatches(water, [], "", "GRAPHICS")).toBe(true);
+  });
 });

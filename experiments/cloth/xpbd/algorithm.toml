@@ -4,7 +4,7 @@ language = "typescript"
 runtime = "web"
 output = "canvas"
 files = ["main.ts", "solver.ts", "../shared/cloth.ts", "../shared/sketch.ts", "../shared/view.ts"]
-tags = ["XPBD", "position-based"]
+tags = ["XPBD", "position-based dynamics"]
 order = 3
 
 [[params]]

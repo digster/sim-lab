@@ -4,7 +4,7 @@ language = "glsl"
 runtime = "shader"
 output = "surface"
 files = ["image.frag", "c4.frag", "c3.frag", "c2.frag", "c1.frag", "c0.frag", "../shared/field.frag", "../shared/scene.frag", "../shared/pen.frag", "../shared/gi.glsl", "../shared/trace.glsl", "cascades.glsl"]
-tags = ["radiance cascades", "probes", "real time"]
+tags = ["radiance cascades", "probes", "real-time"]
 order = 3
 
 [shader]

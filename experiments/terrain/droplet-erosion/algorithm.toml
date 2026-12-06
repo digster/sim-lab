@@ -6,7 +6,7 @@ output = "frames"
 build = "uv sync --quiet"
 run = "uv run --quiet python main.py"
 files = ["main.py", "land.py", "pyproject.toml"]
-tags = ["erosion", "particles", "numpy"]
+tags = ["erosion", "particles", "NumPy"]
 order = 4
 
 [[params]]

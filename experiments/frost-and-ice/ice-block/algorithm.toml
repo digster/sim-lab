@@ -4,7 +4,7 @@ language = "glsl"
 runtime = "shader"
 output = "surface"
 files = ["sample.frag", "display.frag"]
-tags = ["path tracing", "total internal reflection", "thin film"]
+tags = ["path tracing", "total internal reflection", "thin-film interference"]
 order = 4
 
 [shader]

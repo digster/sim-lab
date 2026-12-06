@@ -6,7 +6,7 @@ output = "image"
 build = "uv sync --quiet"
 run = "uv run --quiet python main.py"
 files = ["main.py", "test_diffusion.py", "pyproject.toml"]
-tags = ["dithering", "Floyd-Steinberg", "numpy"]
+tags = ["dithering", "Floyd-Steinberg", "NumPy"]
 order = 6
 
 [[params]]

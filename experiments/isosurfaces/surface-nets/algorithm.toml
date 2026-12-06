@@ -4,7 +4,7 @@ language = "typescript"
 runtime = "web"
 output = "canvas"
 files = ["main.ts", "mesher.ts", "../shared/dual.ts", "../shared/field.ts", "../shared/grid.ts", "../shared/mesh.ts", "../shared/sketch.ts", "../shared/view.ts"]
-tags = ["surface nets", "dual", "isosurface", "mesh"]
+tags = ["surface nets", "dual", "isosurface", "meshing"]
 order = 3
 
 [[params]]

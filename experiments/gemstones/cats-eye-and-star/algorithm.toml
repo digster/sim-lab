@@ -4,7 +4,7 @@ language = "glsl"
 runtime = "shader"
 output = "surface"
 files = ["stone.frag", "../shared/gem.glsl", "../shared/dome.glsl"]
-tags = ["scattering", "anisotropic", "chatoyancy"]
+tags = ["scattering", "anisotropy", "chatoyancy"]
 order = 4
 
 [shader]

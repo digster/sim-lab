@@ -4,7 +4,7 @@ language = "glsl"
 runtime = "shader"
 output = "surface"
 files = ["reaction.frag", "image.frag"]
-tags = ["reaction-diffusion", "turing patterns", "gpu simulation"]
+tags = ["reaction-diffusion", "turing patterns", "GPU simulation"]
 order = 1
 
 [shader]

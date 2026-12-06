@@ -4,7 +4,7 @@ language = "glsl"
 runtime = "shader"
 output = "surface"
 files = ["thermal.frag", "land.vert", "land.frag", "../shared/aim.frag", "../shared/sky.frag", "../shared/land.glsl", "thermal.glsl"]
-tags = ["erosion", "simulation", "cellular automaton"]
+tags = ["erosion", "simulation", "cellular automata"]
 order = 2
 
 [shader]

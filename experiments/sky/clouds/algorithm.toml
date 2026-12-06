@@ -4,7 +4,7 @@ language = "glsl"
 runtime = "shader"
 output = "surface"
 files = ["clouds.frag", "../shared/atmosphere.glsl"]
-tags = ["ray marching", "volumes", "noise"]
+tags = ["ray marching", "volume rendering", "noise"]
 order = 4
 
 [shader]

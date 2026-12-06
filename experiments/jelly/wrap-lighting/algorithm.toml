@@ -4,7 +4,7 @@ language = "glsl"
 runtime = "shader"
 output = "surface"
 files = ["jelly.frag", "../shared/scene.glsl", "../shared/wobble.frag"]
-tags = ["real-time", "approximation", "subsurface"]
+tags = ["real-time", "approximation", "subsurface scattering"]
 order = 1
 
 [shader]

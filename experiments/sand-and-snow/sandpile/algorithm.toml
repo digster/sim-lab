@@ -4,7 +4,7 @@ language = "glsl"
 runtime = "shader"
 output = "surface"
 files = ["avalanche.frag", "aim.frag", "sand.vert", "sand.frag", "sky.frag", "pile.glsl"]
-tags = ["granular", "self-organised criticality", "cellular automaton"]
+tags = ["granular", "self-organised criticality", "cellular automata"]
 order = 1
 
 [shader]

@@ -4,7 +4,7 @@ language = "glsl"
 runtime = "shader"
 output = "surface"
 files = ["water.frag", "image.frag", "../shared/window.glsl"]
-tags = ["cellular automaton", "simulation", "refraction"]
+tags = ["cellular automata", "simulation", "refraction"]
 order = 2
 
 [shader]

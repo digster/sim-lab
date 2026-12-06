@@ -4,7 +4,7 @@ language = "typescript"
 runtime = "web"
 output = "canvas"
 files = ["main.ts", "mesher.ts", "../shared/field.ts", "../shared/grid.ts", "../shared/mesh.ts", "../shared/sketch.ts", "../shared/view.ts"]
-tags = ["marching tetrahedra", "isosurface", "mesh"]
+tags = ["marching tetrahedra", "isosurface", "meshing"]
 order = 2
 
 [[params]]

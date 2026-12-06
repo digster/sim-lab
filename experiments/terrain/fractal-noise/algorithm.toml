@@ -4,7 +4,7 @@ language = "glsl"
 runtime = "shader"
 output = "surface"
 files = ["terrain.vert", "terrain.frag", "../shared/sky.frag", "../shared/land.glsl", "noise.glsl"]
-tags = ["procedural", "fbm", "noise"]
+tags = ["procedural", "fractional Brownian motion", "noise"]
 order = 1
 
 [shader]

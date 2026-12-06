@@ -1,4 +1,4 @@
 title = "Black Holes"
 description = "What a black hole looks like, three ways: light in straight lines, a single thin-lens bend, and exact light paths around a Schwarzschild black hole. The same accretion disk and starfield in each, so the comparison shows only what bending light does: the lifted far side of the disk, the photon ring, the shadow, Doppler beaming."
-tags = ["relativity", "ray tracing", "gravitational lensing"]
+tags = ["general relativity", "ray tracing", "gravitational lensing"]
 cover = "schwarzschild"

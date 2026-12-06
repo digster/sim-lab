@@ -4,7 +4,7 @@ language = "wgsl"
 runtime = "shader"
 output = "surface"
 files = ["life.wgsl"]
-tags = ["cellular automata", "gpu simulation"]
+tags = ["cellular automata", "GPU simulation"]
 order = 2
 
 [shader]

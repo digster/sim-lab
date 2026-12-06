@@ -23,7 +23,7 @@ experiments/fractals/
 |-----|----------|---------|
 | `title` | yes | Shown on the gallery card and the experiment page. |
 | `description` | | One or two sentences under the title. |
-| `tags` | | Filters in the gallery, e.g. `["simulation"]`. |
+| `tags` | | Filters in the gallery, e.g. `["simulation"]`. Lower case, except acronyms and names (`"FFT"`, `"Monte Carlo"`), since the gallery capitalises each word and would show `fft` as "Fft". Reuse an existing tag before adding a near-synonym (`anisotropy`, not also `anisotropic`). Tags that differ only in case count as one. |
 | `cover` | | Folder name of the algorithm whose thumbnail is the experiment's; default: the first with one. |
 
 ## `algorithm.toml`

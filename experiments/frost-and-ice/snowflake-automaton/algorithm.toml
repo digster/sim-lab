@@ -4,7 +4,7 @@ language = "glsl"
 runtime = "shader"
 output = "surface"
 files = ["snowflake.frag", "image.frag"]
-tags = ["cellular automaton", "crystal growth", "hexagonal"]
+tags = ["cellular automata", "crystal growth", "hexagonal"]
 order = 3
 
 [shader]

@@ -4,7 +4,7 @@ language = "glsl"
 runtime = "shader"
 output = "surface"
 files = ["common.glsl", "velocity.frag", "divergence.frag", "pressure.frag", "project.frag", "dye.frag", "pointer.frag", "image.frag"]
-tags = ["eulerian", "gpu simulation", "incompressible"]
+tags = ["eulerian", "GPU simulation", "incompressible"]
 order = 2
 
 [shader]

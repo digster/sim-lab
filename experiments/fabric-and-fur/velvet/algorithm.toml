@@ -4,7 +4,7 @@ language = "glsl"
 runtime = "shader"
 output = "surface"
 files = ["cloth.frag", "../shared/fabric.glsl"]
-tags = ["sheen", "cloth", "brdf"]
+tags = ["sheen", "cloth", "BRDF"]
 order = 1
 
 [shader]

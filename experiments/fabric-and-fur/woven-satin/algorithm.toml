@@ -4,7 +4,7 @@ language = "glsl"
 runtime = "shader"
 output = "surface"
 files = ["cloth.frag", "../shared/fabric.glsl"]
-tags = ["anisotropic", "cloth", "weave"]
+tags = ["anisotropy", "cloth", "weave"]
 order = 2
 
 [shader]

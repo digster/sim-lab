@@ -4,7 +4,7 @@ language = "glsl"
 runtime = "shader"
 output = "surface"
 files = ["field.frag", "aniso.frag", "image.frag"]
-tags = ["phase field", "crystal growth", "pde"]
+tags = ["phase field", "crystal growth", "PDE"]
 order = 2
 
 [shader]

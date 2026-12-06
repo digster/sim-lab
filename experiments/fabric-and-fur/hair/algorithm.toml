@@ -4,7 +4,7 @@ language = "glsl"
 runtime = "shader"
 output = "surface"
 files = ["hair.frag", "../shared/fabric.glsl"]
-tags = ["fibres", "anisotropic", "brdf"]
+tags = ["fibres", "anisotropy", "BRDF"]
 order = 3
 
 [shader]
