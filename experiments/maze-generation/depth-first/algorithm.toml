@@ -1,0 +1,46 @@
+title = "Depth-First (Backtracker)"
+description = "Walk to a random unvisited neighbour, carving as you go; at a dead end, back up until there is somewhere new to go. Long winding corridors, few dead ends, and a solution that wanders through a quarter of the maze. Click for a new maze."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "../shared/maze.ts"]
+tags = ["depth-first search", "backtracking", "stack"]
+order = 1
+
+[[params]]
+name = "cells"
+label = "Cells across"
+type = "int"
+min = 4
+max = 150
+default = 40
+
+[[params]]
+name = "speed"
+label = "Steps per frame (5000: at once)"
+type = "int"
+min = 1
+max = 5000
+default = 20
+
+[[params]]
+name = "seed"
+label = "Seed"
+type = "int"
+min = 1
+max = 999
+default = 1
+
+[[params]]
+name = "solution"
+label = "Show the solution"
+type = "bool"
+default = true
+
+[[presets]]
+name = "Small (12 across)"
+values = { cells = 12, speed = 2 }
+
+[[presets]]
+name = "Large (120 across), at once"
+values = { cells = 120, speed = 5000 }

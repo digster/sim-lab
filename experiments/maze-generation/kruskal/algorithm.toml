@@ -1,0 +1,46 @@
+title = "Kruskal"
+description = "Every cell starts walled off on its own; knock down walls in random order, but only between cells not yet connected (tracked with union-find). Patches appear everywhere and merge. Click for a new maze."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "../shared/maze.ts"]
+tags = ["Kruskal", "union-find", "spanning tree"]
+order = 3
+
+[[params]]
+name = "cells"
+label = "Cells across"
+type = "int"
+min = 4
+max = 150
+default = 40
+
+[[params]]
+name = "speed"
+label = "Steps per frame (5000: at once)"
+type = "int"
+min = 1
+max = 5000
+default = 30
+
+[[params]]
+name = "seed"
+label = "Seed"
+type = "int"
+min = 1
+max = 999
+default = 1
+
+[[params]]
+name = "solution"
+label = "Show the solution"
+type = "bool"
+default = true
+
+[[presets]]
+name = "Small (12 across)"
+values = { cells = 12, speed = 2 }
+
+[[presets]]
+name = "Large (120 across), at once"
+values = { cells = 120, speed = 5000 }

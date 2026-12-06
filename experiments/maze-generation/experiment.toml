@@ -1,0 +1,4 @@
+title = "Maze Generation"
+description = "Six ways to make a perfect maze (exactly one path between any two cells), each with its own character: depth-first's long corridors, Prim's and Kruskal's short spurs, Wilson's unbiased mazes from random walks, Eller's row by row, and recursive division's walls. Watch each build, then see it coloured by distance with its solution and its measured texture."
+tags = ["algorithms", "graphs", "mazes"]
+cover = "wilson"

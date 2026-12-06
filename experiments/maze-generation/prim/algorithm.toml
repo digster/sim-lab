@@ -1,0 +1,46 @@
+title = "Prim"
+description = "Grow the maze outward from one cell: pick a random cell on its frontier and join it to the maze. Growth all around the edge at once gives many short dead ends and a short, direct solution. Click for a new maze."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "../shared/maze.ts"]
+tags = ["Prim", "spanning tree", "frontier"]
+order = 2
+
+[[params]]
+name = "cells"
+label = "Cells across"
+type = "int"
+min = 4
+max = 150
+default = 40
+
+[[params]]
+name = "speed"
+label = "Steps per frame (5000: at once)"
+type = "int"
+min = 1
+max = 5000
+default = 20
+
+[[params]]
+name = "seed"
+label = "Seed"
+type = "int"
+min = 1
+max = 999
+default = 1
+
+[[params]]
+name = "solution"
+label = "Show the solution"
+type = "bool"
+default = true
+
+[[presets]]
+name = "Small (12 across)"
+values = { cells = 12, speed = 2 }
+
+[[presets]]
+name = "Large (120 across), at once"
+values = { cells = 120, speed = 5000 }

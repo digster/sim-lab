@@ -1,0 +1,46 @@
+title = "Eller"
+description = "One row at a time, remembering only which cells of the row are already connected: join some neighbours across, carve down at least once from every group. Unlimited length in constant memory. Click for a new maze."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "../shared/maze.ts"]
+tags = ["Eller", "sets", "constant memory"]
+order = 5
+
+[[params]]
+name = "cells"
+label = "Cells across"
+type = "int"
+min = 4
+max = 150
+default = 40
+
+[[params]]
+name = "speed"
+label = "Steps per frame (5000: at once)"
+type = "int"
+min = 1
+max = 5000
+default = 10
+
+[[params]]
+name = "seed"
+label = "Seed"
+type = "int"
+min = 1
+max = 999
+default = 1
+
+[[params]]
+name = "solution"
+label = "Show the solution"
+type = "bool"
+default = true
+
+[[presets]]
+name = "Small (12 across)"
+values = { cells = 12, speed = 2 }
+
+[[presets]]
+name = "Large (120 across), at once"
+values = { cells = 120, speed = 5000 }

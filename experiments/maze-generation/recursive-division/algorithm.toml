@@ -1,0 +1,46 @@
+title = "Recursive Division"
+description = "Start with an empty room and build walls: split it with a wall that has one gap, then split each half, and so on. Long straight walls and boxy regions: the only generator here that adds walls instead of carving passages. Click for a new maze."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "../shared/maze.ts"]
+tags = ["recursive division", "walls", "divide and conquer"]
+order = 6
+
+[[params]]
+name = "cells"
+label = "Cells across"
+type = "int"
+min = 4
+max = 150
+default = 40
+
+[[params]]
+name = "speed"
+label = "Steps per frame (5000: at once)"
+type = "int"
+min = 1
+max = 5000
+default = 10
+
+[[params]]
+name = "seed"
+label = "Seed"
+type = "int"
+min = 1
+max = 999
+default = 1
+
+[[params]]
+name = "solution"
+label = "Show the solution"
+type = "bool"
+default = true
+
+[[presets]]
+name = "Small (12 across)"
+values = { cells = 12, speed = 2 }
+
+[[presets]]
+name = "Large (120 across), at once"
+values = { cells = 120, speed = 5000 }

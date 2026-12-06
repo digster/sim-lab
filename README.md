@@ -8,7 +8,7 @@ Everything in [the plan](docs/PLAN.md) is built: the three screens; three runtim
 
 ## The library
 
-Twenty-eight experiments, 108 algorithms, each with an explainer README (open it in the **About** tab):
+Twenty-nine experiments, 114 algorithms, each with an explainer README (open it in the **About** tab):
 
 | Experiment | Algorithms |
 |------------|------------|
@@ -28,6 +28,7 @@ Twenty-eight experiments, 108 algorithms, each with an explainer README (open it
 | [N-Body Gravity](experiments/n-body/README.md) | Two galaxies colliding: direct sum, Barnes-Hut (the tree drawn), particle-mesh with FFTs (Python), the direct sum in 3D on the GPU (Rust) |
 | [Isosurfaces](experiments/isosurfaces/README.md) | Sphere tracing (GLSL), marching tetrahedra, surface nets, dual contouring (TypeScript, WebGL2); blobs, a machined part with sharp edges, a gyroid |
 | [Chaos](experiments/chaos/README.md) | Double-pendulum swarm, Lorenz attractor (WebGL2), bifurcation diagram with its Lyapunov exponent, Lyapunov fractal, strange-attractor density (C, the first C program) |
+| [Maze Generation](experiments/maze-generation/README.md) | Depth-first, Prim, Kruskal, Wilson (uniform), Eller, recursive division; coloured by distance, solved, texture measured |
 | [Sand and Snow](experiments/sand-and-snow/README.md) | Sandpile height field with avalanches, grains with friction (Rust), snow by the Material Point Method on the GPU (Rust) |
 | [Terrain and Erosion](experiments/terrain/README.md) | Fractal noise (value, gradient, ridged, domain-warped), thermal erosion, hydraulic erosion (virtual pipes, in 3D with the water), droplet erosion (Python) |
 | [Sky and Atmosphere](experiments/sky/README.md) | Preetham analytic sky, single scattering (Nishita), multiple scattering with lookup tables and ozone (Hillaire), volumetric clouds |

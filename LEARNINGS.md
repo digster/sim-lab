@@ -310,3 +310,7 @@ The double-pendulum swarm ran at 60 fps in headless Chromium and 8 fps in the ap
 ## TypeScript: literal-index writes can make a `const` circular
 
 In Lorenz's `lyapunov`, `const dx = s[3]! - s[0]!` inside a loop that later assigns `s[3] = s[0]! + dx * …` fails strict checking with TS7022 ("implicitly has type 'any' because it … is referenced directly or indirectly in its own initializer"): TypeScript narrows element access by literal index, and the assignment feeds back into the narrowing. Annotate the type (`const dx: number = …`).
+
+## Grid neighbours: tell the direction by row, not by index difference
+
+Maze Generation's `Maze.set` first decided "east or south" by whether the two cells' indices differed by one. In a one-column maze the cell below is also index + 1, so south passages were stored as east ones; most generators stayed self-consistent and only recursive division (which writes the south flags directly) failed, in the property test's 1 × 7 case. Compare rows (`y(a) === y(b)`), and keep degenerate grid shapes (one row, one column) in tests.

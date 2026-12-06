@@ -190,7 +190,7 @@ Off the Mac, `scripts/check-cloud.sh` runs every layer above except the shell's 
 
 ## The library (`experiments/`)
 
-Twenty-eight experiments. Patterns worth copying:
+Twenty-nine experiments. Patterns worth copying:
 
 - **Shared scenes.** Shading Models and Light Transport keep the scene in a `.glsl` library in `shared/` (and Light Transport its image pass in `shared/display.frag`); each algorithm's file holds only what differs, so a linked comparison isolates the algorithm.
 - **Stateful shaders.** Gray-Scott, Life-like CA, GPU Fluid (six buffers, one repeated 30 times, and a 1×1 buffer that remembers the pointer) and the three Light Transport renderers (accumulation in 32-bit floats, `reset_on` naming the parameters that matter).
@@ -220,6 +220,7 @@ Twenty-eight experiments. Patterns worth copying:
 - **A C program on the frames contract.** Chaos's Strange-Attractor Density (`attractor-density/main.c`) is the library's first C algorithm: it builds with `cc` against `sdk/c/simlab.c` into `build/` (ignored), writes frames with `simlab_frames_write`, and reads the stdin control lines itself (non-blocking `read`, a whitespace-tolerant `json_value` for the few fields it needs), since the C helper leaves stdin to the program.
 - **Statistics accumulated per pixel in a plane view.** The Bifurcation Diagram's `orbits` buffer (`rgba32float`) adds, every step, each pixel's orbit hits and its column's Σ log|f'| from a fresh random start; `reset_on = ["camera", "map"]` starts over when the view or the map changes but not the exposure. Every texel carries its column's Lyapunov exponent, so the strip along the bottom reads it from its own texel.
 - **Searches as generators.** Grid Pathfinding's algorithms yield the cells they touch; `shared/grid.ts` animates any of them.
+- **Generators drawn as tiles.** Maze Generation's six algorithms are `function*`s yielding carve/wall/walk events over `shared/maze.ts`; the sketch replays a few a frame and draws a block maze (cell, passage and wall tiles, one pixel each, in a small `OffscreenCanvas` scaled up without smoothing), repainting only when something changed. Crisp at any size, with no canvas strokes.
 - **Python image output.** The Buddhabrot refines a still with `lab.image()`.
 
 ## The P0 prototype (`prototype/`)
