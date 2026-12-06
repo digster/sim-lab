@@ -29,7 +29,7 @@ The plan and its reasoning are in [docs/PLAN.md](docs/PLAN.md). This file descri
 
 ## The native output pane
 
-The page leaves the output pane transparent (`html.native` and the pane's box-shadow trick in `OutputPane.tsx`). A layer-hosting `NSView` with a `CAMetalLayer` is inserted into wry's parent view, ordered below the `WKWebView` (`native_layer.rs`). The interface reports the pane's rectangle (`pane_rect`) on every layout change and `null` when it unmounts, which hides the view.
+The page leaves the output pane transparent (`html.native` and the pane's box-shadow trick in `OutputPane.tsx`). A layer-hosting `NSView` with a `CAMetalLayer` is inserted into wry's parent view, ordered below the `WKWebView` (`native_layer.rs`). The interface reports the pane's rectangle (`pane_rect`) whenever it changes size or moves, and `null` when it unmounts, which hides the view. Sizes come from a `ResizeObserver`; moves (which no `ResizeObserver` reports) from `watchMoves.ts`, an `IntersectionObserver` whose root margin shrinks the viewport to the pane's own rectangle, so any shift of a pixel drops its visible share below 1 and the observer fires.
 
 Coordinates: the page reports CSS pixels from the viewport's top-left. Tauri's default title bar makes the web view full size, and WebKit starts the page below the title bar (`obscuredContentInsets`), so `NativeLayer::page_rect_to_webview` adds that inset before converting to AppKit coordinates. See LEARNINGS.md.
 

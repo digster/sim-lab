@@ -70,3 +70,4 @@
   * Do the same for rubyrium
 - Yes, reword it
 - Yes, push
+- Do this task here: “Fix OutputPane rectangle not reported when it moves”
