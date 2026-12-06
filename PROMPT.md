@@ -88,3 +88,4 @@
 - update the readme with the new experiments
 - The tags row in the main page has become too big. Make it collapsible.
 - Yes, clean them up (merge the duplicate tags in the experiment files and sort the tag list without regard to capitals).
+- Yes, merge it
