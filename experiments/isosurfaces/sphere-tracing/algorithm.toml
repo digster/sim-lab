@@ -1,0 +1,60 @@
+title = "Sphere Tracing"
+description = "No mesh: each pixel's ray steps forward by the field's value, which says how far the nearest surface can be, so it strides through empty space and creeps up on the surface. Exact at any resolution; show the steps each pixel took to see where it works hard (rays grazing a surface). GLSL; drag to orbit."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["trace.frag", "../shared/field.glsl"]
+tags = ["ray marching", "signed distance", "sphere tracing"]
+order = 1
+
+[shader]
+camera = { distance = 4.0, pitch = 22.0, yaw = 35.0, target = [0.0, 0.0, 0.0], fov = 40.0 }
+
+[[params]]
+name = "shape"
+label = "Shape"
+type = "choice"
+options = ["Blobs", "Machined part", "Gyroid"]
+default = "Blobs"
+
+[[params]]
+name = "animate"
+label = "Animate"
+type = "bool"
+default = true
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["Shaded", "Steps taken"]
+default = "Shaded"
+
+[[params]]
+name = "maxSteps"
+label = "Most steps per ray"
+type = "int"
+min = 8
+max = 512
+default = 128
+
+[[params]]
+name = "safety"
+label = "Step length (× the field)"
+type = "float"
+min = 0.2
+max = 1.5
+default = 0.9
+step = 0.05
+
+[[presets]]
+name = "Steps taken"
+values = { show = "Steps taken" }
+
+[[presets]]
+name = "Too few steps (16)"
+values = { maxSteps = 16 }
+
+[[presets]]
+name = "Overstepping (1.5)"
+values = { safety = 1.5, shape = "Gyroid" }

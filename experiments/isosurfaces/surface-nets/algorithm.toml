@@ -1,0 +1,54 @@
+title = "Surface Nets"
+description = "A dual method: one vertex inside every cell the surface passes through, at the average of the points where it crosses the cell's edges, and a quad around every crossed grid edge. A third as many triangles as marching tetrahedra, evenly shaped; but averages round sharp edges off. Drag to orbit."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "mesher.ts", "../shared/dual.ts", "../shared/field.ts", "../shared/grid.ts", "../shared/mesh.ts", "../shared/sketch.ts", "../shared/view.ts"]
+tags = ["surface nets", "dual", "isosurface", "mesh"]
+order = 3
+
+[[params]]
+name = "shape"
+label = "Shape"
+type = "choice"
+options = ["Blobs", "Machined part", "Gyroid"]
+default = "Blobs"
+
+[[params]]
+name = "resolution"
+label = "Cells per side"
+type = "int"
+min = 4
+max = 96
+default = 32
+
+[[params]]
+name = "animate"
+label = "Animate"
+type = "bool"
+default = true
+
+[[params]]
+name = "wireframe"
+label = "Wireframe"
+type = "bool"
+default = true
+
+[[params]]
+name = "shading"
+label = "Shading"
+type = "choice"
+options = ["Faceted", "Smooth (field normals)"]
+default = "Faceted"
+
+[[presets]]
+name = "Coarse (12 cells)"
+values = { resolution = 12 }
+
+[[presets]]
+name = "Machined part"
+values = { shape = "Machined part" }
+
+[[presets]]
+name = "Gyroid"
+values = { shape = "Gyroid", resolution = 48 }

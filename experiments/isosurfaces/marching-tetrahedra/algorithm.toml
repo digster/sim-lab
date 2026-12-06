@@ -1,0 +1,54 @@
+title = "Marching Tetrahedra"
+description = "Each grid cell is cut into six tetrahedra, and the surface crosses each one as a triangle or a quad, with vertices placed on the cut edges by linear interpolation. No ambiguous cases and no lookup table, unlike marching cubes, and the mesh always closes; but it makes many triangles, often long and thin, and rounds off sharp edges. Drag to orbit."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "mesher.ts", "../shared/field.ts", "../shared/grid.ts", "../shared/mesh.ts", "../shared/sketch.ts", "../shared/view.ts"]
+tags = ["marching tetrahedra", "isosurface", "mesh"]
+order = 2
+
+[[params]]
+name = "shape"
+label = "Shape"
+type = "choice"
+options = ["Blobs", "Machined part", "Gyroid"]
+default = "Blobs"
+
+[[params]]
+name = "resolution"
+label = "Cells per side"
+type = "int"
+min = 4
+max = 96
+default = 32
+
+[[params]]
+name = "animate"
+label = "Animate"
+type = "bool"
+default = true
+
+[[params]]
+name = "wireframe"
+label = "Wireframe"
+type = "bool"
+default = true
+
+[[params]]
+name = "shading"
+label = "Shading"
+type = "choice"
+options = ["Faceted", "Smooth (field normals)"]
+default = "Faceted"
+
+[[presets]]
+name = "Coarse (12 cells)"
+values = { resolution = 12 }
+
+[[presets]]
+name = "Machined part"
+values = { shape = "Machined part" }
+
+[[presets]]
+name = "Gyroid"
+values = { shape = "Gyroid", resolution = 48 }

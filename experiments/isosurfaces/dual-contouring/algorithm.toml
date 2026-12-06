@@ -1,0 +1,73 @@
+title = "Dual Contouring"
+description = "Surface nets' quads, but each cell's vertex is the point that best fits the surface's tangent planes at the crossings (from the field's gradient): where planes meet at an edge or corner, so does the vertex. Sharp features from samples that never land on them. Drag to orbit."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "mesher.ts", "../shared/dual.ts", "../shared/field.ts", "../shared/grid.ts", "../shared/mesh.ts", "../shared/sketch.ts", "../shared/view.ts"]
+tags = ["dual contouring", "QEF", "sharp features", "isosurface", "mesh"]
+order = 4
+
+[[params]]
+name = "shape"
+label = "Shape"
+type = "choice"
+options = ["Blobs", "Machined part", "Gyroid"]
+default = "Machined part"
+
+[[params]]
+name = "resolution"
+label = "Cells per side"
+type = "int"
+min = 4
+max = 96
+default = 32
+
+[[params]]
+name = "animate"
+label = "Animate"
+type = "bool"
+default = true
+
+[[params]]
+name = "wireframe"
+label = "Wireframe"
+type = "bool"
+default = true
+
+[[params]]
+name = "shading"
+label = "Shading"
+type = "choice"
+options = ["Faceted", "Smooth (field normals)"]
+default = "Faceted"
+
+[[params]]
+name = "cutoff"
+label = "Singular value cutoff"
+type = "float"
+min = 0.0
+max = 0.5
+default = 0.1
+step = 0.01
+
+[[params]]
+name = "clamp"
+label = "Keep each vertex in its cell"
+type = "bool"
+default = true
+
+[[presets]]
+name = "Coarse (12 cells)"
+values = { resolution = 12 }
+
+[[presets]]
+name = "Blobs"
+values = { shape = "Blobs" }
+
+[[presets]]
+name = "Gyroid"
+values = { shape = "Gyroid", resolution = 48 }
+
+[[presets]]
+name = "Unclamped, no cutoff"
+values = { cutoff = 0.0, clamp = false }

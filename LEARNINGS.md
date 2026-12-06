@@ -294,3 +294,11 @@ A sketch drawing one-pixel stars at 1280×800 and shrunk to 640×400 averages ea
 ## WebKit's OffscreenCanvas strokes paths slowly
 
 Barnes-Hut drew its tree as one canvas path of rectangles (about 14,000 nodes on a Retina canvas). Headless Chromium ran it at 40 fps; the app's WKWebView worker at 18, against 58 with the tree off. Painting the outlines straight into the sketch's own pixel buffer (two tight loops per square, a max rather than a sum so shared edges do not stack to white) brought it to 59. Check sketches in the app (the tour), not only in Chromium, and prefer writing pixels to stroking thousands of paths.
+
+## Orient a marching polygon by its cut edges, not its crossings
+
+Marching tetrahedra first decided which way each triangle faced from the Newell normal of its interpolated crossings. A crossing next to a grid corner makes the triangle a sliver whose normal is noise, and the gyroid's mesh had 315 open edges where neighbouring triangles disagreed. The cut edges' midpoints form the same loop but never collapse: decide the facing on them, then emit the crossings in that order.
+
+## Node's type stripping rejects parameter properties
+
+`constructor(private make: …)` is TypeScript-only syntax with a runtime effect, and `node --experimental-strip-types` (the experiments' test runner) fails with ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX. Declare the field and assign it in the constructor; likewise avoid enums and namespaces in sketch code the tests import.

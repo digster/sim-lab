@@ -1,0 +1,4 @@
+title = "Isosurfaces"
+description = "One surface defined by a field (negative inside, positive outside), drawn four ways: traced ray by ray with no mesh at all, and meshed from samples on a grid by marching tetrahedra, surface nets and dual contouring. Smooth blobs, a machined part with sharp edges, and a thin gyroid shell; the wireframe shows each mesher's triangles. Drag to orbit, scroll to zoom."
+tags = ["geometry", "meshing", "WebGL"]
+cover = "dual-contouring"

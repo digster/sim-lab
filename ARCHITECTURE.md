@@ -190,7 +190,7 @@ Off the Mac, `scripts/check-cloud.sh` runs every layer above except the shell's 
 
 ## The library (`experiments/`)
 
-Twenty-six experiments. Patterns worth copying:
+Twenty-seven experiments. Patterns worth copying:
 
 - **Shared scenes.** Shading Models and Light Transport keep the scene in a `.glsl` library in `shared/` (and Light Transport its image pass in `shared/display.frag`); each algorithm's file holds only what differs, so a linked comparison isolates the algorithm.
 - **Stateful shaders.** Gray-Scott, Life-like CA, GPU Fluid (six buffers, one repeated 30 times, and a 1×1 buffer that remembers the pointer) and the three Light Transport renderers (accumulation in 32-bit floats, `reset_on` naming the parameters that matter).
@@ -216,6 +216,7 @@ Twenty-six experiments. Patterns worth copying:
 - **WebGL sketches with the solver apart.** Cloth's algorithms are each a `solver.ts` (one step, no drawing) and a five-line `main.ts` handing it to the shared loop (`shared/sketch.ts`) and WebGL2 view (`shared/view.ts`); the property tests import the solvers directly in Node. The first WebGL2 sketches: an `OffscreenCanvas` WebGL2 context works in the app's WKWebView worker (the tour passes at 40–60 fps).
 - **One start in three languages, bit for bit.** N-Body Gravity's galaxies are built by `collidingGalaxies` (`shared/nbody.ts`); the Python and Rust algorithms port its seeded generator (mulberry32, in 32-bit integer arithmetic) and draw the same numbers in the same order, and their tests compare stars against values printed by the TypeScript. Anything a port draws extra (the 3D disks' heights) comes from a second generator, so the shared sequence is not shifted.
 - **Tiles in workgroup memory.** N-Body's GPU direct sum (`gpu-direct/src/nbody.wgsl`) has each workgroup copy 256 positions into `var<workgroup>` memory, wait at a barrier, and sum from there; threads past the last body still fill tiles (with massless bodies) so every thread reaches every barrier. The simulation's buffer is also the renderer's instance buffer.
+- **One field, a tracer and three meshers.** Isosurfaces keeps its field twice, `shared/field.ts` and `shared/field.glsl` (same formulas, same time, and the meshers' view starts at the shader's `[shader] camera` pose, so a linked comparison lines up). Surface nets and dual contouring share `shared/dual.ts` (a vertex per crossed cell, a quad per crossed edge) and differ only in a `Place` function; the property test checks closedness, Euler characteristic and distance from the surface for every mesher.
 - **Searches as generators.** Grid Pathfinding's algorithms yield the cells they touch; `shared/grid.ts` animates any of them.
 - **Python image output.** The Buddhabrot refines a still with `lab.image()`.
 
