@@ -1,0 +1,113 @@
+title = "LuGre Friction"
+description = "Friction with a state of its own: an average bristle that twists before anything slides. A parked car rests on that twist and stays put where slip formulas let it creep, and friction that drops with sliding speed makes a towed car stick and slip. Pick a scene."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "scenes.ts", "../shared/rig.ts", "../shared/tyre.ts"]
+tags = ["LuGre", "friction", "stick-slip"]
+order = 4
+
+[[params]]
+name = "scene"
+label = "Scene"
+type = "choice"
+options = ["Tyre on the rig", "Parked on a slope", "Towed with locked wheels"]
+default = "Tyre on the rig"
+
+[[params]]
+name = "sweep"
+label = "Sweep"
+type = "choice"
+options = ["Slip angle", "Slip ratio", "Combined", "Hold"]
+default = "Slip angle"
+
+[[params]]
+name = "load"
+label = "Load (N)"
+type = "float"
+min = 1000.0
+max = 8000.0
+default = 4000.0
+step = 100.0
+
+[[params]]
+name = "surface"
+label = "Road"
+type = "choice"
+options = ["Dry", "Wet", "Snow", "Ice"]
+default = "Dry"
+
+[[params]]
+name = "slipRatio"
+label = "Slip ratio while combining"
+type = "float"
+min = -0.5
+max = 0.5
+default = 0.1
+step = 0.01
+
+[[params]]
+name = "speed"
+label = "Rig road speed (m/s)"
+type = "float"
+min = 0.5
+max = 40.0
+default = 20.0
+step = 0.5
+
+[[params]]
+name = "sliding"
+label = "Sliding / static friction"
+type = "float"
+min = 0.3
+max = 1.0
+default = 0.7
+step = 0.01
+
+[[params]]
+name = "stribeck"
+label = "Stribeck speed (m/s)"
+type = "float"
+min = 0.02
+max = 20.0
+default = 5.0
+step = 0.01
+
+[[params]]
+name = "damping"
+label = "Bristle damping σ1 (s/m)"
+type = "float"
+min = 0.0
+max = 20.0
+default = 4.0
+step = 0.1
+
+[[params]]
+name = "slope"
+label = "Slope (%)"
+type = "float"
+min = 0.0
+max = 120.0
+default = 30.0
+step = 1.0
+
+[[params]]
+name = "pull"
+label = "Towing speed (m/s)"
+type = "float"
+min = 0.01
+max = 0.5
+default = 0.05
+step = 0.01
+
+[[presets]]
+name = "Parked on a 30% slope"
+values = { scene = "Parked on a slope", slope = 30.0, surface = "Dry" }
+
+[[presets]]
+name = "Towed: stick-slip"
+values = { scene = "Towed with locked wheels", stribeck = 0.1, pull = 0.05 }
+
+[[presets]]
+name = "Rig at walking pace"
+values = { scene = "Tyre on the rig", speed = 1.5 }

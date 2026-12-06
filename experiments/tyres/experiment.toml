@@ -1,0 +1,4 @@
+title = "Tyre Models"
+description = "Where a car's forces come from: one tyre on a test rig, its slip swept while the force is plotted, four ways. A linear spring capped by friction, the brush model's bristles gripping and sliding across the contact patch, Pacejka's Magic Formula, and LuGre friction, which holds a parked car still where slip formulas let it creep."
+tags = ["simulation", "physics", "cars", "tyres"]
+cover = "brush"
