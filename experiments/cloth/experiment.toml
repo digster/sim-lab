@@ -1,0 +1,4 @@
+title = "Cloth"
+description = "One cloth, four ways to move it: springs stepped forward (which explode when stiff), Verlet with constraint relaxation, XPBD with small steps, and implicit Euler with a linear solve. Hang it from two corners, drape it over a ball, or fly it as a flag. WebGL2."
+tags = ["simulation", "physics", "WebGL"]
+cover = "xpbd"

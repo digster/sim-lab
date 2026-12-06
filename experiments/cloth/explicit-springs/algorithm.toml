@@ -1,0 +1,70 @@
+title = "Explicit Springs"
+description = "Hooke's law and Newton's second law stepped forward: every spring pulls, every particle accelerates. The most direct method, and only stable for small steps: stiff springs on light particles need dozens of substeps a frame, or the cloth explodes. Drag to orbit."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "solver.ts", "../shared/cloth.ts", "../shared/sketch.ts", "../shared/view.ts"]
+tags = ["mass-spring", "explicit integration"]
+order = 1
+
+[[params]]
+name = "scene"
+label = "Scene"
+type = "choice"
+options = ["Hanging from two corners", "Draped over a ball", "Flag in the wind"]
+default = "Hanging from two corners"
+
+[[params]]
+name = "particles"
+label = "Particles per side"
+type = "int"
+min = 8
+max = 40
+default = 24
+
+[[params]]
+name = "wind"
+label = "Wind strength (flag)"
+type = "float"
+min = 0.0
+max = 3.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "stiffness"
+label = "Spring stiffness (N/m)"
+type = "float"
+min = 50.0
+max = 10000.0
+default = 2000.0
+step = 50.0
+
+[[params]]
+name = "damping"
+label = "Spring damping (N·s/m)"
+type = "float"
+min = 0.0
+max = 5.0
+default = 0.5
+step = 0.05
+
+[[params]]
+name = "substeps"
+label = "Substeps per frame"
+type = "int"
+min = 1
+max = 120
+default = 40
+
+[[presets]]
+name = "Too few substeps (explodes)"
+values = { substeps = 20 }
+
+[[presets]]
+name = "Too much damping (explodes)"
+values = { damping = 1.0 }
+
+[[presets]]
+name = "Soft, lightly damped (15 substeps hold)"
+values = { stiffness = 300.0, damping = 0.1, substeps = 15 }

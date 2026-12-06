@@ -1,0 +1,53 @@
+title = "XPBD"
+description = "Constraints with a compliance (the inverse of stiffness), so the cloth is as stiff as you say whatever the step (Macklin, Müller and Chentanez, 2016), solved with many small steps of one pass each. The method in most real-time physics engines now. Drag to orbit."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "solver.ts", "../shared/cloth.ts", "../shared/sketch.ts", "../shared/view.ts"]
+tags = ["XPBD", "position-based"]
+order = 3
+
+[[params]]
+name = "scene"
+label = "Scene"
+type = "choice"
+options = ["Hanging from two corners", "Draped over a ball", "Flag in the wind"]
+default = "Hanging from two corners"
+
+[[params]]
+name = "particles"
+label = "Particles per side"
+type = "int"
+min = 8
+max = 40
+default = 24
+
+[[params]]
+name = "wind"
+label = "Wind strength (flag)"
+type = "float"
+min = 0.0
+max = 3.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "stiffness"
+label = "Stiffness 1/α (N/m)"
+type = "float"
+min = 10.0
+max = 1000000.0
+default = 100000.0
+step = 10.0
+
+[[params]]
+name = "substeps"
+label = "Substeps per frame"
+type = "int"
+min = 1
+max = 60
+default = 20
+
+[[presets]]
+name = "Soft (1/α = 200)"
+values = { stiffness = 200.0 }

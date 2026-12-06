@@ -190,7 +190,7 @@ Off the Mac, `scripts/check-cloud.sh` runs every layer above except the shell's 
 
 ## The library (`experiments/`)
 
-Twenty-three experiments. Patterns worth copying:
+Twenty-four experiments. Patterns worth copying:
 
 - **Shared scenes.** Shading Models and Light Transport keep the scene in a `.glsl` library in `shared/` (and Light Transport its image pass in `shared/display.frag`); each algorithm's file holds only what differs, so a linked comparison isolates the algorithm.
 - **Stateful shaders.** Gray-Scott, Life-like CA, GPU Fluid (six buffers, one repeated 30 times, and a 1×1 buffer that remembers the pointer) and the three Light Transport renderers (accumulation in 32-bit floats, `reset_on` naming the parameters that matter).
@@ -213,6 +213,7 @@ Twenty-three experiments. Patterns worth copying:
 - **Cascades listed top down.** Radiance Cascades keeps one buffer per cascade, listed from the coarsest down, so each reads the one above as computed in the same step; with the scene, the pen and the distance field that is the runtime's limit of eight buffers.
 - **Pictures shared by an experiment.** Image Effects' shaders read three PNGs from `shared/` as `[[shader.textures]]` (the lab's own renders, made with the thumbnails example's `--size` and `--out`), and the Python algorithm reads the same files with `simlab.load_png`. A 1×1 buffer keeps the before/after divider where the pointer last pressed.
 - **Python tests beside a Python algorithm.** `experiments/*/*/test_*.py` run with pytest in the algorithm's own uv environment (`scripts/experiment-tests.sh`): Error Diffusion checks its vectorised wavefront order against the textbook loop.
+- **WebGL sketches with the solver apart.** Cloth's algorithms are each a `solver.ts` (one step, no drawing) and a five-line `main.ts` handing it to the shared loop (`shared/sketch.ts`) and WebGL2 view (`shared/view.ts`); the property tests import the solvers directly in Node. The first WebGL2 sketches: an `OffscreenCanvas` WebGL2 context works in the app's WKWebView worker (the tour passes at 40–60 fps).
 - **Searches as generators.** Grid Pathfinding's algorithms yield the cells they touch; `shared/grid.ts` animates any of them.
 - **Python image output.** The Buddhabrot refines a still with `lab.image()`.
 

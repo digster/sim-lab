@@ -8,7 +8,7 @@ Everything in [the plan](docs/PLAN.md) is built: the three screens; three runtim
 
 ## The library
 
-Twenty-three experiments, 88 algorithms, each with an explainer README (open it in the **About** tab):
+Twenty-four experiments, 92 algorithms, each with an explainer README (open it in the **About** tab):
 
 | Experiment | Algorithms |
 |------------|------------|
@@ -23,6 +23,7 @@ Twenty-three experiments, 88 algorithms, each with an explainer README (open it 
 | [Frost and Ice](experiments/frost-and-ice/README.md) | Frost by aggregation, phase-field dendrite, Reiter's snowflake automaton, path-traced ice block |
 | [Fabric and Fur](experiments/fabric-and-fur/README.md) | Velvet (sheen), woven satin (weaves, filtered), hair (Marschner), shell fur |
 | [Wind Tunnel](experiments/wind-tunnel/README.md) | Potential flow (Joukowski, Kutta), Navier-Stokes grid, Lattice Boltzmann on the GPU |
+| [Cloth](experiments/cloth/README.md) | Explicit springs, Verlet relaxation, XPBD, implicit Euler with conjugate gradients (TypeScript, WebGL2) |
 | [Sand and Snow](experiments/sand-and-snow/README.md) | Sandpile height field with avalanches, grains with friction (Rust), snow by the Material Point Method on the GPU (Rust) |
 | [Terrain and Erosion](experiments/terrain/README.md) | Fractal noise (value, gradient, ridged, domain-warped), thermal erosion, hydraulic erosion (virtual pipes, in 3D with the water), droplet erosion (Python) |
 | [Sky and Atmosphere](experiments/sky/README.md) | Preetham analytic sky, single scattering (Nishita), multiple scattering with lookup tables and ozone (Hillaire), volumetric clouds |

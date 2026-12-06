@@ -266,3 +266,7 @@ Neighbourhood filters written with a fixed loop (−12…12) and `continue` outs
 ## Smooth angular windows: mind the period
 
 A window built from cos(2θ) over the whole circle is 1 again at θ = 180°, so a "sector" also takes the pixels opposite it. The generalised Kuwahara filter did this at first, straddled every edge and looked like a plain blur; limit the window to |θ| < 45° (or use a function with the right period).
+
+## Explicit damping limits the step as much as stiffness
+
+In Cloth's explicit springs, a damping of 1 N·s/m on 1.7-gram particles (a decay rate of about 580 per second) made the cloth explode at a step that holds without damping. Damping added "for stability" destabilises an explicit integrator; measure both before quoting a step limit.
