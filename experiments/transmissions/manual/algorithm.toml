@@ -1,0 +1,15 @@
+title = "Manual"
+description = "Six gears and a clutch you work: the script launches at 2800 rpm and changes at the limiter, every change breaking the drive. Take over with W, S, C (clutch), 1–6 and N: let the clutch up too fast at low revs and the engine stalls (K starts it); slip it and it heats."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "../shared/sketch.ts", "../shared/run.ts", "../shared/view.ts", "../shared/vehicle.ts", "../shared/powertrain.ts", "../shared/car.ts", "../shared/tyre.ts"]
+tags = ["manual gearbox", "clutch", "stall"]
+order = 1
+
+[[params]]
+name = "surface"
+label = "Road"
+type = "choice"
+options = ["Dry", "Wet", "Snow", "Ice"]
+default = "Dry"

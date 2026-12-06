@@ -122,6 +122,13 @@ export class TyreSlip {
     this.sy = 0;
   }
 
+  /** Lets a share of the twist go (a parked car settling on its springs). */
+  relax(share: number): void {
+    const k = Math.max(0, 1 - share);
+    this.sx *= k;
+    this.sy *= k;
+  }
+
   /**
    * Advances the slips by dt for the wheel's velocity over the ground
    * (vx, vy, in the wheel's frame) and its rim speed ωR; returns the force
@@ -156,9 +163,15 @@ export class TyreSlip {
     const [fx, fy] = tyreForce(s, load, this.sx, this.sy, grip);
     if (rest <= 0) return [fx, fy];
     // Damping of the twisted tread at rest: critical for a quarter of the
-    // car on this tyre's spring (stiffness BCD·μ·Fz / L).
+    // car on this tyre's spring (stiffness BCD·μ·Fz / L). The total never
+    // exceeds friction: a wheel spinning up from rest changes its slip fast,
+    // and the damper alone would push past what the road can give.
     const mu = peakMu(s, load) * grip;
     const damping = 2 * load * Math.sqrt((s.b * s.c * mu * length) / 9.81) * rest;
-    return [fx + (damping * dux) / dt, fy + (damping * duy) / dt];
+    const gx = fx + (damping * dux) / dt;
+    const gy = fy + (damping * duy) / dt;
+    const total = Math.hypot(gx, gy);
+    const most = mu * load;
+    return total > most ? [(gx * most) / total, (gy * most) / total] : [gx, gy];
   }
 }

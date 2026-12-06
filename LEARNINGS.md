@@ -324,3 +324,27 @@ The output pane reported its rectangle only on size changes, window resizes and 
 ## Compare a measured layout until it settles
 
 The end-to-end test "reports the pane rectangle in CSS pixels" failed once with x off by 133 px. That is exactly how far the pane moves when the experiment's rail (240 px, beside a code pane and output in a 1 : 1.25 split) arrives with its data: 240 × (1 − 1/2.25) = 133.3. The test measured the pane's box once, before the rail appeared, while the app had reported the settled rectangle. Layout checks should poll until the two agree (`paneMismatch` in `app/ui/e2e/support.ts`), not compare one early measurement.
+
+## A timer restarted every step never runs out
+
+Transmissions' automatic gearboxes call `engine.start()` every step while the engine is stalled, and `start()` set the starter's half-second timer each time, so the starter never finished: its 80 N m kept turning the engine, and through a creeping clutch it drove the car to 58 km/h with the throttle shut. An action that runs for a while must ignore being asked again while it runs (`Engine.start` only arms the timer when it is not already counting).
+
+## Snapping two spinning bodies together must keep their momentum
+
+The clutch solver (`couple` in `experiments/transmissions/shared/powertrain.ts`) treats a coupling that is nearly locked as rigid. It first set the engine's speed to the driven side's, throwing away the last bit of slip; an engagement then lost momentum (0.08 of 72 kg m²/s in the test). Join the bodies at the speed that keeps their momentum, (J_b ω_b + J_a r ω_a) / (J_b + J_a r²), and count the lost kinetic energy as heat; the test now checks the heat against ½ I1 I2 / (I1 + I2) Δω².
+
+## A damper on a contact must not push past friction
+
+`TyreSlip` (the shared tyre's slip lag) adds damping near rest so a parked car does not bounce. A wheel spinning up from rest changes its slip fast, and the damper alone pushed 14 kN through tyres that can grip 9.8: the launch was faster than grip allows. Cap the total force at friction.
+
+## Locking a clutch onto spinning wheels
+
+A scripted launch that lets the clutch up on a timetable locked it while the wheels were spinning (21.7 km/h at the rim, 5.6 on the road); the engine's inertia, now part of the wheels', then carried them past the road speed and the tyres dragged the car back. A launch must watch wheel slip as a driver does (hold the clutch while the wheels slip), and end only when the clutch is locked with the wheels gripping.
+
+## A car balanced neutral at the limit spins when braked into a corner
+
+Vehicle Handling's first reference car had both axles equally close to their grip at the limit; braking into a corner moves load forwards, so the rear lost grip first and the scripted driver spun at the first corner. Road cars are built to understeer with a margin (here 72% of the braking on the front, 10% more grip at the rear), and a speed plan should brake before the corner (a friction ellipse), not in it.
+
+## A spin can pass a yaw-rate test
+
+The sine-with-dwell measure is the yaw rate one second after the steering ends, as a share of its peak. A car that spins all the way round can be turning slowly again by then and read as stable (11% at 12° in Vehicle Handling). Check the largest sideslip too.

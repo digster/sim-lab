@@ -1,0 +1,15 @@
+title = "Torque-Converter Automatic"
+description = "Six planetary gears behind a torque converter: oil couples the engine to the gearbox, multiplying its torque twice over at a standstill and letting the car creep. Gears change clutch to clutch without a break in the drive, and a lock-up clutch joins engine and gearbox at a cruise. W and S to drive."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "../shared/sketch.ts", "../shared/run.ts", "../shared/view.ts", "../shared/vehicle.ts", "../shared/powertrain.ts", "../shared/car.ts", "../shared/tyre.ts"]
+tags = ["automatic gearbox", "torque converter", "planetary gears"]
+order = 2
+
+[[params]]
+name = "surface"
+label = "Road"
+type = "choice"
+options = ["Dry", "Wet", "Snow", "Ice"]
+default = "Dry"
