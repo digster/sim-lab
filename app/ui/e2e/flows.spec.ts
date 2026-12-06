@@ -70,6 +70,12 @@ test.describe("gallery", () => {
     await page.setViewportSize({ width: 800, height: 900 });
     await expect.poll(() => filter.locator("button[aria-pressed]:not([inert])").count()).toBeLessThan(before);
     await expect(chosen).toBeVisible();
+
+    // Chips that grow inside a box of the same size (a web font arriving
+    // late) also fold more away, though the list itself never resized.
+    const narrow = await filter.locator("button[aria-pressed]:not([inert])").count();
+    await page.addStyleTag({ content: "fieldset button[aria-pressed] { font-size: 20px; }" });
+    await expect.poll(() => filter.locator("button[aria-pressed]:not([inert])").count()).toBeLessThan(narrow);
   });
 });
 

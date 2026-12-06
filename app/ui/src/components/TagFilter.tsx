@@ -70,13 +70,17 @@ export function TagFilter({
   }, [chips, expanded, selected]);
 
   // Measure after every layout change React makes, and again whenever the
-  // list's size changes (window resizes, the fold opening or closing).
+  // list's size changes (window resizes, the fold opening or closing) or a
+  // chip's does. Chips can change size while the folded box keeps its own
+  // (a web font arriving after the first measurement), so they are watched
+  // too; one observer batches them into a single callback per frame.
   useLayoutEffect(() => {
     measure();
     const list = listRef.current;
     if (!list) return;
     const observer = new ResizeObserver(() => measure());
     observer.observe(list);
+    for (const chip of list.children) observer.observe(chip);
     return () => observer.disconnect();
   }, [measure]);
 
