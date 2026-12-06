@@ -314,3 +314,11 @@ In Lorenz's `lyapunov`, `const dx = s[3]! - s[0]!` inside a loop that later assi
 ## Grid neighbours: tell the direction by row, not by index difference
 
 Maze Generation's `Maze.set` first decided "east or south" by whether the two cells' indices differed by one. In a one-column maze the cell below is also index + 1, so south passages were stored as east ones; most generators stayed self-consistent and only recursive division (which writes the south flags directly) failed, in the property test's 1 × 7 case. Compare rows (`y(a) === y(b)`), and keep degenerate grid shapes (one row, one column) in tests.
+
+## A ResizeObserver does not report moves
+
+The output pane reported its rectangle only on size changes, window resizes and display changes, so a pane that moved without resizing (a transform, a sibling changing size, a layout shift) left the native layer behind. Moves are watched with an `IntersectionObserver` shrunk to the pane's rectangle (`app/ui/src/components/watchMoves.ts`). Its first report after (re)arming must count as a possible move: the first version took a share under 1 there for rounding and lost moves that came right after a previous one (6 failures in 30 runs of the end-to-end test).
+
+## Compare a measured layout until it settles
+
+The end-to-end test "reports the pane rectangle in CSS pixels" failed once with x off by 133 px. That is exactly how far the pane moves when the experiment's rail (240 px, beside a code pane and output in a 1 : 1.25 split) arrives with its data: 240 × (1 − 1/2.25) = 133.3. The test measured the pane's box once, before the rail appeared, while the app had reported the settled rectangle. Layout checks should poll until the two agree (`paneMismatch` in `app/ui/e2e/support.ts`), not compare one early measurement.

@@ -1,7 +1,8 @@
 // The output pane: a transparent cut-out over the native GPU layer.
 //
-// It reports its rectangle to the core whenever layout changes, so the core
-// can place the native layer exactly under it, and forwards pointer input
+// It reports its rectangle to the core whenever it changes size or moves
+// (watchMoves.ts), so the core can place the native layer exactly under it,
+// and forwards pointer input
 // in drawable pixels. A click focuses it; while it has focus, keys go to the
 // output too (except ⌘ shortcuts, Tab and Escape, which stay the app's), and
 // keys still held when it loses focus are released. Everything around the pane is painted opaque by the
@@ -11,6 +12,7 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import { useCore } from "../core";
 import type { KeyInput, PaneRect, PointerInput, Slot } from "../core/api";
+import { watchMoves } from "./watchMoves";
 
 export function OutputPane({
   slot = 0,
@@ -46,8 +48,9 @@ export function OutputPane({
   const core = useCore();
   const pane = useRef<HTMLElement>(null);
 
-  // Rectangle reporting: on size changes, window resizes and display
-  // changes; null when the pane goes away.
+  // Rectangle reporting: on size changes, moves (a sibling resizing, a
+  // transform: no size change, so no ResizeObserver callback), window
+  // resizes and display changes; null when the pane goes away.
   useEffect(() => {
     const el = pane.current;
     if (!el) return;
@@ -67,17 +70,24 @@ export function OutputPane({
         core.setPaneRect(rect, slot);
       }
     };
-    const observer = new ResizeObserver(report);
+    // Moves re-arm the watcher themselves; size changes re-arm it here.
+    const moves = watchMoves(el, report);
+    const resized = () => {
+      report();
+      moves.rearm();
+    };
+    const observer = new ResizeObserver(resized);
     observer.observe(el);
     observer.observe(document.body);
-    window.addEventListener("resize", report);
+    window.addEventListener("resize", resized);
     const dpr = matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
-    dpr.addEventListener("change", report);
+    dpr.addEventListener("change", resized);
     report();
     return () => {
       observer.disconnect();
-      window.removeEventListener("resize", report);
-      dpr.removeEventListener("change", report);
+      moves.stop();
+      window.removeEventListener("resize", resized);
+      dpr.removeEventListener("change", resized);
       core.setPaneRect(null, slot);
     };
   }, [core, slot]);

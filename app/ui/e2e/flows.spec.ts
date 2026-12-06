@@ -3,7 +3,7 @@
 // the interface asked the core to do.
 
 import { expect, test } from "@playwright/test";
-import { callsNamed, openAlgorithm, paneRect } from "./support";
+import { callsNamed, openAlgorithm, paneMismatch, paneRect } from "./support";
 
 test.describe("gallery", () => {
   test("lists experiments and filters by tag and search", async ({ page }) => {
@@ -72,19 +72,30 @@ test.describe("algorithm view", () => {
 
   test("reports the pane rectangle in CSS pixels with the pixel ratio", async ({ page }) => {
     await openAlgorithm(page, "Water Rendering", "Sum of Sines");
-    const box = await page.getByRole("region", { name: "Output", exact: true }).boundingBox();
-    await expect.poll(() => paneRect(page)).not.toBeNull();
-    const rect = (await paneRect(page)) as {
-      x: number;
-      y: number;
-      width: number;
-      height: number;
-      scale: number;
-    };
-    expect(box).not.toBeNull();
-    expect(Math.abs(rect.x - (box?.x ?? 0))).toBeLessThan(1);
-    expect(Math.abs(rect.width - (box?.width ?? 0))).toBeLessThan(1);
+    // Compared until they agree, not once: the layout settles after the
+    // pane appears (the rail beside the code arrives with the experiment's
+    // data and moves the pane 133 px), and a box measured before that is
+    // stale, which made this test flaky under load.
+    await expect.poll(() => paneMismatch(page)).toBeLessThan(1);
+    const rect = (await paneRect(page)) as { scale: number };
     expect(rect.scale).toBeGreaterThan(0);
+  });
+
+  test("reports the pane rectangle when the pane moves without resizing", async ({ page }) => {
+    await openAlgorithm(page, "Water Rendering", "Sum of Sines");
+    await expect.poll(() => paneMismatch(page)).toBeLessThan(1);
+    // A transform moves the pane but changes no size, so no ResizeObserver
+    // fires: the report has to notice the move itself.
+    const wrapper = page.getByRole("region", { name: "Output", exact: true }).locator("..");
+    await wrapper.evaluate((el) => {
+      (el as HTMLElement).style.transform = "translate(37px, 23px)";
+    });
+    await expect.poll(() => paneMismatch(page)).toBeLessThan(1);
+    // And back.
+    await wrapper.evaluate((el) => {
+      (el as HTMLElement).style.transform = "";
+    });
+    await expect.poll(() => paneMismatch(page)).toBeLessThan(1);
   });
 
   test("forwards pointer input in drawable pixels", async ({ page }) => {
