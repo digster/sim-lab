@@ -99,8 +99,8 @@ export interface Scene {
   grade: number;
   /** The scripted throttle and brake at time t. */
   pedals(t: number, car: FourWheelCar, along: number): { throttle: number; brake: number };
-  /** The scripted steering, for scenes that hold it by the clock (otherwise pure pursuit). */
-  steer?(t: number, car: FourWheelCar): number;
+  /** The scripted steering, for scenes that hold it (pure pursuit along the path without it, or while it gives undefined). */
+  steer?(t: number, car: FourWheelCar): number | undefined;
   /** Whether the scripted run is over (it then starts again). */
   done(t: number, car: FourWheelCar, along: number): boolean;
   /** Called every step while scripted, to measure. */
@@ -124,11 +124,12 @@ export class Run {
   private crossTrack = 0;
   readonly rollFront: number;
 
-  constructor(line: Driveline, scene: Scene, rollFront = CAR.rollFront) {
+  /** `setup` changes the car: the front axle's share of the roll stiffness and of the weight. */
+  constructor(line: Driveline, scene: Scene, setup: { rollFront?: number; frontWeight?: number } = {}) {
     this.line = line;
     this.scene = scene;
-    this.rollFront = rollFront;
-    this.car = new FourWheelCar(line.driven, scene.surfaceAt(scene.start.x, scene.start.y));
+    this.rollFront = setup.rollFront ?? CAR.rollFront;
+    this.car = new FourWheelCar(line.driven, scene.surfaceAt(scene.start.x, scene.start.y), setup.frontWeight);
     const s = scene.start;
     this.car.place(s.x, s.y, s.heading, s.speed);
     this.line.reset(s.speed);
@@ -142,8 +143,8 @@ export class Run {
   private pursue(dt: number): number {
     const car = this.car;
     const speed = Math.max(Math.abs(car.u), 1);
-    const rx = car.x - CAR.b * Math.cos(car.heading);
-    const ry = car.y - CAR.b * Math.sin(car.heading);
+    const rx = car.x - car.b * Math.cos(car.heading);
+    const ry = car.y - car.b * Math.sin(car.heading);
     const path = this.scene.path;
     this.along = path.nearest(rx, ry, this.along);
     const ahead = 2 + 0.3 * speed;
@@ -169,8 +170,9 @@ export class Run {
       throttle = keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0;
       brake = keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0;
     } else {
-      target = this.scene.steer ? this.scene.steer(this.time, car) : this.pursue(dt);
-      if (this.scene.steer) this.along = this.scene.path.nearest(car.x, car.y, this.along);
+      const held = this.scene.steer?.(this.time, car);
+      target = held ?? this.pursue(dt);
+      if (held !== undefined) this.along = this.scene.path.nearest(car.x, car.y, this.along);
       ({ throttle, brake } = this.scene.pedals(this.time, car, this.along));
     }
     const rate = CAR.steerRate * dt;
@@ -301,6 +303,14 @@ export class View {
       ctx.closePath();
       ctx.fill();
     }
+    // The line the driver means to follow, dashed.
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+    ctx.lineWidth = pr;
+    ctx.setLineDash([6 * pr, 6 * pr]);
+    ctx.beginPath();
+    scene.path.points.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(...toS(x, y)) : ctx.lineTo(...toS(x, y))));
+    ctx.stroke();
+    ctx.setLineDash([]);
     const [ox, oy] = this.origin;
     const [mx, my] = toS(ox - MARKS_SPAN / 2, oy + MARKS_SPAN / 2);
     ctx.drawImage(this.marks, mx, my, MARKS_SPAN * scale, MARKS_SPAN * scale);
@@ -317,7 +327,7 @@ export class View {
       ctx.fillRect(-0.33 * scale, -0.11 * scale, 0.66 * scale, 0.22 * scale);
       ctx.restore();
     }
-    const front = (CAR.length / 2 + (CAR.a - CAR.b) / 2) * scale;
+    const front = (CAR.length / 2 + (car.a - car.b) / 2) * scale;
     ctx.fillStyle = this.tint;
     ctx.globalAlpha = 0.92;
     ctx.beginPath();
@@ -368,7 +378,7 @@ export class View {
       ["yaw rate", `${((car.r * 180) / Math.PI).toFixed(1)}°/s`],
       ["time", `${run.time.toFixed(1)} s`],
     ];
-    const pw = 250 * pr;
+    const pw = 280 * pr;
     const notes = [...run.scene.notes(), ...extra];
     const ph = (58 + lines.length * 16 + notes.length * 15) * pr;
     ctx.fillStyle = C.panel;
@@ -391,9 +401,12 @@ export class View {
     notes.forEach((n, i) => ctx.fillText(n, m + 10 * pr, m + (52 + lines.length * 16 + i * 15) * pr, pw - 20 * pr));
     ctx.fillStyle = C.dim;
     ctx.fillText(run.line.status(), m + 10 * pr, m + ph - 8 * pr, pw - 20 * pr);
-    // The four wheels: friction circle with the force, a bar of drive
-    // torque, and the wheel's speed against the car's.
-    const tw = 250 * pr;
+    // The four wheels: the friction circle, its size the wheel's load (the
+    // faint ring is a quarter of the car's weight), with the force as a
+    // share of what the tyre can give; a bar of drive torque, and the
+    // wheel's speed against its own speed over the ground.
+    const quarter = (CAR.mass * G) / 4;
+    const tw = 280 * pr;
     const th = 190 * pr;
     const ty = H - m - th;
     ctx.fillStyle = C.panel;
@@ -407,11 +420,16 @@ export class View {
       const ground = Math.max(Math.hypot(car.u - car.r * w.y, car.v + car.r * w.x), 0.5);
       const col = i % 2 === 0 ? 0 : 1;
       const row = i < 2 ? 0 : 1;
-      const cx = m + 40 * pr + col * 125 * pr;
+      const cx = m + 38 * pr + col * 140 * pr;
       const cy = ty + (62 + row * 78) * pr;
-      const r = 22 * pr;
-      ctx.strokeStyle = "rgba(255,255,255,0.35)";
+      const r0 = 22 * pr;
+      const r = r0 * Math.max(0.15, Math.min(1.35, w.load / quarter));
       ctx.lineWidth = pr;
+      ctx.strokeStyle = "rgba(255,255,255,0.12)";
+      ctx.beginPath();
+      ctx.arc(cx, cy, r0, 0, 2 * Math.PI);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(255,255,255,0.45)";
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, 2 * Math.PI);
       ctx.stroke();
@@ -424,15 +442,15 @@ export class View {
       ctx.stroke();
       ctx.font = font(pr, 9);
       ctx.fillStyle = w.surface.name === "Dry" ? C.dim : "#9fd3ff";
-      ctx.fillText(w.surface.name.toLowerCase(), cx - r, cy + r + 11 * pr);
+      ctx.fillText(`${w.surface.name.toLowerCase()}, ${(w.load / 1000).toFixed(1)} kN`, cx - r0, cy + r0 * 1.35 + 11 * pr);
       // Drive torque bar (0 to 1500 N m) and slip.
-      const bx = cx + r + 8 * pr;
+      const bx = cx + r0 * 1.35 + 6 * pr;
       ctx.fillStyle = "#232936";
-      ctx.fillRect(bx, cy - r, 8 * pr, 2 * r);
+      ctx.fillRect(bx, cy - r0, 8 * pr, 2 * r0);
       if (w.driven) {
-        const h = Math.max(-1, Math.min(1, w.drive / 1500)) * 2 * r;
+        const h = Math.max(-1, Math.min(1, w.drive / 1500)) * 2 * r0;
         ctx.fillStyle = C.drive;
-        ctx.fillRect(bx, cy + r - Math.max(0, h), 8 * pr, Math.abs(h));
+        ctx.fillRect(bx, cy + r0 - Math.max(0, h), 8 * pr, Math.abs(h));
       }
       const slip = (w.omega * TYRE.radius) / ground - 1;
       ctx.fillStyle = Math.abs(slip) > 0.2 ? C.force : C.text;
@@ -466,7 +484,7 @@ export class View {
     ctx.fillText("Driven wheels' speed (km/h at the rim)", gx + 10 * pr, gy + 17 * pr);
     ctx.font = font(pr, 9);
     let lx = gx + 10 * pr;
-    ["front left", "front right", "rear left", "rear right"].forEach((name, i) => {
+    ["front L", "front R", "rear L", "rear R"].forEach((name, i) => {
       if (!car.wheels[i]!.driven) return;
       ctx.fillStyle = C.wheels[i]!;
       ctx.fillText(name, lx, gy + 30 * pr);

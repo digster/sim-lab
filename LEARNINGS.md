@@ -348,3 +348,15 @@ Vehicle Handling's first reference car had both axles equally close to their gri
 ## A spin can pass a yaw-rate test
 
 The sine-with-dwell measure is the yaw rate one second after the steering ends, as a share of its peak. A car that spins all the way round can be turning slowly again by then and read as stable (11% at 12° in Vehicle Handling). Check the largest sideslip too.
+
+## A fast traction control chases the converter round a limit cycle
+
+Drive Layouts' first traction control cut the throttle fast while a wheel spun and gave it back fast once it gripped. Through a torque converter the drive lags the throttle (the engine has to change speed first), so the two swung round each other every 0.6 s and the launch on snow lost 6 to 8% of what the tyres could give. A slow integrator that finds the steady throttle, with a proportional cut only on slip past the peak, keeps 97 to 99% (`Layout.control` in `experiments/drive-layouts/shared/layout.ts`; the test compares each launch with its closed form).
+
+## A tyre driven at its peak slip has no grip left sideways
+
+With the combined-slip tyre the force points along the slip, so a driven wheel held at the slip of peak grip (31% on snow) gives almost no side force for a small slip angle. The rear-driven car fishtailed and spun on a straight under traction control, whatever its target. A scripted driver must squeeze the throttle as the road allows (Drive Layouts' circuit: none past 60% of the grip used for turning, at most 1.2 × μ of it); real cars add stability control.
+
+## Joining two shafts after the brakes have acted undoes the brakes
+
+The on-demand coupling first snapped the front and rear axles to the solver's joined speed after each axle's wheels had been braked; the solver knew nothing of the brakes, so every locked step put back the speed they had taken off, and the car took 45 s to stop. Join before the brakes act, or (as real couplings do under braking) open the clutch.

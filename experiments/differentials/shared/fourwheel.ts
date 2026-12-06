@@ -9,7 +9,7 @@
 // Body axes: x forward, y left; world: X east, Y north, heading anticlockwise
 // from east. Wheels: 0 front left, 1 front right, 2 rear left, 3 rear right.
 
-import { axleLoads, CAR, G } from "./car.ts";
+import { CAR, G } from "./car.ts";
 import { peakMu, peakSlip, type Surface, TYRE, TyreSlip } from "./tyre.ts";
 
 export type Params = Record<string, number | boolean | string>;
@@ -27,6 +27,8 @@ export interface Wheel {
   steer: number;
   /** Spin (rad/s), and the torques on it (N m): from the road (the tyre's force), the brakes, the driveline. */
   omega: number;
+  /** Its speed over the ground along its own heading (m/s): what its rim would turn at with no slip. */
+  ground: number;
   road: number;
   brake: number;
   drive: number;
@@ -59,12 +61,8 @@ export interface Driveline {
   status(): string;
 }
 
-const POSITIONS: [number, number][] = [
-  [CAR.a, CAR.track / 2],
-  [CAR.a, -CAR.track / 2],
-  [-CAR.b, CAR.track / 2],
-  [-CAR.b, -CAR.track / 2],
-];
+/** The reference car's share of its weight on the front axle (b / L: 52%). */
+export const FRONT_WEIGHT = CAR.b / CAR.wheelbase;
 
 /** The front wheels' angles for a steer angle: Ackermann geometry. */
 function ackermann(steer: number): [number, number] {
@@ -97,16 +95,33 @@ export class FourWheelCar {
   /** Distance travelled (m). */
   travelled = 0;
   wheels: Wheel[];
-  private tyres = POSITIONS.map(() => new TyreSlip());
+  /** The centre of gravity's distance behind the front axle (a) and ahead of the rear (b) (m). */
+  readonly a: number;
+  readonly b: number;
+  private tyres = [0, 1, 2, 3].map(() => new TyreSlip());
   private lagX = 0;
   private lagY = 0;
 
-  constructor(driven: readonly boolean[], road: Surface) {
-    this.wheels = POSITIONS.map(([x, y], i) => ({
+  /**
+   * `frontWeight` is the share of the weight on the front axle: moving it
+   * moves the centre of gravity along the same wheelbase (the mass, the
+   * yaw inertia and the centre of gravity's height stay the reference car's).
+   */
+  constructor(driven: readonly boolean[], road: Surface, frontWeight = FRONT_WEIGHT) {
+    this.b = CAR.wheelbase * frontWeight;
+    this.a = CAR.wheelbase - this.b;
+    const positions: [number, number][] = [
+      [this.a, CAR.track / 2],
+      [this.a, -CAR.track / 2],
+      [-this.b, CAR.track / 2],
+      [-this.b, -CAR.track / 2],
+    ];
+    this.wheels = positions.map(([x, y], i) => ({
       x,
       y,
       steer: 0,
       omega: 0,
+      ground: 0,
       road: 0,
       brake: 0,
       drive: 0,
@@ -149,7 +164,8 @@ export class FourWheelCar {
     this.lagX += (this.ax - this.lagX) * k;
     this.lagY += (this.ay - this.lagY) * k;
     const cosine = 1 / Math.hypot(1, grade);
-    const [staticF, staticR] = axleLoads();
+    const staticF = (CAR.mass * G * this.b) / CAR.wheelbase;
+    const staticR = (CAR.mass * G * this.a) / CAR.wheelbase;
     const climb = (CAR.mass * G * grade * cosine * CAR.cgHeight) / CAR.wheelbase;
     const pitch = (CAR.mass * this.lagX * CAR.cgHeight) / CAR.wheelbase;
     const roll = (CAR.mass * this.lagY * CAR.cgHeight) / CAR.track;
@@ -175,7 +191,8 @@ export class FourWheelCar {
       const vx = this.u - this.r * w.y;
       const vy = this.v + this.r * w.x;
       const tyre = this.tyres[i]!;
-      const [fx, fy] = tyre.update(dt, cs * vx + sn * vy, -sn * vx + cs * vy, w.omega * TYRE.radius, w.surface, w.load, grip);
+      w.ground = cs * vx + sn * vy;
+      const [fx, fy] = tyre.update(dt, w.ground, -sn * vx + cs * vy, w.omega * TYRE.radius, w.surface, w.load, grip);
       w.fx = fx;
       w.fy = fy;
       w.road = -fx * TYRE.radius;

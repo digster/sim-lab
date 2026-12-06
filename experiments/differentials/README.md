@@ -55,8 +55,9 @@ them when it finishes; the tests check the orders.)
 The throttle is held (no traction control): at full throttle this car's
 150 kW, doubled by the converter at the launch, spins any rear wheel
 whatever the differential, which hides the difference. The panel on the
-left shows each wheel's friction circle, drive torque and slip; the chart
-on the right, the driven wheels' speed against the car's.
+left shows each wheel's friction circle (sized by the wheel's load), drive
+torque and slip; the chart on the right, the driven wheels' speed against
+the car's.
 
 ## What to look for
 

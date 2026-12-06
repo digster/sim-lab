@@ -1,0 +1,57 @@
+title = "Rear-Wheel Drive"
+description = "The rear wheels drive and the front wheels steer: accelerating moves weight onto the driven tyres, so it launches far harder than front drive on a dry road, but power in a slippery corner takes the grip that holds the tail. W A S D to drive."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "../shared/layout.ts", "../shared/sketch.ts", "../shared/scenes.ts", "../shared/world.ts", "../shared/fourwheel.ts", "../shared/autobox.ts", "../shared/powertrain.ts", "../shared/car.ts", "../shared/tyre.ts"]
+tags = ["rear-wheel drive", "power oversteer"]
+order = 2
+
+[[params]]
+name = "scene"
+label = "Scene"
+type = "choice"
+options = ["Launch", "Hill start on snow", "Power in a corner", "Lift-off in a corner", "Circuit"]
+default = "Launch"
+
+[[params]]
+name = "surface"
+label = "Road (all but the hill)"
+type = "choice"
+options = ["Dry", "Wet", "Snow", "Ice"]
+default = "Dry"
+
+[[params]]
+name = "traction"
+label = "Traction control"
+type = "bool"
+default = true
+
+[[params]]
+name = "weight"
+label = "Weight on the front (%)"
+type = "float"
+min = 35.0
+max = 70.0
+default = 52.0
+step = 1.0
+
+[[presets]]
+name = "Launch on snow"
+values = { surface = "Snow" }
+
+[[presets]]
+name = "Hill start on snow"
+values = { scene = "Hill start on snow" }
+
+[[presets]]
+name = "Power in a wet corner, no traction control"
+values = { scene = "Power in a corner", surface = "Wet", traction = false }
+
+[[presets]]
+name = "Circuit on snow"
+values = { scene = "Circuit", surface = "Snow" }
+
+[[presets]]
+name = "Mid-engine (42% on the front)"
+values = { weight = 42.0 }
