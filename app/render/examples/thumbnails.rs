@@ -32,7 +32,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let size = match value("--size") {
         Some(s) => {
             let (w, h) = s.split_once('x').ok_or("--size takes WIDTHxHEIGHT")?;
-            (w.parse::<u32>().map_err(|_| "--size width")?, h.parse::<u32>().map_err(|_| "--size height")?)
+            (
+                w.parse::<u32>().map_err(|_| "--size width")?,
+                h.parse::<u32>().map_err(|_| "--size height")?,
+            )
         }
         None => (640, 400),
     };
@@ -57,14 +60,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if !is_shader || !selected || (algorithm.thumbnail.is_some() && !force && out.is_none()) {
                 continue;
             }
-            let image = render_shader(
-                &gpu.device,
-                &gpu.queue,
-                algorithm,
-                size,
-                time,
-                &ParamValues::new(),
-            )?;
+            let image = render_shader(&gpu.device, &gpu.queue, algorithm, size, time, &ParamValues::new())?;
             let path = out.clone().unwrap_or_else(|| algorithm.dir.join("thumbnail.png"));
             image.save_png(&path)?;
             println!("wrote {}", path.display());
