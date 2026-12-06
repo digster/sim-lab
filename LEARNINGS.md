@@ -270,3 +270,11 @@ A window built from cos(2θ) over the whole circle is 1 again at θ = 180°, so 
 ## Explicit damping limits the step as much as stiffness
 
 In Cloth's explicit springs, a damping of 1 N·s/m on 1.7-gram particles (a decay rate of about 580 per second) made the cloth explode at a step that holds without damping. Damping added "for stability" destabilises an explicit integrator; measure both before quoting a step limit.
+
+## XPBD compliance has units: compare it with the gradient term
+
+A compliance that sounds tiny can still swamp a constraint whose gradient is small. Soft Bodies' tetrahedron volume constraint has Σ w|∇C|² ≈ 0.016 for 13 cm cells; a compliance of 10⁻⁵ (so α/h² ≈ 3.6 at 20 substeps) made it about 0.4% effective and the cube crushed flat. Check α/h² against Σ w|∇C|² for each constraint type before choosing a default.
+
+## Pointer grabs: ease with a time constant, not a fraction per substep
+
+Moving a grabbed particle half-way to the pointer every substep turns each pointer event (a jump of a few centimetres) into a velocity spike of tens of m/s, which a release then keeps: throws flew out of sight. Ease with a time constant (1 − e^(−h/τ)) and cap the speed.

@@ -1,0 +1,42 @@
+title = "Mass-Spring Lattice"
+description = "Every edge of the cube's tetrahedra is a damped spring, stepped forward in time. Nothing resists a change of volume directly: press Space and the plate crushes the lattice flat, turning cells inside out, and it does not recover. Press on the cube to grab and throw it."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "solver.ts", "../shared/body.ts", "../shared/sketch.ts", "../shared/view.ts"]
+tags = ["mass-spring", "explicit integration"]
+order = 1
+
+[[params]]
+name = "particles"
+label = "Particles per side"
+type = "int"
+min = 3
+max = 10
+default = 6
+
+[[params]]
+name = "stiffness"
+label = "Spring stiffness (N/m)"
+type = "float"
+min = 50.0
+max = 4000.0
+default = 400.0
+step = 10.0
+
+[[params]]
+name = "damping"
+label = "Spring damping (N·s/m)"
+type = "float"
+min = 0.0
+max = 0.5
+default = 0.05
+step = 0.01
+
+[[params]]
+name = "substeps"
+label = "Substeps per frame"
+type = "int"
+min = 1
+max = 120
+default = 30

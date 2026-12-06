@@ -1,0 +1,50 @@
+title = "XPBD Tetrahedra"
+description = "Each tetrahedron keeps its edges and, exactly, its volume, as XPBD constraints solved in small steps. Squeeze the jelly and it bulges out sideways instead of shrinking; release it and it wobbles back. Press on the cube to grab and throw it; Space drops a plate on it."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "solver.ts", "../shared/body.ts", "../shared/sketch.ts", "../shared/view.ts"]
+tags = ["XPBD", "tetrahedra", "volume"]
+order = 3
+
+[[params]]
+name = "particles"
+label = "Particles per side"
+type = "int"
+min = 3
+max = 10
+default = 6
+
+[[params]]
+name = "stiffness"
+label = "Edge stiffness 1/α (N/m)"
+type = "float"
+min = 10.0
+max = 100000.0
+default = 500.0
+step = 10.0
+
+[[params]]
+name = "softness"
+label = "Volume softness (α, 10⁻⁹)"
+type = "float"
+min = 0.0
+max = 1000.0
+default = 0.0
+step = 1.0
+
+[[params]]
+name = "substeps"
+label = "Substeps per frame"
+type = "int"
+min = 1
+max = 60
+default = 20
+
+[[presets]]
+name = "Compressible (softness 300)"
+values = { softness = 300.0 }
+
+[[presets]]
+name = "Firm (edges 5000)"
+values = { stiffness = 5000.0 }

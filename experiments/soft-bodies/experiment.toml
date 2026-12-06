@@ -1,0 +1,4 @@
+title = "Soft Bodies"
+description = "A jelly cube to grab, throw and squash, three ways: a lattice of springs (which can be crushed inside out), shape matching (which always springs back to its rest shape), and XPBD tetrahedra that keep their volume, so the jelly bulges when squeezed. Press Space to drop a plate on it."
+tags = ["simulation", "physics", "WebGL"]
+cover = "xpbd-tetrahedra"
