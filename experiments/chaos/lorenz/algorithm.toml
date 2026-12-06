@@ -1,0 +1,79 @@
+title = "Lorenz Attractor"
+description = "Edward Lorenz's three equations for convection, with tens of thousands of points released together in a tiny ball. The ball stretches into a ribbon that wraps around both wings and spreads over the whole butterfly; one point's trail shows a single path switching wings unpredictably. Change ρ to see the chaos appear and disappear. Drag to orbit, click to release again."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "lorenz.ts"]
+tags = ["strange attractor", "RK4", "WebGL"]
+order = 2
+
+[[params]]
+name = "points"
+label = "Points"
+type = "int"
+min = 1
+max = 100000
+default = 20000
+
+[[params]]
+name = "spread"
+label = "Starting ball's radius (10^x)"
+type = "float"
+min = -9.0
+max = 1.0
+default = -2.0
+step = 0.5
+
+[[params]]
+name = "rho"
+label = "ρ (heating)"
+type = "float"
+min = 0.5
+max = 200.0
+default = 28.0
+step = 0.01
+
+[[params]]
+name = "sigma"
+label = "σ"
+type = "float"
+min = 1.0
+max = 30.0
+default = 10.0
+step = 0.1
+
+[[params]]
+name = "beta"
+label = "β"
+type = "float"
+min = 0.5
+max = 6.0
+default = 2.6667
+step = 0.0001
+
+[[params]]
+name = "speed"
+label = "Speed"
+type = "float"
+min = 0.0
+max = 4.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "trail"
+label = "One point's trail"
+type = "bool"
+default = true
+
+[[presets]]
+name = "Settles (ρ 14)"
+values = { rho = 14.0 }
+
+[[presets]]
+name = "Chaos, then settles (ρ 22)"
+values = { rho = 22.0 }
+
+[[presets]]
+name = "Periodic (ρ 99.96)"
+values = { rho = 99.96 }

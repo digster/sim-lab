@@ -302,3 +302,11 @@ Marching tetrahedra first decided which way each triangle faced from the Newell 
 ## Node's type stripping rejects parameter properties
 
 `constructor(private make: …)` is TypeScript-only syntax with a runtime effect, and `node --experimental-strip-types` (the experiments' test runner) fails with ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX. Declare the field and assign it in the constructor; likewise avoid enums and namespaces in sketch code the tests import.
+
+## Per-pixel loops in WebKit sketches: draw at CSS resolution
+
+The double-pendulum swarm ran at 60 fps in headless Chromium and 8 fps in the app: on a Retina pane the canvas has four times the pixels, and JavaScriptCore was slower at the per-pixel work (fading trails, tone mapping with three `exp` a pixel, ~200,000 splats a frame). Drawing the light buffers at CSS-pixel resolution into a small `OffscreenCanvas`, scaling it onto the pane with `drawImage`, tone mapping through a table, and drawing text at full resolution afterwards brought it to 64 fps. N-Body's sketches did the same work at full resolution and held 60, so measure in the app (the tour) rather than assume.
+
+## TypeScript: literal-index writes can make a `const` circular
+
+In Lorenz's `lyapunov`, `const dx = s[3]! - s[0]!` inside a loop that later assigns `s[3] = s[0]! + dx * …` fails strict checking with TS7022 ("implicitly has type 'any' because it … is referenced directly or indirectly in its own initializer"): TypeScript narrows element access by literal index, and the assignment feeds back into the narrowing. Annotate the type (`const dx: number = …`).

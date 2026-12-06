@@ -1,0 +1,38 @@
+title = "Bifurcation Diagram"
+description = "The logistic map x → r x (1 − x): for each r across the pane, where its orbit spends its time. One value, then two, four, eight, ever faster (period doubling), then chaos with windows of order. Along the bottom, the Lyapunov exponent of every column: blue where orbits settle, red where they are chaotic. Drag to pan and scroll to zoom: the same pattern repeats at every scale."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["orbits.frag", "main.frag"]
+tags = ["logistic map", "period doubling", "Feigenbaum", "Lyapunov exponent"]
+order = 3
+
+[shader]
+plane = { center = [3.15, 0.35], height = 1.36 }
+reset_on = ["camera", "map"]
+
+[[shader.buffers]]
+name = "orbits"
+file = "orbits.frag"
+format = "rgba32float"
+filter = "nearest"
+
+[[params]]
+name = "map"
+label = "Map"
+type = "choice"
+options = ["Logistic: r x (1 − x)", "Sine: (r/4) sin(π x)"]
+default = "Logistic: r x (1 − x)"
+
+[[params]]
+name = "exposure"
+label = "Exposure"
+type = "float"
+min = 0.05
+max = 4.0
+default = 0.6
+step = 0.05
+
+[[presets]]
+name = "Sine map"
+values = { map = "Sine: (r/4) sin(π x)" }

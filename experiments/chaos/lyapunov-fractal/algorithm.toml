@@ -1,0 +1,46 @@
+title = "Lyapunov Fractal"
+description = "The logistic map with r switching between two values, a and b, in a fixed pattern (AB, AABAB, …). Each pixel is one pair (a, b), coloured by its Lyapunov exponent: gold where the orbit settles into a cycle, dark blue where it is chaotic. The border between them is a fractal of swallows' tails and needles. Drag to pan, scroll to zoom."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["lyapunov.frag"]
+tags = ["Lyapunov exponent", "logistic map", "fractal"]
+order = 4
+
+[shader]
+plane = { center = [3.0, 3.0], height = 2.0 }
+
+[[params]]
+name = "sequence"
+label = "Sequence"
+type = "choice"
+options = ["AB", "AABAB", "BBBBBBAAAAAA", "ABBAB"]
+default = "AB"
+
+[[params]]
+name = "iterations"
+label = "Iterations"
+type = "int"
+min = 20
+max = 3000
+default = 600
+
+[[params]]
+name = "warmup"
+label = "Iterations before measuring"
+type = "int"
+min = 0
+max = 1000
+default = 100
+
+[[presets]]
+name = "AABAB"
+values = { sequence = "AABAB" }
+
+[[presets]]
+name = "Zircon City (BBBBBBAAAAAA)"
+values = { sequence = "BBBBBBAAAAAA" }
+
+[[presets]]
+name = "Few iterations (40)"
+values = { iterations = 40, warmup = 0 }

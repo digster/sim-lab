@@ -190,7 +190,7 @@ Off the Mac, `scripts/check-cloud.sh` runs every layer above except the shell's 
 
 ## The library (`experiments/`)
 
-Twenty-seven experiments. Patterns worth copying:
+Twenty-eight experiments. Patterns worth copying:
 
 - **Shared scenes.** Shading Models and Light Transport keep the scene in a `.glsl` library in `shared/` (and Light Transport its image pass in `shared/display.frag`); each algorithm's file holds only what differs, so a linked comparison isolates the algorithm.
 - **Stateful shaders.** Gray-Scott, Life-like CA, GPU Fluid (six buffers, one repeated 30 times, and a 1×1 buffer that remembers the pointer) and the three Light Transport renderers (accumulation in 32-bit floats, `reset_on` naming the parameters that matter).
@@ -217,6 +217,8 @@ Twenty-seven experiments. Patterns worth copying:
 - **One start in three languages, bit for bit.** N-Body Gravity's galaxies are built by `collidingGalaxies` (`shared/nbody.ts`); the Python and Rust algorithms port its seeded generator (mulberry32, in 32-bit integer arithmetic) and draw the same numbers in the same order, and their tests compare stars against values printed by the TypeScript. Anything a port draws extra (the 3D disks' heights) comes from a second generator, so the shared sequence is not shifted.
 - **Tiles in workgroup memory.** N-Body's GPU direct sum (`gpu-direct/src/nbody.wgsl`) has each workgroup copy 256 positions into `var<workgroup>` memory, wait at a barrier, and sum from there; threads past the last body still fill tiles (with massless bodies) so every thread reaches every barrier. The simulation's buffer is also the renderer's instance buffer.
 - **One field, a tracer and three meshers.** Isosurfaces keeps its field twice, `shared/field.ts` and `shared/field.glsl` (same formulas, same time, and the meshers' view starts at the shader's `[shader] camera` pose, so a linked comparison lines up). Surface nets and dual contouring share `shared/dual.ts` (a vertex per crossed cell, a quad per crossed edge) and differ only in a `Place` function; the property test checks closedness, Euler characteristic and distance from the surface for every mesher.
+- **A C program on the frames contract.** Chaos's Strange-Attractor Density (`attractor-density/main.c`) is the library's first C algorithm: it builds with `cc` against `sdk/c/simlab.c` into `build/` (ignored), writes frames with `simlab_frames_write`, and reads the stdin control lines itself (non-blocking `read`, a whitespace-tolerant `json_value` for the few fields it needs), since the C helper leaves stdin to the program.
+- **Statistics accumulated per pixel in a plane view.** The Bifurcation Diagram's `orbits` buffer (`rgba32float`) adds, every step, each pixel's orbit hits and its column's Σ log|f'| from a fresh random start; `reset_on = ["camera", "map"]` starts over when the view or the map changes but not the exposure. Every texel carries its column's Lyapunov exponent, so the strip along the bottom reads it from its own texel.
 - **Searches as generators.** Grid Pathfinding's algorithms yield the cells they touch; `shared/grid.ts` animates any of them.
 - **Python image output.** The Buddhabrot refines a still with `lab.image()`.
 

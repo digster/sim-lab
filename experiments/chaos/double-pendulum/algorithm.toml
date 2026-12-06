@@ -1,0 +1,77 @@
+title = "Double-Pendulum Swarm"
+description = "Hundreds of double pendulums released a millionth of a radian apart. For a few seconds they swing as one; then the differences grow exponentially and the swarm fans out into a rainbow. The inset plots the spread on a log scale: its straight rise is the Lyapunov exponent. Click within reach to drop the swarm from there."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "pendulum.ts"]
+tags = ["Lyapunov exponent", "RK4", "sensitive dependence"]
+order = 1
+
+[[params]]
+name = "pendulums"
+label = "Pendulums"
+type = "int"
+min = 2
+max = 2000
+default = 600
+
+[[params]]
+name = "spread"
+label = "Starting spread (10^x radians)"
+type = "float"
+min = -12.0
+max = -1.0
+default = -6.0
+step = 0.5
+
+[[params]]
+name = "angle1"
+label = "Upper rod's angle (degrees)"
+type = "float"
+min = -180.0
+max = 180.0
+default = 170.0
+step = 1.0
+
+[[params]]
+name = "angle2"
+label = "Lower rod's angle (degrees)"
+type = "float"
+min = -180.0
+max = 180.0
+default = 170.0
+step = 1.0
+
+[[params]]
+name = "timescale"
+label = "Time scale"
+type = "float"
+min = 0.05
+max = 2.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "trails"
+label = "Trails"
+type = "float"
+min = 0.0
+max = 0.99
+default = 0.92
+step = 0.01
+
+[[presets]]
+name = "Low energy (regular)"
+values = { angle1 = 20.0, angle2 = 25.0, spread = -3.0 }
+
+[[presets]]
+name = "A billionth of a radian"
+values = { spread = -9.0 }
+
+[[presets]]
+name = "A thousandth of a radian"
+values = { spread = -3.0 }
+
+[[presets]]
+name = "Slow motion"
+values = { timescale = 0.25 }

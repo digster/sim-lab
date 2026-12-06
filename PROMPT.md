@@ -80,3 +80,4 @@
 - (Plan approved.)
 - (Continuing the approved plan: Wave 4, N-Body Gravity.)
 - (Continuing the approved plan: Wave 4, Isosurfaces.)
+- (Continuing the approved plan: Wave 5, Chaos.)

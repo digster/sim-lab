@@ -1,0 +1,4 @@
+title = "Chaos"
+description = "Deterministic systems that cannot be predicted: a swarm of double pendulums released a billionth of a radian apart, the Lorenz attractor, the logistic map's road to chaos with its Lyapunov exponent, Lyapunov fractals, and strange attractors drawn from hundreds of millions of points by a C program."
+tags = ["maths", "dynamical systems", "chaos"]
+cover = "attractor-density"
