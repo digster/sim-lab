@@ -1,0 +1,48 @@
+title = "Torque Vectoring"
+description = "A differential whose split a controller chooses: torque away from a spinning wheel, and more to the outside wheel when the car turns less than the steering asks, so the drive helps steer. It keeps the tightest line out of the hairpin. W A S D to drive."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "../shared/rear.ts", "../shared/sketch.ts", "../shared/scenes.ts", "../shared/world.ts", "../shared/fourwheel.ts", "../shared/autobox.ts", "../shared/powertrain.ts", "../shared/car.ts", "../shared/tyre.ts"]
+tags = ["torque vectoring", "active differential", "yaw control"]
+order = 4
+
+[[params]]
+name = "scene"
+label = "Scene"
+type = "choice"
+options = ["Split-μ launch", "Tight turn", "Hairpin exit"]
+default = "Split-μ launch"
+
+[[params]]
+name = "throttle"
+label = "Scripted throttle (%)"
+type = "float"
+min = 10.0
+max = 100.0
+default = 35.0
+step = 1.0
+
+[[params]]
+name = "surface"
+label = "Road (tight turn, hairpin)"
+type = "choice"
+options = ["Dry", "Wet", "Snow", "Ice"]
+default = "Dry"
+
+[[params]]
+name = "gain"
+label = "Yaw gain (N m per rad/s)"
+type = "float"
+min = 0.0
+max = 10000.0
+default = 3000.0
+step = 100.0
+
+[[presets]]
+name = "Tight turn"
+values = { scene = "Tight turn" }
+
+[[presets]]
+name = "Hairpin exit, half throttle"
+values = { scene = "Hairpin exit", throttle = 50.0 }
