@@ -85,3 +85,4 @@
 - (Continuing the approved plan: Wave 5, 3D smoke in Fluid Simulation.)
 - Do this task here: “Fix OutputPane rectangle not reported when it moves”
 - Yes, merge both
+- update the readme with the new experiments

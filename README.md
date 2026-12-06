@@ -4,11 +4,15 @@ A Mac desktop lab for trying out algorithms, materials, graphics effects and sim
 
 ## Status
 
-Everything in [the plan](docs/PLAN.md) is built: the three screens; three runtimes, the `shader` runtime on a native Metal surface, native programs in any language (GPU programs sharing the app's surface, CPU programs sending frames, still images, clips played on a loop) and JavaScript or TypeScript sketches in the web view; parameters, pointer and keyboard input; thumbnails; editing with re-run on save and a live view of the experiments folder; search across algorithms; snapshots and video recording; templates for new experiments and algorithms; side-by-side comparison of two algorithms; and a packaged Mac app. Since then: stateful shaders (buffers kept between frames, as ShaderToy's), pan and zoom for 2D shaders, dropdown parameters and presets, files an experiment's algorithms share, and pictures (PNG) for shaders to sample.
+Everything in [the plan](docs/PLAN.md) is built: the three screens; three runtimes, the `shader` runtime on a native Metal surface, native programs in any language (GPU programs sharing the app's surface, CPU programs sending frames, still images, clips played on a loop) and JavaScript or TypeScript sketches in the web view; parameters, pointer and keyboard input; thumbnails; editing with re-run on save and a live view of the experiments folder; search across algorithms; snapshots and video recording; templates for new experiments and algorithms; side-by-side comparison of two algorithms; and a packaged Mac app. Since then: stateful shaders (buffers kept between frames, as ShaderToy's), pan and zoom for 2D shaders, dropdown parameters and presets, files an experiment's algorithms share, pictures (PNG) for shaders to sample, mesh shaders that read simulation buffers, WebGL2 sketches, a library tour that runs every algorithm in the app, and each experiment's own property tests. The library has grown from 7 experiments to 29.
 
 ## The library
 
-Twenty-nine experiments, 115 algorithms, each with an explainer README (open it in the **About** tab):
+Twenty-nine experiments, 115 algorithms, each with an explainer README (open it in the **About** tab).
+
+### Materials and surfaces
+
+How light meets matter: refraction, translucency, thin films, fibres, relief, glowing heat.
 
 | Experiment | Algorithms |
 |------------|------------|
@@ -22,27 +26,48 @@ Twenty-nine experiments, 115 algorithms, each with an explainer README (open it 
 | [Molten Rock and Metal](experiments/molten/README.md) | Heated steel (temper colours, blackbody glow), cooling crust, flowing lava (simulated, drawn as a mesh) |
 | [Frost and Ice](experiments/frost-and-ice/README.md) | Frost by aggregation, phase-field dendrite, Reiter's snowflake automaton, path-traced ice block |
 | [Fabric and Fur](experiments/fabric-and-fur/README.md) | Velvet (sheen), woven satin (weaves, filtered), hair (Marschner), shell fur |
-| [Wind Tunnel](experiments/wind-tunnel/README.md) | Potential flow (Joukowski, Kutta), Navier-Stokes grid, Lattice Boltzmann on the GPU |
-| [Cloth](experiments/cloth/README.md) | Explicit springs, Verlet relaxation, XPBD, implicit Euler with conjugate gradients (TypeScript, WebGL2) |
-| [Soft Bodies](experiments/soft-bodies/README.md) | Mass-spring lattice, shape matching, XPBD tetrahedra with volume constraints; grab, throw and squash a jelly cube (TypeScript, WebGL2) |
-| [N-Body Gravity](experiments/n-body/README.md) | Two galaxies colliding: direct sum, Barnes-Hut (the tree drawn), particle-mesh with FFTs (Python), the direct sum in 3D on the GPU (Rust) |
-| [Isosurfaces](experiments/isosurfaces/README.md) | Sphere tracing (GLSL), marching tetrahedra, surface nets, dual contouring (TypeScript, WebGL2); blobs, a machined part with sharp edges, a gyroid |
-| [Chaos](experiments/chaos/README.md) | Double-pendulum swarm, Lorenz attractor (WebGL2), bifurcation diagram with its Lyapunov exponent, Lyapunov fractal, strange-attractor density (C, the first C program) |
-| [Maze Generation](experiments/maze-generation/README.md) | Depth-first, Prim, Kruskal, Wilson (uniform), Eller, recursive division; coloured by distance, solved, texture measured |
-| [Sand and Snow](experiments/sand-and-snow/README.md) | Sandpile height field with avalanches, grains with friction (Rust), snow by the Material Point Method on the GPU (Rust) |
-| [Terrain and Erosion](experiments/terrain/README.md) | Fractal noise (value, gradient, ridged, domain-warped), thermal erosion, hydraulic erosion (virtual pipes, in 3D with the water), droplet erosion (Python) |
+| [Shading Models](experiments/shading-models/README.md) | Blinn-Phong, Cook-Torrance GGX, anisotropic GGX, clear coat, thin-film iridescence |
+
+### Light and rendering
+
+How a picture is made: light transport, skies, curved space, light in 2D, and filters on finished images.
+
+| Experiment | Algorithms |
+|------------|------------|
+| [Light Transport](experiments/light-transport/README.md) | Direct lighting, path tracing, next-event estimation with MIS |
 | [Sky and Atmosphere](experiments/sky/README.md) | Preetham analytic sky, single scattering (Nishita), multiple scattering with lookup tables and ozone (Hillaire), volumetric clouds |
 | [2D Global Illumination](experiments/gi-2d/README.md) | Brute-force rays, jump-flood distance field with sphere tracing, Radiance Cascades; paint lights and walls |
 | [Black Holes](experiments/black-holes/README.md) | Flat space, thin-lens deflection, Schwarzschild geodesics (photon ring, lifted disk, Doppler beaming) |
 | [Image Effects](experiments/image-effects/README.md) | Bilateral, Kuwahara (classic and generalised), edges (Sobel, DoG, XDoG), ordered dithering, CMYK halftone, error diffusion (Python); a before/after divider |
-| [Fractals](experiments/fractals/README.md) | Mandelbrot set, Julia sets, Mandelbulb, Buddhabrot |
-| [Shading Models](experiments/shading-models/README.md) | Blinn-Phong, Cook-Torrance GGX, anisotropic GGX, clear coat, thin-film iridescence |
-| [Light Transport](experiments/light-transport/README.md) | Direct lighting, path tracing, next-event estimation with MIS |
-| [Pattern Formation](experiments/pattern-formation/README.md) | Gray-Scott reaction-diffusion, Life-like cellular automata, multi-scale Turing patterns, Physarum |
+
+### Simulation
+
+Things that move by physical rules: fluids, air, cloth, jelly, gravity, grains, rock and water, chemistry.
+
+| Experiment | Algorithms |
+|------------|------------|
 | [Fluid Simulation](experiments/fluid-simulation/README.md) | Stable fluids, GPU fluid, Lattice Boltzmann, SPH particles, 3D smoke (a volume in a 2D buffer, ray-marched with self-shadowing) |
+| [Wind Tunnel](experiments/wind-tunnel/README.md) | Potential flow (Joukowski, Kutta), Navier-Stokes grid, Lattice Boltzmann on the GPU |
+| [Cloth](experiments/cloth/README.md) | Explicit springs, Verlet relaxation, XPBD, implicit Euler with conjugate gradients (TypeScript, WebGL2) |
+| [Soft Bodies](experiments/soft-bodies/README.md) | Mass-spring lattice, shape matching, XPBD tetrahedra with volume constraints; grab, throw and squash a jelly cube (TypeScript, WebGL2) |
+| [N-Body Gravity](experiments/n-body/README.md) | Two galaxies colliding: direct sum, Barnes-Hut (the tree drawn), particle-mesh with FFTs (Python), the direct sum in 3D on the GPU (Rust) |
+| [Sand and Snow](experiments/sand-and-snow/README.md) | Sandpile height field with avalanches, grains with friction (Rust), snow by the Material Point Method on the GPU (Rust) |
+| [Terrain and Erosion](experiments/terrain/README.md) | Fractal noise (value, gradient, ridged, domain-warped), thermal erosion, hydraulic erosion (virtual pipes, in 3D with the water), droplet erosion (Python) |
+| [Pattern Formation](experiments/pattern-formation/README.md) | Gray-Scott reaction-diffusion, Life-like cellular automata, multi-scale Turing patterns, Physarum |
+
+### Maths, geometry and algorithms
+
+Chaos, fractals, surfaces from fields, mazes and paths.
+
+| Experiment | Algorithms |
+|------------|------------|
+| [Chaos](experiments/chaos/README.md) | Double-pendulum swarm, Lorenz attractor (WebGL2), bifurcation diagram with its Lyapunov exponent, Lyapunov fractal, strange-attractor density (C, the first C program) |
+| [Fractals](experiments/fractals/README.md) | Mandelbrot set, Julia sets, Mandelbulb, Buddhabrot |
+| [Isosurfaces](experiments/isosurfaces/README.md) | Sphere tracing (GLSL), marching tetrahedra, surface nets, dual contouring (TypeScript, WebGL2); blobs, a machined part with sharp edges, a gyroid |
+| [Maze Generation](experiments/maze-generation/README.md) | Depth-first, Prim, Kruskal, Wilson (uniform), Eller, recursive division; coloured by distance, solved, texture measured |
 | [Grid Pathfinding](experiments/grid-pathfinding/README.md) | Dijkstra, A*, greedy best-first, Jump Point Search |
 
-They are written in WGSL, GLSL, Rust, Python, JavaScript and TypeScript, across all three runtimes; most are made to be compared side by side (**Compare with…**).
+They are written in WGSL, GLSL, Rust, Python, C, JavaScript and TypeScript, across all three runtimes; most are made to be compared side by side (**Compare with…**).
 
 - Plan: [docs/PLAN.md](docs/PLAN.md)
 - Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
@@ -60,7 +85,7 @@ They are written in WGSL, GLSL, Rust, Python, JavaScript and TypeScript, across 
 - Rust 1.92 or newer, via rustup
 - Node 24 and pnpm 10
 - Google Chrome, for the end-to-end interface tests
-- For the native seeds: uv (Python) and the Rust toolchain; algorithms whose tools are missing say so on their card
+- For the native algorithms: uv (Python), the Rust toolchain, and a C compiler (`cc`, from Xcode's command line tools); algorithms whose tools are missing say so on their card
 - For video recording and video output: ffmpeg (`brew install ffmpeg`); everything else works without it
 
 ## Run it
@@ -130,7 +155,7 @@ Manifests are validated strictly: unknown keys, missing files, bad parameter ran
 
 ## Tests
 
-Everything at once (Rust format, lint and tests; Python SDK tests; interface lint, types, unit and end-to-end tests):
+Everything at once (Rust format, lint and tests; Python SDK tests; the experiments' own property tests, such as Barnes-Hut matching the direct sum or every maze being a spanning tree; interface lint, types, unit and end-to-end tests):
 
 ```bash
 scripts/check.sh
@@ -142,7 +167,7 @@ Add `--smoke` to also run the desktop app's smoke check, which opens the real wi
 scripts/check.sh --smoke
 ```
 
-The **library tour** opens every algorithm in the real app, the way a person would, and checks that each one runs, shows a picture and keeps its frame rate: shaders compiled on Metal, sketches in WKWebView, native programs built and drawing (about three minutes, more when native programs build for the first time). Each capture lands in `smoke-output/tour/` to look at. Give experiments or `experiment/algorithm` pairs to visit only those; `scripts/check.sh --tour` runs it after the other checks:
+The **library tour** opens every algorithm in the real app, the way a person would, and checks that each one runs, shows a picture and keeps its frame rate: shaders compiled on Metal, sketches in WKWebView, native programs built and drawing (about ten minutes for all 115, more when native programs build for the first time). Each capture lands in `smoke-output/tour/` to look at. Give experiments or `experiment/algorithm` pairs to visit only those; `scripts/check.sh --tour` runs it after the other checks:
 
 ```bash
 scripts/tour.sh
