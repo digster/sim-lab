@@ -1,0 +1,4 @@
+title = "Vehicle Handling"
+description = "A car on a skidpad, through a lane change and round a circuit, four ways: geometry alone, the linear bicycle model of understeer and stability, a single-track model with real tyres, weight transfer and spinning wheels, and four wheels with their own loads. Watch the tyre marks, each tyre's friction circle and the yaw rate the steering asks for. Drive it yourself with W A S D."
+tags = ["simulation", "physics", "cars", "vehicle dynamics"]
+cover = "two-track"
