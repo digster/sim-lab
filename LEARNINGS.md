@@ -360,3 +360,15 @@ With the combined-slip tyre the force points along the slip, so a driven wheel h
 ## Joining two shafts after the brakes have acted undoes the brakes
 
 The on-demand coupling first snapped the front and rear axles to the solver's joined speed after each axle's wheels had been braked; the solver knew nothing of the brakes, so every locked step put back the speed they had taken off, and the car took 45 s to stop. Join before the brakes act, or (as real couplings do under braking) open the clutch.
+
+## A search window must judge a segment by its whole span
+
+`Path.nearest` in the drivetrain experiments' `world.ts` only searched segments that started within 40 m of the last answer. A straight road drawn as one long segment starts far behind the car after 40 m, so the search found nothing better than the road's first point, and pure pursuit steered at a point behind the car: on the Braking split-μ stop the driver held 1.3° of lock while the car spun. Skip a segment only when all of it is out of range (`s[i + 1] < hint − 40` or `s[i] > hint + 40`). Long straights that had passed their tests hid it, because steering at nothing on a straight looks like holding the wheel still.
+
+## A locked wheel does not decelerate
+
+The rule-based ABS first ended a release once the wheel stopped slowing faster than the car. A wheel that has locked has stopped slowing altogether, so it passed, and the brake was held with the wheel locked for the rest of the stop. End a release when the wheel spins back up (its rim accelerating), not when its deceleration eases.
+
+## An ABS speed estimate from the wheels collapses when they all slip
+
+The estimate is the fastest wheel's speed, allowed to fall at some rate between samples. On ice every wheel slips at once and spins back up only partly between releases, so with a fixed 1.3 g fall the estimate dropped to 9 km/h with the car at 90, the ABS switched off and the wheels locked; learning the slope from the wheels' recoveries learnt the same error. Bounding the fall by a longitudinal accelerometer (as cars with stability control carry) fixed it (`experiments/braking/abs/model.ts`).

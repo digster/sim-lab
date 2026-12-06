@@ -1,0 +1,51 @@
+title = "Slip Controller"
+description = "Brake-by-wire holding each wheel at the slip where its tyre grips most, knowing the car's true speed and the road: the bound on what brake control can do in a straight line. On a split road, braking each wheel to its limit spins the car. W A S D to drive, S to brake."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "../shared/brakes.ts", "../shared/sketch.ts", "../shared/scenes.ts", "../shared/world.ts", "../shared/fourwheel.ts", "../shared/autobox.ts", "../shared/powertrain.ts", "../shared/car.ts", "../shared/tyre.ts"]
+tags = ["slip control", "brake-by-wire", "control"]
+order = 4
+
+[[params]]
+name = "scene"
+label = "Scene"
+type = "choice"
+options = ["Straight stop", "Split-μ stop", "Brake and swerve", "Repeated stops"]
+default = "Straight stop"
+
+[[params]]
+name = "surface"
+label = "Road (all but split-μ)"
+type = "choice"
+options = ["Dry", "Wet", "Snow", "Ice"]
+default = "Dry"
+
+[[params]]
+name = "target"
+label = "Target slip (% of the peak's)"
+type = "float"
+min = 30.0
+max = 150.0
+default = 90.0
+step = 5.0
+
+[[presets]]
+name = "Straight stop on a wet road"
+values = { surface = "Wet" }
+
+[[presets]]
+name = "Split-μ stop"
+values = { scene = "Split-μ stop" }
+
+[[presets]]
+name = "Brake and swerve"
+values = { scene = "Brake and swerve" }
+
+[[presets]]
+name = "Brake and swerve, wet"
+values = { scene = "Brake and swerve", surface = "Wet" }
+
+[[presets]]
+name = "Repeated stops (brake fade)"
+values = { scene = "Repeated stops" }

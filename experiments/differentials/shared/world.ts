@@ -51,7 +51,9 @@ export class Path {
     let best = Number.POSITIVE_INFINITY;
     let bestS = 0;
     for (let i = 0; i < this.points.length - 1; i++) {
-      if (!Number.isNaN(hint) && Math.abs(this.s[i]! - hint) > 40) continue;
+      // Only segments that reach within 40 m of the hint (a long straight
+      // is one segment: judge it by its whole span, not where it starts).
+      if (!Number.isNaN(hint) && (this.s[i + 1]! < hint - 40 || this.s[i]! > hint + 40)) continue;
       const [ax, ay] = this.points[i]!;
       const [bx, by] = this.points[i + 1]!;
       const dx = bx - ax;
@@ -171,7 +173,7 @@ export class Run {
       brake = keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0;
     } else {
       const held = this.scene.steer?.(this.time, car);
-      target = held ?? this.pursue(dt);
+      target = Math.max(-CAR.maxSteer, Math.min(CAR.maxSteer, held ?? this.pursue(dt)));
       if (held !== undefined) this.along = this.scene.path.nearest(car.x, car.y, this.along);
       ({ throttle, brake } = this.scene.pedals(this.time, car, this.along));
     }
@@ -216,6 +218,12 @@ const MARKS_SCALE = 5;
 
 export class View {
   readonly tint: string;
+  /**
+   * What the view is about: the drive (each driven wheel's drive torque,
+   * the driven wheels in the chart) or the brakes (each wheel's brake
+   * torque, all four wheels in the chart).
+   */
+  readonly about: "drive" | "brakes";
   zoom = 1;
   private cam: Point | null = null;
   private marks: OffscreenCanvas;
@@ -223,8 +231,9 @@ export class View {
   private origin: Point = [0, 0];
   private last: Point[] | null = null;
 
-  constructor(tint: string) {
+  constructor(tint: string, about: "drive" | "brakes" = "drive") {
     this.tint = tint;
+    this.about = about;
     this.marks = new OffscreenCanvas(MARKS_SPAN * MARKS_SCALE, MARKS_SPAN * MARKS_SCALE);
     this.marksCtx = this.marks.getContext("2d")!;
   }
@@ -443,18 +452,20 @@ export class View {
       ctx.font = font(pr, 9);
       ctx.fillStyle = w.surface.name === "Dry" ? C.dim : "#9fd3ff";
       ctx.fillText(`${w.surface.name.toLowerCase()}, ${(w.load / 1000).toFixed(1)} kN`, cx - r0, cy + r0 * 1.35 + 11 * pr);
-      // Drive torque bar (0 to 1500 N m) and slip.
+      // A bar of drive torque (0 to 1500 N m) or brake torque (0 to
+      // 2500 N m), and the slip.
       const bx = cx + r0 * 1.35 + 6 * pr;
       ctx.fillStyle = "#232936";
       ctx.fillRect(bx, cy - r0, 8 * pr, 2 * r0);
-      if (w.driven) {
-        const h = Math.max(-1, Math.min(1, w.drive / 1500)) * 2 * r0;
-        ctx.fillStyle = C.drive;
+      const brakes = this.about === "brakes";
+      if (w.driven || brakes) {
+        const h = Math.max(-1, Math.min(1, brakes ? w.brake / 2500 : w.drive / 1500)) * 2 * r0;
+        ctx.fillStyle = brakes ? C.force : C.drive;
         ctx.fillRect(bx, cy + r0 - Math.max(0, h), 8 * pr, Math.abs(h));
       }
       const slip = (w.omega * TYRE.radius) / ground - 1;
       ctx.fillStyle = Math.abs(slip) > 0.2 ? C.force : C.text;
-      ctx.fillText(w.driven ? `${Math.round(w.drive)} N m` : "free", bx + 12 * pr, cy - 6 * pr);
+      ctx.fillText(brakes ? `${Math.round(w.brake)} N m` : w.driven ? `${Math.round(w.drive)} N m` : "free", bx + 12 * pr, cy - 6 * pr);
       ctx.fillText(`${slip >= 0 ? "+" : ""}${Math.round(slip * 100)}%`, bx + 12 * pr, cy + 8 * pr);
     });
     // Wheel speeds over the last 8 s, against the car's.
@@ -478,14 +489,15 @@ export class View {
       ctx.stroke();
     };
     trace(5, "rgba(255,255,255,0.5)", 3);
-    for (let i = 0; i < 4; i++) if (car.wheels[i]!.driven) trace(i + 1, C.wheels[i]!, 1.6);
+    const charted = (i: number): boolean => this.about === "brakes" || car.wheels[i]!.driven;
+    for (let i = 0; i < 4; i++) if (charted(i)) trace(i + 1, C.wheels[i]!, 1.6);
     ctx.fillStyle = C.text;
     ctx.font = font(pr, 11, "600");
-    ctx.fillText("Driven wheels' speed (km/h at the rim)", gx + 10 * pr, gy + 17 * pr);
+    ctx.fillText(this.about === "brakes" ? "Wheel speeds (km/h at the rim)" : "Driven wheels' speed (km/h at the rim)", gx + 10 * pr, gy + 17 * pr);
     ctx.font = font(pr, 9);
     let lx = gx + 10 * pr;
     ["front L", "front R", "rear L", "rear R"].forEach((name, i) => {
-      if (!car.wheels[i]!.driven) return;
+      if (!charted(i)) return;
       ctx.fillStyle = C.wheels[i]!;
       ctx.fillText(name, lx, gy + 30 * pr);
       lx += ctx.measureText(name).width + 10 * pr;

@@ -32,7 +32,7 @@ split.
 | [Open](open/README.md) | Equal torque | 9 km/h, 6 m | 4.72 m, no wind-up | 1.01 m |
 | [Locked](locked/README.md) | Equal speed | 26 km/h, 16 m | 5.04 m, 1769 N m of wind-up | 1.13 m |
 | [Limited-Slip](limited-slip/README.md) | Clutches limit the difference | 21 km/h, 14 m | 4.74 m, 153 N m | 1.25 m |
-| [Torque Vectoring](torque-vectoring/README.md) | A controller chooses | 26 km/h, 16 m | 4.76 m, 339 N m | 0.60 m |
+| [Torque Vectoring](torque-vectoring/README.md) | A controller chooses | 26 km/h, 16 m | 4.76 m, 342 N m | 0.60 m |
 
 (Split-μ at 35% throttle, the hairpin at 50%, dry, as each scene reports
 them when it finishes; the tests check the orders.)
