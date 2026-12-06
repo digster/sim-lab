@@ -1,0 +1,96 @@
+title = "Multiple Scattering (Hillaire)"
+description = "The production method (Hillaire, 2020): lookup tables for transmittance, for light scattered many times (from the second order alone), and for the whole sky view, then one lookup per pixel. Ozone keeps the twilight sky blue, and multiple scattering brightens the horizon and the shadowed sky. Drag to look around."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["hillaire.frag", "skyview.frag", "multiscatter.frag", "transmittance.frag", "../shared/atmosphere.glsl", "tables.glsl"]
+tags = ["lookup tables", "multiple scattering", "ozone"]
+order = 3
+
+[shader]
+camera = { distance = 1.0, pitch = -14.0, yaw = 0.0, target = [0.0, 0.0, 0.0], fov = 70.0 }
+reset_on = ["haze", "albedo"]
+
+# Transmittance to space, by height and direction (worked out once).
+[[shader.buffers]]
+name = "transmittance"
+file = "transmittance.frag"
+format = "rgba16float"
+filter = "linear"
+width = 256
+height = 64
+
+# Light scattered two or more times, by height and sun angle (once).
+[[shader.buffers]]
+name = "multiscatter"
+file = "multiscatter.frag"
+format = "rgba16float"
+filter = "linear"
+width = 32
+height = 32
+
+# The sky's radiance seen from the observer (every frame).
+[[shader.buffers]]
+name = "skyview"
+file = "skyview.frag"
+format = "rgba16float"
+filter = "linear"
+width = 192
+height = 108
+
+[[params]]
+name = "sunElevation"
+label = "Sun elevation (degrees)"
+type = "float"
+min = -10.0
+max = 90.0
+default = 12.0
+step = 0.1
+
+[[params]]
+name = "sunAzimuth"
+label = "Sun azimuth (degrees)"
+type = "float"
+min = -180.0
+max = 180.0
+default = 20.0
+step = 0.5
+
+[[params]]
+name = "haze"
+label = "Haze (aerosols)"
+type = "float"
+min = 0.1
+max = 8.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "exposure"
+label = "Exposure (stops)"
+type = "float"
+min = -4.0
+max = 6.0
+default = 0.0
+step = 0.1
+
+[[params]]
+name = "albedo"
+label = "Ground albedo"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.1
+step = 0.01
+
+[[presets]]
+name = "Noon"
+values = { sunElevation = 70.0 }
+
+[[presets]]
+name = "Golden hour"
+values = { sunElevation = 4.0 }
+
+[[presets]]
+name = "Twilight"
+values = { sunElevation = -4.0, exposure = 3.0 }

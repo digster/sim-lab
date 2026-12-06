@@ -1,0 +1,4 @@
+title = "Sky and Atmosphere"
+description = "Why the sky is blue and sunsets are red, four ways: a formula fitted to clear skies (Preetham), sunlight scattered once on its way through the air (Nishita), lookup tables that add light scattered many times and ozone (Hillaire), and ray-marched clouds lit through themselves. Move the sun from noon to twilight."
+tags = ["atmosphere", "scattering", "rendering"]
+cover = "clouds"
