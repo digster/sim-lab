@@ -1,0 +1,60 @@
+title = "Schwarzschild Geodesics"
+description = "Exact light paths around a non-spinning black hole, stepped for every pixel: the disk's far side lifted over and under the shadow, a thin photon ring of light that looped round the hole, a shadow 2.6 times the horizon, and the approaching side of the disk bluer and brighter. Drag to orbit, scroll to approach."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["geodesic.frag", "../shared/space.glsl"]
+tags = ["general relativity", "geodesics", "ray tracing"]
+order = 3
+
+[shader]
+camera = { distance = 32.0, pitch = 6.0, yaw = 0.0, target = [0.0, 0.0, 0.0], fov = 45.0 }
+
+[[params]]
+name = "outer"
+label = "Disk outer radius (M)"
+type = "float"
+min = 8.0
+max = 40.0
+default = 20.0
+step = 0.5
+
+[[params]]
+name = "temperature"
+label = "Hottest gas (K)"
+type = "float"
+min = 2000.0
+max = 20000.0
+default = 4500.0
+step = 100.0
+
+[[params]]
+name = "shifts"
+label = "Doppler and gravitational shifts"
+type = "bool"
+default = true
+
+[[params]]
+name = "exposure"
+label = "Exposure (stops)"
+type = "float"
+min = -6.0
+max = 4.0
+default = -1.5
+step = 0.25
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["The light", "Redshift"]
+default = "The light"
+
+[[params]]
+name = "stepScale"
+label = "Step size"
+type = "float"
+min = 0.25
+max = 2.0
+default = 1.0
+step = 0.05

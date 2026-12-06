@@ -8,7 +8,7 @@ Everything in [the plan](docs/PLAN.md) is built: the three screens; three runtim
 
 ## The library
 
-Nineteen experiments, 72 algorithms, each with an explainer README (open it in the **About** tab):
+Twenty experiments, 75 algorithms, each with an explainer README (open it in the **About** tab):
 
 | Experiment | Algorithms |
 |------------|------------|
@@ -25,6 +25,7 @@ Nineteen experiments, 72 algorithms, each with an explainer README (open it in t
 | [Wind Tunnel](experiments/wind-tunnel/README.md) | Potential flow (Joukowski, Kutta), Navier-Stokes grid, Lattice Boltzmann on the GPU |
 | [Sand and Snow](experiments/sand-and-snow/README.md) | Sandpile height field with avalanches, grains with friction (Rust), snow by the Material Point Method on the GPU (Rust) |
 | [Terrain and Erosion](experiments/terrain/README.md) | Fractal noise (value, gradient, ridged, domain-warped), thermal erosion, hydraulic erosion (virtual pipes, in 3D with the water), droplet erosion (Python) |
+| [Black Holes](experiments/black-holes/README.md) | Flat space, thin-lens deflection, Schwarzschild geodesics (photon ring, lifted disk, Doppler beaming) |
 | [Fractals](experiments/fractals/README.md) | Mandelbrot set, Julia sets, Mandelbulb, Buddhabrot |
 | [Shading Models](experiments/shading-models/README.md) | Blinn-Phong, Cook-Torrance GGX, anisotropic GGX, clear coat, thin-film iridescence |
 | [Light Transport](experiments/light-transport/README.md) | Direct lighting, path tracing, next-event estimation with MIS |

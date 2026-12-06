@@ -250,3 +250,7 @@ Grains that cannot roll, placed exactly on top of each other (a spout dropping t
 ## Keep GPU submissions to a few hundred passes
 
 In Snow's GPU test, one command buffer with 1,500 compute steps (4,500 dispatches) made the device invalid, and the next buffer creation failed with "invalid" rather than a clear error; three submissions of 500 ran fine. Split long runs (the program submits 40 steps a frame).
+
+## The thumbnails example keeps existing pictures
+
+`cargo run -p simlab-render --example thumbnails -- --only <exp>/<alg>` skips an algorithm that already has a thumbnail unless `--force` is given. Rendering a modified copy of an experiment twice (as when checking a camera or a fake pointer press) silently shows the first render the second time; a "fixed" seam looked unfixed until the render was forced. `variant.py` deletes thumbnails in its copy; hand-made copies should too, or pass `--force`.

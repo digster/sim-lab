@@ -1,0 +1,51 @@
+title = "Flat Space"
+description = "The black hole and its disk with gravity's effect on light switched off: rays go straight, the horizon is a black ball and the disk a flat ring. The baseline to compare the others against. Drag to orbit."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["flat.frag", "../shared/space.glsl"]
+tags = ["ray tracing", "baseline"]
+order = 1
+
+[shader]
+camera = { distance = 32.0, pitch = 6.0, yaw = 0.0, target = [0.0, 0.0, 0.0], fov = 45.0 }
+
+[[params]]
+name = "outer"
+label = "Disk outer radius (M)"
+type = "float"
+min = 8.0
+max = 40.0
+default = 20.0
+step = 0.5
+
+[[params]]
+name = "temperature"
+label = "Hottest gas (K)"
+type = "float"
+min = 2000.0
+max = 20000.0
+default = 4500.0
+step = 100.0
+
+[[params]]
+name = "shifts"
+label = "Doppler and gravitational shifts"
+type = "bool"
+default = true
+
+[[params]]
+name = "exposure"
+label = "Exposure (stops)"
+type = "float"
+min = -6.0
+max = 4.0
+default = -1.5
+step = 0.25
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["The light", "Redshift"]
+default = "The light"
