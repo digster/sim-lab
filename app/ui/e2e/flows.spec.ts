@@ -24,6 +24,53 @@ test.describe("gallery", () => {
     await page.getByRole("searchbox", { name: "Search" }).fill("nothing like this");
     await expect(page.getByText("Nothing matches")).toBeVisible();
   });
+
+  test("folds a long tag list to two rows and keeps the chosen tag in sight", async ({ page }) => {
+    // The mock library has two tags; an experiment with sixty more makes the
+    // list long enough to fold, as a real library does.
+    const many = Array.from({ length: 60 }, (_, i) => `topic ${String(i + 1).padStart(2, "0")}`);
+    await page.goto("/");
+    await page.getByRole("button", { name: "New experiment" }).click();
+    const dialog = page.getByRole("dialog", { name: "New experiment" });
+    await dialog.getByRole("textbox", { name: "Title" }).fill("Many Tags");
+    await dialog.getByRole("textbox", { name: "Tags" }).fill(many.join(", "));
+    await dialog.getByRole("button", { name: "Create experiment" }).click();
+    await expect(page.getByRole("heading", { name: "Many Tags" })).toBeVisible();
+    await page.getByRole("button", { name: "Experiments" }).click();
+
+    const filter = page.getByRole("group", { name: "Filter by tag" });
+    // Found by its state rather than its name, which changes on each click.
+    const toggle = filter.locator("button[aria-expanded]");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(toggle).toHaveText(/^Show \d+ more$/);
+    // Two rows of 40px chips with an 8px gap: the fold is at most 88px tall.
+    expect((await filter.boundingBox())?.height).toBeLessThanOrEqual(88);
+    await expect(filter.getByRole("button", { name: "All" })).toBeVisible();
+    await expect(filter.getByRole("button", { name: "topic 60" })).toBeHidden();
+
+    // The hidden count matches what is actually out of sight.
+    const shown = await filter.locator("button[aria-pressed]:not([inert])").count();
+    await expect(toggle).toHaveText(`Show ${many.length + 3 - shown} more`);
+
+    await toggle.click();
+    await expect(toggle).toHaveText("Show less");
+    await filter.getByRole("button", { name: "topic 60" }).click();
+    await expect(page.getByRole("button", { name: /^Open / })).toHaveCount(1);
+
+    // Folding again keeps the active filter visible, right after "All".
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    const chosen = filter.getByRole("button", { name: "topic 60" });
+    await expect(chosen).toBeVisible();
+    await expect(chosen).toHaveAttribute("aria-pressed", "true");
+    await expect(filter.locator("button[aria-pressed]").nth(1)).toHaveText("topic 60");
+
+    // A narrower window fits fewer chips, so more are folded away.
+    const before = await filter.locator("button[aria-pressed]:not([inert])").count();
+    await page.setViewportSize({ width: 800, height: 900 });
+    await expect.poll(() => filter.locator("button[aria-pressed]:not([inert])").count()).toBeLessThan(before);
+    await expect(chosen).toBeVisible();
+  });
 });
 
 test.describe("navigation", () => {

@@ -7,6 +7,7 @@ import { AlgorithmCard, EmptyState, ExperimentCard } from "../components/cards";
 import { AppHeader, SearchBox } from "../components/chrome";
 import { NewExperimentDialog } from "../components/dialogs";
 import { PlusIcon, RefreshIcon } from "../components/icons";
+import { TagFilter } from "../components/TagFilter";
 import { useCore } from "../core";
 import { allTags, search } from "../lib/search";
 import { useAsync } from "../lib/useAsync";
@@ -81,26 +82,9 @@ export function GalleryScreen() {
                 Each experiment groups the algorithms that tackle the same problem.
               </p>
             </div>
-            {tags.length > 0 && (
-              <fieldset className="m-0 flex flex-wrap gap-2 border-0 p-0">
-                <legend className="sr-only">Filter by tag</legend>
-                {[null, ...tags].map((t) => (
-                  <button
-                    key={t ?? "all"}
-                    type="button"
-                    aria-pressed={tag === t}
-                    onClick={() => setTag(t)}
-                    className={`h-10 rounded-full border px-4 text-sm font-medium capitalize ${
-                      tag === t
-                        ? "border-accent bg-chip-on text-ink"
-                        : "border-line text-muted hover:text-ink"
-                    }`}
-                  >
-                    {t ?? "All"}
-                  </button>
-                ))}
-              </fieldset>
-            )}
+            {/* A few tags sit beside the heading; many take their own line
+                and fold to two rows (see TagFilter). */}
+            {tags.length > 0 && <TagFilter tags={tags} selected={tag} onSelect={setTag} />}
           </div>
 
           {library.error || library.data?.error ? (

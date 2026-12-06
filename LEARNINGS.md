@@ -44,6 +44,8 @@ Vite 8 refuses to start a second dev server for the same project ("Found another
 
 `getByRole("region", { name: "Output" })` also matches "Output section". Use `exact: true` when names share a prefix.
 
+Locators are re-resolved on every use, so one found by a name that a click changes ("Show 12 more" → "Show less") finds nothing after the click. Locate such toggles by something stable, such as `button[aria-expanded]`.
+
 ## glam 0.34 moved its camera functions
 
 `Mat4::look_at_rh` and `Mat4::perspective_rh` are gone. Use `glam::camera::rh::view::look_at_mat4` and a projection from `glam::camera::rh::proj::<api>`. wgpu's clip space (Y up, depth 0..1) is glam's `directx` convention, not `vulkan` (Y down).

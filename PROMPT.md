@@ -86,3 +86,4 @@
 - Do this task here: “Fix OutputPane rectangle not reported when it moves”
 - Yes, merge both
 - update the readme with the new experiments
+- The tags row in the main page has become too big. Make it collapsible.
