@@ -4,6 +4,8 @@
 //!   their validation.
 //! - [`library`]: scanning the experiments folder into experiments and
 //!   algorithms, and the summaries the interface shows.
+//! - [`folders`]: `folders.toml`, which groups experiments into folders on
+//!   the gallery's first page, and editing it.
 //! - [`params`]: parameter values, defaults and coercion.
 //! - [`runner`]: building and running native programs, stopping them, and
 //!   finding their toolchains.
@@ -18,6 +20,7 @@
 //! Types the interface uses derive `ts_rs::TS`; `cargo test` writes their
 //! TypeScript versions to `app/ui/src/core/bindings/`.
 
+pub mod folders;
 pub mod issue;
 pub mod library;
 pub mod manifest;
@@ -31,6 +34,7 @@ pub mod source;
 pub mod typescript;
 pub mod watch;
 
+pub use folders::{Folder, Folders};
 pub use issue::{Issue, Severity};
 pub use library::{Algorithm, Experiment, Library, LibraryError};
 pub use manifest::{

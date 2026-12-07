@@ -5,6 +5,7 @@
 import type { AlgorithmDetail } from "./bindings/AlgorithmDetail";
 import type { ConsoleLine } from "./bindings/ConsoleLine";
 import type { ExperimentDetail } from "./bindings/ExperimentDetail";
+import type { FolderSummary } from "./bindings/FolderSummary";
 import type { KeyInput } from "./bindings/KeyInput";
 import type { LibraryChanged } from "./bindings/LibraryChanged";
 import type { LibraryOverview } from "./bindings/LibraryOverview";
@@ -75,10 +76,24 @@ export interface CoreApi {
    */
   saveSource(experiment: string, algorithm: string, file: string, content: string): Promise<void>;
   listTemplates(): Promise<TemplateInfo[]>;
-  /** Creates an experiment folder; resolves with its id. */
-  createExperiment(title: string, description: string, tags: string[]): Promise<string>;
+  /**
+   * Creates an experiment folder, in the gallery folder `folder` (an id)
+   * when one is given; resolves with its id.
+   */
+  createExperiment(title: string, description: string, tags: string[], folder?: string): Promise<string>;
   /** Creates an algorithm from a template; resolves with its id. */
   createAlgorithm(experiment: string, title: string, template: Template): Promise<string>;
+
+  /**
+   * Gallery folders (`folders.toml`). `experiments` are ids in the order to
+   * show them; each is taken out of any other folder, since an experiment
+   * is in at most one. Nothing moves on disk.
+   */
+  createFolder(title: string, description: string, experiments: string[]): Promise<string>;
+  /** Replaces a folder's title, description and experiments; its id stays. */
+  updateFolder(id: string, title: string, description: string, experiments: string[]): Promise<void>;
+  /** Removes a folder; its experiments show on their own again. */
+  deleteFolder(id: string): Promise<void>;
 
   /** Saves the output (or `png`, from a web sketch) as a PNG; resolves with its path. */
   saveSnapshot(png?: Uint8Array): Promise<string>;
@@ -110,6 +125,7 @@ export type {
   AlgorithmDetail,
   ConsoleLine,
   ExperimentDetail,
+  FolderSummary,
   KeyInput,
   LibraryChanged,
   LibraryOverview,

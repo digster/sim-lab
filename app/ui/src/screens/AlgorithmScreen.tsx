@@ -18,7 +18,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CodePane } from "../components/CodePane";
 import { type ConsoleEntry, ConsolePanel } from "../components/ConsolePanel";
 import { Thumbnail } from "../components/cards";
-import { AppHeader } from "../components/chrome";
+import { AppHeader, folderCrumb } from "../components/chrome";
 import {
   CameraIcon,
   CheckIcon,
@@ -449,6 +449,7 @@ export function AlgorithmScreen({
       <AppHeader
         crumbs={[
           { label: "Experiments", onClick: () => nav.go({ screen: "gallery" }) },
+          ...folderCrumb(experiment.data?.summary.folder, nav),
           {
             label: experiment.data?.summary.title ?? experimentId,
             onClick: () => nav.go({ screen: "experiment", experimentId }),

@@ -1,6 +1,6 @@
 # Manifests
 
-The library is a folder of experiments; each experiment is a folder of algorithms. Two small TOML files describe them. Both are read strictly: an unknown key (a typo such as `defualt`) is an error on the card, never silently ignored. Problems show on the experiment's or algorithm's card and in the output pane.
+The library is a folder of experiments; each experiment is a folder of algorithms. Two small TOML files describe them, and a third, `folders.toml` at the library's root, groups experiments into folders on the gallery's first page. All are read strictly: an unknown key (a typo such as `defualt`) is an error on the card, never silently ignored. Problems show on the experiment's or algorithm's card and in the output pane.
 
 ```
 experiments/fractals/
@@ -25,6 +25,33 @@ experiments/fractals/
 | `description` | | One or two sentences under the title. |
 | `tags` | | Filters in the gallery, e.g. `["simulation"]`. Lower case, except acronyms and names (`"FFT"`, `"Monte Carlo"`), since the gallery capitalises each word and would show `fft` as "Fft". Reuse an existing tag before adding a near-synonym (`anisotropy`, not also `anisotropic`). Tags that differ only in case count as one. |
 | `cover` | | Folder name of the algorithm whose thumbnail is the experiment's; default: the first with one. |
+
+## `folders.toml`
+
+Folders gather related experiments under one card on the gallery's first page; the card's cover is a mosaic of the covers of its first four experiments (fewer when it has fewer). A folder is a view, not a place on disk: experiment folders stay directly under `experiments/` whichever gallery folder they are in, so ids, paths, imports and README links never change when an experiment moves. Without the file, every experiment shows on its own.
+
+```toml
+[[folders]]
+id = "cars"            # stable: routes use it; the title can change
+title = "Cars"
+description = "How a car grips, turns, stops, shifts, rides, races and crashes."
+experiments = [        # experiment folder names, in the order shown
+  "tyres",
+  "handling",
+  "braking",
+]
+```
+
+| Key | Required | Meaning |
+|-----|----------|---------|
+| `id` | yes | The folder's name in the app. **New folder** makes it from the title (`Car Physics` → `car-physics`). |
+| `title` | yes | Shown on the card and the folder's page. |
+| `description` | | One or two sentences under the title. |
+| `experiments` | | Experiment folder names, in the order the folder shows them. |
+
+Folders show in the file's order, before the experiments that are in none. An experiment is in at most one folder: a name no experiment has, a name listed twice, or one an earlier folder already lists is a warning on the folder (the first folder keeps it); a repeated `id` is an error and the later folder is left out. A file that does not parse shows every experiment on its own, with the error under the gallery's heading.
+
+The **New folder** and **Edit folder** dialogs (and `simlab-new experiment … --folder <id>`) write the file with `toml_edit`, so comments and layout written by hand are kept; choosing an experiment for one folder takes it out of any other. They refuse to edit a file that has errors.
 
 ## `algorithm.toml`
 

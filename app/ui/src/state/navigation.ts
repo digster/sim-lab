@@ -6,6 +6,8 @@ import { createContext, useContext } from "react";
 
 export type Route =
   | { screen: "gallery" }
+  /** A gallery folder (`folders.toml`): the experiments it groups. */
+  | { screen: "folder"; folderId: string }
   | { screen: "experiment"; experimentId: string }
   /**
    * `compare`: a second algorithm of the experiment, shown side by side.

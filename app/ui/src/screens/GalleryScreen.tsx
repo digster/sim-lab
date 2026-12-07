@@ -1,12 +1,15 @@
-// Screen 1: every experiment as a thumbnail and a title, with search across
-// experiments and algorithms, tags, and "New experiment". It follows the
-// experiments folder live (the core's watcher reports changes).
+// Screen 1: the library's first page. Folders (folders.toml) come first,
+// each a mosaic of its first experiments' covers, then the experiments in no
+// folder. Search and tags look through every experiment wherever it is filed
+// and list results flat (see lib/search.ts). "New folder" and "New
+// experiment" add to it. It follows the experiments folder live (the core's
+// watcher reports changes).
 
-import { useEffect, useMemo, useState } from "react";
-import { AlgorithmCard, EmptyState, ExperimentCard } from "../components/cards";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { AlgorithmCard, EmptyState, ExperimentCard, FolderCard, IssueList } from "../components/cards";
 import { AppHeader, SearchBox } from "../components/chrome";
-import { NewExperimentDialog } from "../components/dialogs";
-import { PlusIcon, RefreshIcon } from "../components/icons";
+import { FolderDialog, NewExperimentDialog } from "../components/dialogs";
+import { FolderIcon, PlusIcon, RefreshIcon } from "../components/icons";
 import { TagFilter } from "../components/TagFilter";
 import { useCore } from "../core";
 import { allTags, search } from "../lib/search";
@@ -20,16 +23,20 @@ export function GalleryScreen() {
   const [tag, setTag] = useState<string | null>(null);
   const [rescanning, setRescanning] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [creatingFolder, setCreatingFolder] = useState(false);
   const library = useAsync(() => core.listExperiments(), [core]);
   const reload = library.reload;
   useEffect(() => core.onLibraryChanged(() => reload()), [core, reload]);
 
   const experiments = library.data?.experiments ?? [];
   const algorithms = library.data?.algorithms ?? [];
+  const folders = library.data?.folders ?? [];
   const tags = useMemo(() => allTags(experiments, algorithms), [experiments, algorithms]);
-  const results = search(experiments, algorithms, query, tag);
+  const results = search(experiments, algorithms, query, tag, folders);
   const shown = results.experiments;
   const titles = new Map(experiments.map((e) => [e.id, e.title]));
+  const algorithmCounts = new Map(experiments.map((e) => [e.id, e.algorithmCount]));
+  const folderAlgorithms = (ids: string[]) => ids.reduce((n, id) => n + (algorithmCounts.get(id) ?? 0), 0);
 
   const rescan = async () => {
     setRescanning(true);
@@ -55,6 +62,14 @@ export function GalleryScreen() {
             </button>
             <button
               type="button"
+              onClick={() => setCreatingFolder(true)}
+              className="flex h-10 items-center gap-2 rounded-lg border border-line px-3.5 text-sm font-semibold text-ink hover:border-accent/60"
+            >
+              <FolderIcon size={16} />
+              New folder
+            </button>
+            <button
+              type="button"
               onClick={() => setCreating(true)}
               className="flex h-10 items-center gap-2 rounded-lg bg-accent px-3.5 text-sm font-semibold text-ground hover:bg-accent-strong"
             >
@@ -64,8 +79,19 @@ export function GalleryScreen() {
           </div>
         }
       />
+      {creatingFolder && (
+        <FolderDialog
+          experiments={experiments}
+          onClose={() => setCreatingFolder(false)}
+          onSaved={(id) => {
+            setCreatingFolder(false);
+            nav.go({ screen: "folder", folderId: id });
+          }}
+        />
+      )}
       {creating && (
         <NewExperimentDialog
+          folders={folders}
           onClose={() => setCreating(false)}
           onCreated={(id) => {
             setCreating(false);
@@ -79,8 +105,15 @@ export function GalleryScreen() {
             <div>
               <h1 className="font-display text-3xl font-semibold">Experiments</h1>
               <p className="mt-1.5 text-sm text-muted">
-                Each experiment groups the algorithms that tackle the same problem.
+                Folders gather related experiments; each experiment groups the algorithms that tackle the same
+                problem.
               </p>
+              {/* folders.toml as a whole (it does not parse): every experiment shows on its own. */}
+              {library.data?.folderIssues.length ? (
+                <div className="mt-2">
+                  <IssueList issues={library.data.folderIssues} />
+                </div>
+              ) : null}
             </div>
             {/* A few tags sit beside the heading; many take their own line
                 and fold to two rows (see TagFilter). */}
@@ -91,26 +124,38 @@ export function GalleryScreen() {
             <EmptyState title="The library could not be read">
               <p>{library.data?.error ?? library.error}</p>
             </EmptyState>
-          ) : library.loading && !library.data ? null : experiments.length === 0 ? (
+          ) : library.loading && !library.data ? null : experiments.length === 0 && folders.length === 0 ? (
             <EmptyState title="No experiments yet">
               <p>
                 Add a folder with an <code className="font-mono text-ink">experiment.toml</code> to{" "}
                 <code className="font-mono text-ink">{library.data?.root}</code>.
               </p>
             </EmptyState>
-          ) : shown.length === 0 ? (
+          ) : shown.length === 0 && results.folders.length === 0 ? (
             <EmptyState title="Nothing matches">
               <p>Try another search or tag.</p>
             </EmptyState>
           ) : (
             <>
               <div className="grid gap-6 [grid-template-columns:repeat(auto-fill,minmax(260px,1fr))]">
+                {/* While searching, results are flat and every card says where it is
+                    filed (a label above each, so rows line up). */}
+                {results.folders.map((f) => (
+                  <Labelled key={`folder:${f.id}`} label={results.active ? "Folder" : undefined}>
+                    <FolderCard
+                      folder={f}
+                      algorithmCount={folderAlgorithms(f.experiments)}
+                      onOpen={() => nav.go({ screen: "folder", folderId: f.id })}
+                    />
+                  </Labelled>
+                ))}
                 {shown.map((e) => (
-                  <ExperimentCard
-                    key={e.id}
-                    experiment={e}
-                    onOpen={() => nav.go({ screen: "experiment", experimentId: e.id })}
-                  />
+                  <Labelled key={e.id} label={results.active ? (e.folder?.title ?? "First page") : undefined}>
+                    <ExperimentCard
+                      experiment={e}
+                      onOpen={() => nav.go({ screen: "experiment", experimentId: e.id })}
+                    />
+                  </Labelled>
                 ))}
               </div>
               {results.algorithms.length > 0 && (
@@ -138,6 +183,18 @@ export function GalleryScreen() {
           )}
         </div>
       </main>
+    </div>
+  );
+}
+
+/** A card with a small label above it, or the card alone. */
+function Labelled({ label, children }: { label?: string; children: ReactNode }) {
+  return label === undefined ? (
+    children
+  ) : (
+    <div className="flex flex-col gap-1.5">
+      <span className="truncate text-xs text-muted">{label}</span>
+      {children}
     </div>
   );
 }

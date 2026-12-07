@@ -8,7 +8,7 @@ Everything in [the plan](docs/PLAN.md) is built: the three screens; three runtim
 
 ## The library
 
-Forty-one experiments, 160 algorithms, each with an explainer README (open it in the **About** tab).
+Forty-one experiments, 160 algorithms, each with an explainer README (open it in the **About** tab). In the app they are filed in five folders, the groups below, each shown on the first page as a mosaic of its first four experiments' covers ([`experiments/folders.toml`](experiments/folders.toml)).
 
 ### Materials and surfaces
 
@@ -148,7 +148,9 @@ cargo run -q -p simlab-core --bin simlab-new -- experiment "Reaction Diffusion" 
 cargo run -q -p simlab-core --bin simlab-new -- algorithm reaction-diffusion "Gray-Scott" --template python-frames
 ```
 
-By hand: an experiment is a folder with an `experiment.toml`; each subfolder with an `algorithm.toml` is one of its algorithms, and an optional `shared/` folder holds files its algorithms share (listed as `../shared/<file>`). The app watches the folder, so new and changed files show up without pressing **Reload**.
+Add `--folder <id>` to `simlab-new experiment` to file the new experiment in a gallery folder (`simulation`, `cars`, …; the ids are in `experiments/folders.toml`).
+
+By hand: an experiment is a folder with an `experiment.toml`; each subfolder with an `algorithm.toml` is one of its algorithms, and an optional `shared/` folder holds files its algorithms share (listed as `../shared/<file>`). To file it in a gallery folder, add its folder name to that folder's `experiments` in `experiments/folders.toml`. The app watches the folder, so new and changed files show up without pressing **Reload**.
 
 ```
 experiments/water-rendering/
@@ -171,7 +173,8 @@ Manifests are validated strictly: unknown keys, missing files, bad parameter ran
 - **Read** an algorithm's explainer in the **About** tab of the code pane, where it opens; the experiment's own README is on its page, below the algorithms. Links work as on GitHub, inside the app: a link to another algorithm's README opens that algorithm, a link to a source file opens its tab, web links open in your browser, and images beside the README show inline. Pick a code tab and the next algorithm opens on its code; pick **About** and it opens on its README again. A README edited on disk updates in place without re-running anything.
 - **Edit** any file the manifest lists in the code pane and press ⌘S: the algorithm re-runs with the current parameter values. Edits saved from another editor re-run it too. A shader keeps its clock and camera across re-runs, and when an edit does not compile, the last version that did keeps running under an error banner. Unsaved edits are kept per algorithm until the app quits; **Revert** drops them.
 - **Snapshot** saves the output as a PNG and **Record** saves an MP4 (60 fps, at most 1920 px on the longer side; needs ffmpeg). Both go to `~/Pictures/Sim Lab/`, or to `SIMLAB_CAPTURES`.
-- **Search** in the gallery covers experiments and algorithms (titles, descriptions, languages, tags). The tag chips filter both too. A long list of tags folds to its first two rows (**Show N more** opens the rest), and a tag picked from the folded part stays in view next to **All**.
+- **Folders** gather related experiments on the gallery's first page; open one to see its experiments in order. **New folder** on the first page and **Edit folder** on a folder's page choose its title, description and experiments (ticked in the order to show them; an experiment is in one folder at most, so ticking one moves it), and delete it (its experiments go back to the first page). **New experiment** on a folder's page files the new experiment there. Folders are kept in `experiments/folders.toml` ([reference](docs/manifest.md#folderstoml)); nothing moves on disk.
+- **Search** in the gallery covers experiments and algorithms (titles, descriptions, languages, tags), inside folders too: results come back flat, each card labelled with its folder, and folders whose own title or description match come first. The tag chips filter both too. A long list of tags folds to its first two rows (**Show N more** opens the rest), and a tag picked from the folded part stays in view next to **All**.
 - **Keys**: click the output to give it focus, and keys go to the algorithm (shaders read `keyDown(code)`, programs get key lines, sketches a `key` callback). ⌘ shortcuts, Tab and Escape stay with the app.
 - **Compare** two algorithms of an experiment side by side: pick one in **Compare with…** on the output toolbar. Each keeps its own parameters; pause, restart and (linked) camera drags and keys apply to both. Escape or **Exit comparison** returns to the code.
 
@@ -189,7 +192,7 @@ Add `--smoke` to also run the desktop app's smoke check, which opens the real wi
 scripts/check.sh --smoke
 ```
 
-The **library tour** opens every algorithm in the real app, the way a person would, and checks that each one runs, shows a picture and keeps its frame rate: shaders compiled on Metal, sketches in WKWebView, native programs built and drawing (about fifteen minutes for all 160, more when native programs build for the first time). Each capture lands in `smoke-output/tour/` to look at. Give experiments or `experiment/algorithm` pairs to visit only those; `scripts/check.sh --tour` runs it after the other checks:
+The **library tour** opens every algorithm in the real app, the way a person would (folder, experiment, algorithm), and checks that each one runs, shows a picture and keeps its frame rate: shaders compiled on Metal, sketches in WKWebView, native programs built and drawing (about fifteen minutes for all 160, more when native programs build for the first time). Each capture lands in `smoke-output/tour/` to look at. Give experiments or `experiment/algorithm` pairs to visit only those; `scripts/check.sh --tour` runs it after the other checks:
 
 ```bash
 scripts/tour.sh

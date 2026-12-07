@@ -3,6 +3,7 @@ import { CoreContext } from "./core";
 import type { CoreApi } from "./core/api";
 import { AlgorithmScreen } from "./screens/AlgorithmScreen";
 import { ExperimentScreen } from "./screens/ExperimentScreen";
+import { FolderScreen } from "./screens/FolderScreen";
 import { GalleryScreen } from "./screens/GalleryScreen";
 import { initialNav, type Navigation, NavigationContext, navReducer } from "./state/navigation";
 
@@ -29,6 +30,7 @@ export function App({ core }: { core: CoreApi }) {
     <CoreContext.Provider value={core}>
       <NavigationContext.Provider value={nav}>
         {route.screen === "gallery" && <GalleryScreen />}
+        {route.screen === "folder" && <FolderScreen key={route.folderId} folderId={route.folderId} />}
         {route.screen === "experiment" && <ExperimentScreen experimentId={route.experimentId} />}
         {route.screen === "algorithm" && (
           <AlgorithmScreen

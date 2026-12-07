@@ -1,21 +1,23 @@
 //! `simlab-new`: create experiments and algorithms from the command line.
 //!
 //! ```text
-//! simlab-new experiment "Particle Systems" [--description TEXT] [--tag TAG]...
+//! simlab-new experiment "Particle Systems" [--description TEXT] [--tag TAG]... [--folder ID]
 //! simlab-new algorithm <experiment-id> "Boids" [--template rust-native]
 //! simlab-new templates
 //! ```
 //!
 //! The library is `SIMLAB_EXPERIMENTS` or the repository's `experiments/`.
-//! The app's "New experiment" and "New algorithm" dialogs do the same.
+//! The app's "New experiment" and "New algorithm" dialogs do the same;
+//! `--folder` puts the new experiment in a gallery folder (`folders.toml`).
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use simlab_core::folders::{Folders, place_experiment};
 use simlab_core::scaffold::{Template, create_algorithm, create_experiment};
 
 const USAGE: &str = "usage:
-  simlab-new experiment <title> [--description <text>] [--tag <tag>]...
+  simlab-new experiment <title> [--description <text>] [--tag <tag>]... [--folder <folder-id>]
   simlab-new algorithm <experiment-id> <title> [--template <template>]
   simlab-new templates";
 
@@ -49,16 +51,26 @@ fn run(args: &[String]) -> Result<String, String> {
             .join("\n")),
         Some("experiment") => {
             let title = args.get(1).ok_or(USAGE)?;
-            let (mut description, mut tags, mut i) = (String::new(), Vec::new(), 2);
+            let (mut description, mut tags, mut folder, mut i) = (String::new(), Vec::new(), None, 2);
             while i < args.len() {
                 match args[i].as_str() {
                     "--description" => description = value(args, &mut i, "--description")?,
                     "--tag" => tags.push(value(args, &mut i, "--tag")?),
+                    "--folder" => folder = Some(value(args, &mut i, "--folder")?),
                     other => return Err(format!("unknown option {other}\n{USAGE}")),
                 }
                 i += 1;
             }
+            // Check the folder first, so a typo creates nothing.
+            if let Some(folder) = &folder
+                && Folders::load(&root, &[]).folder(folder).is_none()
+            {
+                return Err(format!("no folder \"{folder}\" in folders.toml"));
+            }
             let id = create_experiment(&root, title, &description, &tags).map_err(|e| e.to_string())?;
+            if let Some(folder) = &folder {
+                place_experiment(&root, &id, Some(folder)).map_err(|e| e.to_string())?;
+            }
             Ok(format!("created {}", root.join(id).display()))
         }
         Some("algorithm") => {

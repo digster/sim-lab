@@ -1,0 +1,86 @@
+# Folders on the gallery's first page. Each groups related experiments under
+# one card; an experiment in no folder shows on its own. An experiment is in
+# at most one folder, and a folder lists its experiments (their folder names
+# under this one) in the order they are shown.
+#
+# The app's New folder and Edit folder dialogs write this file, keeping
+# comments; editing it by hand works too. Reference: docs/manifest.md.
+
+# The same groups, in the same order, as the README's library section.
+
+[[folders]]
+id = "materials-and-surfaces"
+title = "Materials and surfaces"
+description = "How light meets matter: refraction, translucency, thin films, fibres, relief, glowing heat."
+experiments = [
+  "water-rendering",
+  "glass",
+  "jelly",
+  "water-on-glass",
+  "soap-bubbles",
+  "gemstones",
+  "surface-detail",
+  "molten",
+  "frost-and-ice",
+  "fabric-and-fur",
+  "shading-models",
+]
+
+[[folders]]
+id = "light-and-rendering"
+title = "Light and rendering"
+description = "How a picture is made: light transport, skies, curved space, light in 2D, and filters on finished images."
+experiments = [
+  "light-transport",
+  "sky",
+  "gi-2d",
+  "black-holes",
+  "image-effects",
+]
+
+[[folders]]
+id = "simulation"
+title = "Simulation"
+description = "Things that move by physical rules: fluids, air, cloth, jelly, gravity, grains, rock and water, chemistry."
+experiments = [
+  "fluid-simulation",
+  "wind-tunnel",
+  "cloth",
+  "soft-bodies",
+  "n-body",
+  "sand-and-snow",
+  "terrain",
+  "pattern-formation",
+]
+
+[[folders]]
+id = "maths-geometry-and-algorithms"
+title = "Maths, geometry and algorithms"
+description = "Chaos, fractals, surfaces from fields, mazes and paths."
+experiments = [
+  "chaos",
+  "fractals",
+  "isosurfaces",
+  "maze-generation",
+  "grid-pathfinding",
+]
+
+# In learning order: from one tyre to a car of nodes and beams.
+[[folders]]
+id = "cars"
+title = "Cars"
+description = "How a car grips, turns, stops, shifts, rides, races and crashes, built up from one tyre to a car made of nodes and beams."
+experiments = [
+  "tyres",
+  "handling",
+  "braking",
+  "gears",
+  "transmissions",
+  "differentials",
+  "drive-layouts",
+  "suspension",
+  "game-car",
+  "racing-line",
+  "crash",
+  "soft-body-car",
+]

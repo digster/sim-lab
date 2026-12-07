@@ -7,6 +7,10 @@
 //
 // A shader whose code contains `#error` fails to compile, which is how tests
 // exercise compile errors.
+//
+// The library has two experiments on their own (Water Rendering, Particle
+// Systems) and a "Cars" folder of five, one more than a folder card's mosaic
+// shows, so the gallery always mixes folder cards and experiment cards.
 
 import { slugify } from "../lib/format";
 import type { CoreApi, ParamValues, Slot } from "./api";
@@ -14,6 +18,7 @@ import type { AlgorithmDetail } from "./bindings/AlgorithmDetail";
 import type { AlgorithmSummary } from "./bindings/AlgorithmSummary";
 import type { ConsoleLine } from "./bindings/ConsoleLine";
 import type { ExperimentSummary } from "./bindings/ExperimentSummary";
+import type { FolderSummary } from "./bindings/FolderSummary";
 import type { LibraryChanged } from "./bindings/LibraryChanged";
 import type { OutputStatus } from "./bindings/OutputStatus";
 import type { ParamSpec } from "./bindings/ParamSpec";
@@ -350,7 +355,24 @@ const THUMBS: Record<string, string> = {
   "gerstner-waves": svgThumb("#0b1220", "#1f4e7d", "#7cc4ff"),
   "fft-ocean": svgThumb("#10294a", "#143050", "#4c93d1"),
   boids: svgThumb("#12141a", "#1b2638", "#ffb86b"),
+  // The Cars folder's experiments, one colour each so the mosaic reads.
+  brush: svgThumb("#1a1410", "#4a2c14", "#ffb86b"),
+  "two-track": svgThumb("#101a14", "#1d4a30", "#7cf0b0"),
+  abs: svgThumb("#1a1018", "#4a1d40", "#ff8fd8"),
+  "gear-pair": svgThumb("#14141a", "#2c2c4a", "#b0b0ff"),
+  "quarter-car": svgThumb("#1a1a10", "#4a4a1d", "#f0f07c"),
 };
+
+/** The most covers a folder card shows (`simlab_core::folders::MAX_COVERS`). */
+const MAX_COVERS = 4;
+
+/** A folder as `folders.toml` holds it. */
+interface MockFolder {
+  id: string;
+  title: string;
+  description: string;
+  experiments: string[];
+}
 
 const sinesParams: ParamSpec[] = [
   { type: "float", name: "amplitude", label: "Amplitude", min: 0, max: 2, default: 1, step: 0.01 },
@@ -524,14 +546,45 @@ function fixtures(): MockExperiment[] {
     ["graphics"],
     water,
   );
+  // The Cars folder: one small sketch each (tagged like the rest, so the
+  // tag list stays as it was).
+  const car = (id: string, title: string, algorithm: string, algorithmTitle: string) =>
+    summary(
+      id,
+      title,
+      `${title}, step by step.`,
+      ["simulation"],
+      [
+        alg(algorithm, algorithmTitle, "typescript", "web", "canvas", [
+          file("main.ts", "typescript", RIPPLES_MAIN),
+        ]),
+      ],
+    );
   return [
     summary("particle-systems", "Particle Systems", "Flocks, swarms and sprays.", ["simulation"], particles),
     { ...waterExperiment, readme: WATER_README },
+    car("tyres", "Tyre Models", "brush", "Brush Model"),
+    car("handling", "Vehicle Handling", "two-track", "Two-Track"),
+    car("braking", "Braking and ABS", "abs", "Rule-Based ABS"),
+    car("gears", "Gears", "gear-pair", "Gear Pair"),
+    car("suspension", "Suspension", "quarter-car", "Quarter Car"),
+  ];
+}
+
+function folderFixtures(): MockFolder[] {
+  return [
+    {
+      id: "cars",
+      title: "Cars",
+      description: "How a car grips, turns, stops and rides.",
+      experiments: ["tyres", "handling", "braking", "gears", "suspension"],
+    },
   ];
 }
 
 export function createMockCore(): CoreApi {
   const experiments = fixtures();
+  const folders = folderFixtures();
   const record: MockRecord = { calls: [], paneRect: null, paneRects: [null, null] };
   if (typeof window !== "undefined") window.__simlabMock = record;
   const consoleHandlers = new Set<(line: ConsoleLine) => void>();
@@ -576,13 +629,53 @@ export function createMockCore(): CoreApi {
     if (!a) throw `no algorithm "${algorithm}" in "${experiment}"`;
     return a;
   };
+  // Like the core: an experiment's summary names its folder, and a folder's
+  // covers are those of its first experiments that have one.
+  const folderOf = (experiment: string) => folders.find((f) => f.experiments.includes(experiment));
+  const experimentSummary = (e: MockExperiment): ExperimentSummary => {
+    const folder = folderOf(e.summary.id);
+    return {
+      ...e.summary,
+      algorithmCount: e.algorithms.length,
+      folder: folder && { id: folder.id, title: folder.title },
+    };
+  };
+  const folderSummary = (f: MockFolder): FolderSummary => ({
+    ...f,
+    experiments: [...f.experiments],
+    covers: f.experiments
+      .flatMap((id) => {
+        const cover = experiments.find((e) => e.summary.id === id)?.summary.cover;
+        return cover ? [{ experimentId: id, thumbnail: cover }] : [];
+      })
+      .slice(0, MAX_COVERS),
+    issues: [],
+  });
   const overview = () => ({
     root: "~/sim-lab/experiments (mock)",
-    experiments: experiments.map((e) => ({ ...e.summary, algorithmCount: e.algorithms.length })),
+    experiments: experiments
+      .map(experimentSummary)
+      .sort((a, b) => a.title.localeCompare(b.title, "en", { sensitivity: "base" })),
+    folders: folders.map(folderSummary),
+    folderIssues: [],
     algorithms: experiments.flatMap((e) =>
       e.algorithms.map((a) => ({ ...a.summary, experimentId: e.summary.id })),
     ),
   });
+  /** Like `simlab_core::folders::checked`: every id known, each once. */
+  const checkedExperiments = (ids: string[]) => {
+    for (const id of ids) findExperiment(id);
+    return [...new Set(ids)];
+  };
+  /** An experiment is in at most one folder: placing it takes it out of the rest. */
+  const takeOut = (ids: string[]) => {
+    for (const f of folders) f.experiments = f.experiments.filter((e) => !ids.includes(e));
+  };
+  /** The core rescans after an edit; the watcher reports the file a moment later. */
+  const foldersChanged = () =>
+    setTimeout(() => {
+      for (const h of libraryHandlers) h({ paths: ["folders.toml"], affected: [] });
+    }, 250);
   const running = (fps: number, slot: Slot = 0) => {
     status("running", fps, slot);
     output(slot).timer = setInterval(() => status("running", fps, slot), 500);
@@ -617,7 +710,7 @@ export function createMockCore(): CoreApi {
     getExperiment: async (id) => {
       const e = findExperiment(id);
       return {
-        summary: e.summary,
+        summary: experimentSummary(e),
         algorithms: e.algorithms.map((a) => ({ ...a.summary, experimentId: id })),
         readme: e.readme,
       };
@@ -756,15 +849,18 @@ export function createMockCore(): CoreApi {
       writeFile(experiment, algorithm, name, content);
     },
     listTemplates: async () => TEMPLATES,
-    createExperiment: async (title, description, tags) => {
-      call("createExperiment", title, description, tags);
+    createExperiment: async (title, description, tags, folder) => {
+      call("createExperiment", title, description, tags, folder ?? null);
       const id = slugify(title);
       if (!id) throw "a title is required";
       if (experiments.some((e) => e.summary.id === id)) throw `"${id}" already exists`;
+      const into = folder === undefined ? undefined : folders.find((f) => f.id === folder);
+      if (folder !== undefined && !into) throw `no folder "${folder}"`;
       experiments.push({
         summary: { id, title: title.trim(), description, tags, algorithmCount: 0, issues: [] },
         algorithms: [],
       });
+      into?.experiments.push(id);
       return id;
     },
     createAlgorithm: async (experiment, title, template) => {
@@ -775,6 +871,34 @@ export function createMockCore(): CoreApi {
       if (e.algorithms.some((a) => a.summary.id === id)) throw `"${id}" already exists`;
       e.algorithms.push(fromTemplate(id, title.trim(), template));
       return id;
+    },
+    createFolder: async (title, description, list) => {
+      call("createFolder", title, description, list);
+      const id = slugify(title);
+      if (!id) throw "a folder needs a title";
+      if (folders.some((f) => f.id === id)) throw `there is already a folder "${id}"`;
+      const chosen = checkedExperiments(list);
+      takeOut(chosen);
+      folders.push({ id, title: title.trim(), description: description.trim(), experiments: chosen });
+      foldersChanged();
+      return id;
+    },
+    updateFolder: async (id, title, description, list) => {
+      call("updateFolder", id, title, description, list);
+      if (!title.trim()) throw "a folder needs a title";
+      const folder = folders.find((f) => f.id === id);
+      if (!folder) throw `no folder "${id}"`;
+      const chosen = checkedExperiments(list);
+      takeOut(chosen);
+      Object.assign(folder, { title: title.trim(), description: description.trim(), experiments: chosen });
+      foldersChanged();
+    },
+    deleteFolder: async (id) => {
+      call("deleteFolder", id);
+      const index = folders.findIndex((f) => f.id === id);
+      if (index < 0) throw `no folder "${id}"`;
+      folders.splice(index, 1);
+      foldersChanged();
     },
     saveSnapshot: async (png) => {
       call("saveSnapshot", pngInfo(png));

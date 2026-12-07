@@ -1,7 +1,8 @@
 //! The repository's own library is complete: every experiment and algorithm
 //! in `experiments/` parses and validates without issues, explains itself
 //! in a README.md (CLAUDE.md asks for one in every folder), and has a
-//! thumbnail for its card.
+//! thumbnail for its card; and the gallery's folders (`folders.toml`) name
+//! only experiments that exist, each once.
 
 use std::path::PathBuf;
 
@@ -36,4 +37,28 @@ fn every_experiment_and_algorithm_is_valid_explained_and_pictured() {
         }
     }
     assert!(problems.is_empty(), "library problems:\n{}", problems.join("\n"));
+}
+
+#[test]
+fn the_gallery_folders_are_valid_and_pictured() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../experiments");
+    let library = Library::scan(&root).expect("the experiments folder");
+    assert!(
+        library.folders.issues.is_empty(),
+        "folders.toml: {:?}",
+        library.folders.issues
+    );
+    let mut problems = Vec::new();
+    for folder in library.folder_summaries() {
+        if !folder.issues.is_empty() {
+            problems.push(format!("{}: {:?}", folder.id, folder.issues));
+        }
+        if folder.experiments.is_empty() {
+            problems.push(format!("{}: no experiments", folder.id));
+        }
+        if folder.covers.len() != folder.experiments.len().min(4) {
+            problems.push(format!("{}: {} covers for its mosaic", folder.id, folder.covers.len()));
+        }
+    }
+    assert!(problems.is_empty(), "folder problems:\n{}", problems.join("\n"));
 }

@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from "react";
 import { AlgorithmCard, EmptyState, IssueList } from "../components/cards";
-import { AppHeader } from "../components/chrome";
+import { AppHeader, folderCrumb } from "../components/chrome";
 import { NewAlgorithmDialog } from "../components/dialogs";
 import { PlusIcon } from "../components/icons";
 import { Readme } from "../components/Readme";
@@ -50,6 +50,7 @@ export function ExperimentScreen({ experimentId }: { experimentId: string }) {
       <AppHeader
         crumbs={[
           { label: "Experiments", onClick: () => nav.go({ screen: "gallery" }) },
+          ...folderCrumb(summary?.folder, nav),
           { label: summary?.title ?? experimentId },
         ]}
         end={

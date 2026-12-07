@@ -2,7 +2,9 @@
 //! algorithms.
 //!
 //! There is no database. An experiment is a folder with `experiment.toml`;
-//! each subfolder with `algorithm.toml` is one of its algorithms. A broken
+//! each subfolder with `algorithm.toml` is one of its algorithms. The
+//! gallery's folders, which group experiments, come from `folders.toml`
+//! beside them ([`crate::folders`]). A broken
 //! manifest never hides the rest of the library: the experiment or
 //! algorithm is still listed, carrying its [`Issue`]s, so the interface can
 //! say what is wrong.
@@ -14,6 +16,7 @@ use std::time::UNIX_EPOCH;
 use serde::Serialize;
 use ts_rs::TS;
 
+use crate::folders::{FolderCover, FolderRef, FolderSummary, Folders, MAX_COVERS};
 use crate::issue::{Issue, has_errors};
 use crate::manifest::{
     AlgorithmManifest, ExperimentManifest, Motion, Output, ParamSpec, Preset, Runtime, SHARED_FOLDER, is_listable,
@@ -42,6 +45,8 @@ pub enum LibraryError {
 pub struct Library {
     pub root: PathBuf,
     pub experiments: Vec<Experiment>,
+    /// The gallery's folders (`folders.toml`), checked against `experiments`.
+    pub folders: Folders,
 }
 
 #[derive(Debug, Clone)]
@@ -52,6 +57,8 @@ pub struct Experiment {
     pub manifest: Option<ExperimentManifest>,
     pub issues: Vec<Issue>,
     pub algorithms: Vec<Algorithm>,
+    /// The gallery folder it is in, if any.
+    pub folder: Option<FolderRef>,
 }
 
 #[derive(Debug, Clone)]
@@ -81,10 +88,25 @@ impl Library {
             }
         }
         experiments.sort_by_key(|e| e.title().to_lowercase());
-        tracing::info!(root = %root.display(), experiments = experiments.len(), "library scanned");
+
+        let ids: Vec<&str> = experiments.iter().map(|e| e.id.as_str()).collect();
+        let folders = Folders::load(root, &ids);
+        for experiment in &mut experiments {
+            experiment.folder = folders.folder_of(&experiment.id).map(|f| FolderRef {
+                id: f.id.clone(),
+                title: f.title.clone(),
+            });
+        }
+        tracing::info!(
+            root = %root.display(),
+            experiments = experiments.len(),
+            folders = folders.folders.len(),
+            "library scanned"
+        );
         Ok(Self {
             root: root.to_owned(),
             experiments,
+            folders,
         })
     }
 
@@ -115,6 +137,34 @@ impl Library {
 
     pub fn summaries(&self) -> Vec<ExperimentSummary> {
         self.experiments.iter().map(Experiment::summary).collect()
+    }
+
+    /// The gallery's folders, in the file's order, each with the covers of
+    /// its first experiments (at most [`MAX_COVERS`]) for its card.
+    pub fn folder_summaries(&self) -> Vec<FolderSummary> {
+        self.folders
+            .folders
+            .iter()
+            .map(|folder| FolderSummary {
+                id: folder.id.clone(),
+                title: folder.title.clone(),
+                description: folder.description.clone(),
+                experiments: folder.experiments.clone(),
+                covers: folder
+                    .experiments
+                    .iter()
+                    .filter_map(|id| self.experiment(id))
+                    .filter_map(|e| {
+                        e.summary().cover.map(|thumbnail| FolderCover {
+                            experiment_id: e.id.clone(),
+                            thumbnail,
+                        })
+                    })
+                    .take(MAX_COVERS)
+                    .collect(),
+                issues: folder.issues.clone(),
+            })
+            .collect()
     }
 
     /// Every algorithm in the library, experiment by experiment (for
@@ -173,6 +223,8 @@ impl Experiment {
             manifest,
             issues,
             algorithms,
+            // Set by the library scan, which reads the folders.
+            folder: None,
         })
     }
 
@@ -209,6 +261,7 @@ impl Experiment {
                 version: a.thumbnail_version(),
             }),
             issues: self.issues.clone(),
+            folder: self.folder.clone(),
         }
     }
 }
@@ -344,6 +397,9 @@ pub struct ExperimentSummary {
     #[ts(optional)]
     pub cover: Option<ThumbnailRef>,
     pub issues: Vec<Issue>,
+    /// The gallery folder it is in, if any.
+    #[ts(optional)]
+    pub folder: Option<FolderRef>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -499,6 +555,61 @@ mod tests {
 
         let aurora = lib.experiment("aurora").unwrap();
         assert!(aurora.issues.iter().any(|i| i.field == "algorithms"));
+    }
+
+    #[test]
+    fn folders_group_experiments_and_show_their_first_four_covers() {
+        let mut files: Vec<(String, String)> = Vec::new();
+        // Six experiments; "e3" has no thumbnail, so it has no cover.
+        for n in 1..=6 {
+            files.push((format!("e{n}/experiment.toml"), format!("title = \"E{n}\"")));
+            files.push((format!("e{n}/a/algorithm.toml"), SHADER.to_owned()));
+            files.push((format!("e{n}/a/a.wgsl"), String::new()));
+            if n != 3 {
+                files.push((format!("e{n}/a/thumbnail.png"), "png".to_owned()));
+            }
+        }
+        files.push((
+            crate::folders::FOLDERS_FILE.to_owned(),
+            "[[folders]]\nid = \"big\"\ntitle = \"Big\"\nexperiments = [\"e6\", \"e3\", \"e1\", \"e2\", \"e4\"]\n\n\
+             [[folders]]\nid = \"empty\"\ntitle = \"Empty\"\n"
+                .to_owned(),
+        ));
+        let refs: Vec<(&str, &str)> = files.iter().map(|(p, c)| (p.as_str(), c.as_str())).collect();
+        let root = tree(&refs);
+        let lib = Library::scan(root.path()).unwrap();
+
+        let folders = lib.folder_summaries();
+        let ids: Vec<_> = folders.iter().map(|f| f.id.as_str()).collect();
+        assert_eq!(ids, ["big", "empty"], "the file's order");
+        let big = &folders[0];
+        assert_eq!(big.experiments, ["e6", "e3", "e1", "e2", "e4"]);
+        let covers: Vec<_> = big.covers.iter().map(|c| c.experiment_id.as_str()).collect();
+        assert_eq!(
+            covers,
+            ["e6", "e1", "e2", "e4"],
+            "the first four with a cover, in order"
+        );
+        assert_eq!(big.covers[0].thumbnail.algorithm_id, "a");
+        assert!(folders[1].covers.is_empty());
+
+        let summaries = lib.summaries();
+        let folder_of = |id: &str| {
+            summaries
+                .iter()
+                .find(|e| e.id == id)
+                .unwrap()
+                .folder
+                .as_ref()
+                .map(|f| (f.id.as_str(), f.title.as_str()))
+        };
+        assert_eq!(folder_of("e1"), Some(("big", "Big")));
+        assert_eq!(folder_of("e5"), None, "on its own");
+        assert_eq!(
+            lib.experiment("e2").unwrap().detail().summary.folder.unwrap().title,
+            "Big",
+            "the experiment screen's breadcrumbs know the folder"
+        );
     }
 
     #[test]
