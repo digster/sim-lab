@@ -2,6 +2,8 @@
 //! waits on the compositor runs on a blocking worker, never the main thread.
 
 use serde::Serialize;
+use simlab_core::Issue;
+use simlab_core::folders::{self, FolderEdit, FolderSummary, Folders};
 use simlab_core::library::{AlgorithmDetail, AlgorithmSummary, ExperimentDetail, ExperimentSummary, ThumbnailRef};
 use simlab_core::params::{ParamValues, resolve};
 use simlab_core::scaffold::{self, Template, TemplateInfo};
@@ -45,6 +47,11 @@ type Result<T> = std::result::Result<T, CommandError>;
 pub struct LibraryOverview {
     pub root: String,
     pub experiments: Vec<ExperimentSummary>,
+    /// The gallery's folders (`folders.toml`), in the file's order. An
+    /// experiment names its folder in `ExperimentSummary.folder`.
+    pub folders: Vec<FolderSummary>,
+    /// Problems with `folders.toml` as a whole (it does not parse, say).
+    pub folder_issues: Vec<Issue>,
     /// Every algorithm, for searching across experiments.
     pub algorithms: Vec<AlgorithmSummary>,
     /// Why the library could not be read, if it could not.
@@ -97,12 +104,16 @@ pub fn list_experiments(state: State<'_, AppState>) -> LibraryOverview {
         Ok(library) => LibraryOverview {
             root,
             experiments: library.summaries(),
+            folders: library.folder_summaries(),
+            folder_issues: library.folders.issues.clone(),
             algorithms: library.algorithm_summaries(),
             error: None,
         },
         Err(error) => LibraryOverview {
             root,
             experiments: Vec::new(),
+            folders: Vec::new(),
+            folder_issues: Vec::new(),
             algorithms: Vec::new(),
             error: Some(error.clone()),
         },
@@ -606,25 +617,96 @@ pub fn list_templates() -> Vec<TemplateInfo> {
     Template::ALL.iter().map(|t| t.info()).collect()
 }
 
-/// Creates an experiment folder; returns its id.
+/// Creates an experiment folder, in the gallery folder `folder` if one is
+/// named; returns its id.
 #[tauri::command]
 pub fn create_experiment(
     state: State<'_, AppState>,
     title: String,
     description: String,
     tags: Vec<String>,
+    folder: Option<String>,
 ) -> Result<String> {
     let tags: Vec<String> = tags
         .into_iter()
         .map(|t| t.trim().to_owned())
         .filter(|t| !t.is_empty())
         .collect();
-    let id = scaffold::create_experiment(&state.experiments_root, &title, &description, &tags)
+    let root = &state.experiments_root;
+    // Check the folder first, so a stale one creates nothing.
+    if let Some(folder) = &folder
+        && Folders::load(root, &[]).folder(folder).is_none()
+    {
+        return Err(CommandError::Failed(format!("no folder \"{folder}\"")));
+    }
+    let id = scaffold::create_experiment(root, &title, &description, &tags)
         .map_err(|e| CommandError::Failed(e.to_string()))?;
+    let placed = match &folder {
+        Some(folder) => folders::place_experiment(root, &id, Some(folder)),
+        None => Ok(()),
+    };
     // Rescan now rather than wait for the watcher, so the caller can
-    // navigate straight to it.
+    // navigate straight to it (and see it in its folder).
+    state.rescan();
+    placed.map_err(|e| CommandError::Failed(format!("created \"{id}\", but not in its folder: {e}")))?;
+    Ok(id)
+}
+
+/// The library's experiment ids, which a folder may list.
+fn experiment_ids(state: &AppState) -> Result<Vec<String>> {
+    with_library(state, |lib| Ok(lib.experiments.iter().map(|e| e.id.clone()).collect()))
+}
+
+/// Adds a gallery folder holding `experiments` (in that order, each taken
+/// out of any other folder); returns its id.
+#[tauri::command]
+pub fn create_folder(
+    state: State<'_, AppState>,
+    title: String,
+    description: String,
+    experiments: Vec<String>,
+) -> Result<String> {
+    let known = experiment_ids(&state)?;
+    let known: Vec<&str> = known.iter().map(String::as_str).collect();
+    let edit = FolderEdit {
+        title: &title,
+        description: &description,
+        experiments: &experiments,
+    };
+    let id = folders::create_folder(&state.experiments_root, edit, &known)
+        .map_err(|e| CommandError::Failed(e.to_string()))?;
     state.rescan();
     Ok(id)
+}
+
+/// Replaces a gallery folder's title, description and experiments.
+#[tauri::command]
+pub fn update_folder(
+    state: State<'_, AppState>,
+    id: String,
+    title: String,
+    description: String,
+    experiments: Vec<String>,
+) -> Result<()> {
+    let known = experiment_ids(&state)?;
+    let known: Vec<&str> = known.iter().map(String::as_str).collect();
+    let edit = FolderEdit {
+        title: &title,
+        description: &description,
+        experiments: &experiments,
+    };
+    folders::update_folder(&state.experiments_root, &id, edit, &known)
+        .map_err(|e| CommandError::Failed(e.to_string()))?;
+    state.rescan();
+    Ok(())
+}
+
+/// Removes a gallery folder; its experiments show on their own again.
+#[tauri::command]
+pub fn delete_folder(state: State<'_, AppState>, id: String) -> Result<()> {
+    folders::delete_folder(&state.experiments_root, &id).map_err(|e| CommandError::Failed(e.to_string()))?;
+    state.rescan();
+    Ok(())
 }
 
 /// Creates an algorithm from a template in an experiment; returns its id.

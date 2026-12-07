@@ -434,3 +434,11 @@ At 750 steps a second the soft-body cars did not fly apart: the instability pump
 ## Do not edit a shell script while it runs
 
 Bash reads a script as it goes, from a byte offset, so an edit above the command it is running shifts what it reads next: it can repeat or cut a command. `scripts/check-cloud.sh` runs for many minutes in the background (the seed shader test alone takes about six on SwiftShader), so finish edits to the check scripts first, or run a copy, and restart the run after any edit.
+
+## toml_edit keeps a comment with the item after it
+
+In `toml_edit`, a comment above a table is that table's decor prefix, and the comments at the top of a file belong to its first table. Deleting the first `[[folders]]` table therefore deleted the file's explaining header too, and in a file holding only comments (every folder deleted) the comments are the document's trailing text, so a newly pushed table printed *above* them. `folders.rs` (`FoldersDocument`) moves whatever is before the first table's last blank line onto the next table when it removes the first, and keeps a comments-only file's text as a header to put back in front. Test edits of hand-written TOML against a file with comments in those places (`edits_keep_hand_written_comments_and_the_id`, `the_header_survives_the_last_folder_going`).
+
+## Bindings of the shell's types are written by hand off the Mac
+
+ts-rs writes a type's TypeScript when its crate's tests run, and `simlab-app` (the shell) only builds on macOS, so in a Linux container its types' bindings (`LibraryOverview`, `OpenResult`, …) cannot be regenerated. Edit the file in `app/ui/src/core/bindings/` by hand in ts-rs's exact shape (imports sorted by type name, doc comments as `/** … */` before each field, `?` for `#[ts(optional)]`); the Mac's `cargo test -p simlab-app` rewrites it, and a diff then shows any slip. Types in `simlab-core` regenerate anywhere with `cargo test -p simlab-core`.

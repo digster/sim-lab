@@ -153,6 +153,8 @@ test.describe("scaffold", () => {
       "Reaction Diffusion",
       "",
       ["simulation", "patterns"],
+      // No gallery folder: on the first page.
+      null,
     ]);
 
     await page.getByRole("button", { name: "New algorithm" }).click();

@@ -1,12 +1,20 @@
 // The header shared by every screen: logo, breadcrumbs, optional search.
 
 import type { ReactNode } from "react";
-import { useNavigation } from "../state/navigation";
+import type { FolderRef } from "../core/bindings/FolderRef";
+import { type Navigation, useNavigation } from "../state/navigation";
 import { ChevronIcon, FlaskIcon, SearchIcon } from "./icons";
 
 export interface Crumb {
   label: string;
   onClick?: () => void;
+}
+
+/** The crumb for the gallery folder an experiment is in, if it is in one. */
+export function folderCrumb(folder: FolderRef | undefined, nav: Navigation): Crumb[] {
+  return folder
+    ? [{ label: folder.title, onClick: () => nav.go({ screen: "folder", folderId: folder.id }) }]
+    : [];
 }
 
 export function Breadcrumbs({ items }: { items: Crumb[] }) {
@@ -15,7 +23,8 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
       {items.map((item, i) => {
         const last = i === items.length - 1;
         return (
-          <span key={item.label} className="flex min-w-0 items-center gap-2">
+          // biome-ignore lint/suspicious/noArrayIndexKey: a path is never reordered, and a folder and an experiment may share a title.
+          <span key={`${i}:${item.label}`} className="flex min-w-0 items-center gap-2">
             {i > 0 && <ChevronIcon size={14} className="shrink-0 text-muted" />}
             {last || !item.onClick ? (
               <span aria-current={last ? "page" : undefined} className="truncate font-medium text-ink">

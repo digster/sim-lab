@@ -55,9 +55,15 @@ export function createTauriCore(): CoreApi {
     saveSource: (experiment, algorithm, file, content) =>
       invoke("save_source", { experiment, algorithm, file, content }),
     listTemplates: () => invoke("list_templates"),
-    createExperiment: (title, description, tags) => invoke("create_experiment", { title, description, tags }),
+    createExperiment: (title, description, tags, folder) =>
+      invoke("create_experiment", { title, description, tags, folder }),
     createAlgorithm: (experiment, title, template) =>
       invoke("create_algorithm", { experiment, title, template }),
+    createFolder: (title, description, experiments) =>
+      invoke("create_folder", { title, description, experiments }),
+    updateFolder: (id, title, description, experiments) =>
+      invoke("update_folder", { id, title, description, experiments }),
+    deleteFolder: (id) => invoke("delete_folder", { id }),
     saveSnapshot: (png) => (png ? invoke("save_snapshot", png) : invoke("save_snapshot")),
     startRecording: () => invoke("start_recording"),
     stopRecording: () => invoke("stop_recording"),

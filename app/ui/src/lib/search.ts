@@ -1,5 +1,11 @@
 // Gallery search: experiments and the algorithms inside them.
 //
+// Browsing (no query, no tag), the gallery's first page shows every folder
+// and the experiments in none. Searching or filtering looks through every
+// experiment wherever it is filed, so results come back flat (each card
+// names its folder), plus the folders whose own title or description match
+// the query. Folders have no tags, so a tag alone shows no folders.
+//
 // A query matches text case-insensitively: titles, descriptions, tags and,
 // for algorithms, the language (by id and by name, so "c++" finds cpp). An
 // experiment is shown when it matches itself or through one of its
@@ -12,6 +18,7 @@
 
 import type { AlgorithmSummary } from "../core/bindings/AlgorithmSummary";
 import type { ExperimentSummary } from "../core/bindings/ExperimentSummary";
+import type { FolderSummary } from "../core/bindings/FolderSummary";
 import { languageName } from "./format";
 
 const hit = (fields: string[], query: string) => fields.some((f) => f.toLowerCase().includes(query));
@@ -45,7 +52,18 @@ export function experimentMatches(
   return own.some((a) => algorithmMatches(a, q, null));
 }
 
+/** A folder matches a query by its own title or description (not its contents). */
+export function folderMatches(f: FolderSummary, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  return q !== "" && hit([f.title, f.description], q);
+}
+
 export interface SearchResults {
+  /** True while searching or filtering: results are flat, not by folder. */
+  active: boolean;
+  /** Browsing: every folder. Searching: the folders that match the query. */
+  folders: FolderSummary[];
+  /** Browsing: the experiments in no folder. Searching: every match. */
   experiments: ExperimentSummary[];
   /** Only while searching or filtering; empty otherwise. */
   algorithms: AlgorithmSummary[];
@@ -56,11 +74,25 @@ export function search(
   algorithms: AlgorithmSummary[],
   query: string,
   tag: string | null,
+  folders: FolderSummary[] = [],
 ): SearchResults {
   const active = query.trim() !== "" || tag !== null;
+  if (!active) {
+    // An experiment whose folder is not listed (it vanished from
+    // folders.toml between two reads) shows on its own rather than nowhere.
+    const filed = new Set(folders.map((f) => f.id));
+    return {
+      active,
+      folders,
+      experiments: experiments.filter((e) => !e.folder || !filed.has(e.folder.id)),
+      algorithms: [],
+    };
+  }
   return {
+    active,
+    folders: tag === null ? folders.filter((f) => folderMatches(f, query)) : [],
     experiments: experiments.filter((e) => experimentMatches(e, algorithms, query, tag)),
-    algorithms: active ? algorithms.filter((a) => algorithmMatches(a, query, tag)) : [],
+    algorithms: algorithms.filter((a) => algorithmMatches(a, query, tag)),
   };
 }
 

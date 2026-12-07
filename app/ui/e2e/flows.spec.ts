@@ -10,7 +10,9 @@ test.describe("gallery", () => {
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Experiments" })).toBeVisible();
     const cards = page.getByRole("button", { name: /^Open / });
-    await expect(cards).toHaveCount(2);
+    // The Cars folder, then the two experiments in no folder.
+    await expect(cards).toHaveCount(3);
+    await expect(cards.first()).toHaveAccessibleName("Open folder Cars");
 
     await page.getByRole("button", { name: "graphics" }).click();
     await expect(cards).toHaveCount(1);

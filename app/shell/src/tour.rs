@@ -6,7 +6,8 @@
 //! seeds; the tour proves the library: each shader compiles on Metal, each
 //! sketch runs in the real WKWebView, each native program builds and draws.
 //! For every algorithm it
-//! 1. opens it from the gallery (experiment card, then algorithm card);
+//! 1. opens it from the gallery (folder card when it is in a folder, then
+//!    experiment card, then algorithm card);
 //! 2. waits for it to run (a native build may take minutes the first time;
 //!    a video clip renders first);
 //! 3. lets it run for a moment, then captures the output (the compositor's
@@ -31,8 +32,8 @@ use tauri::{AppHandle, Manager};
 
 use crate::events::{OutputStatus, RunState};
 use crate::smoke::{
-    Report, brightness_spread, capture_output, click, click_text, new_capture, output_dir, set_floating, wait_until,
-    window_visible,
+    Report, brightness_spread, capture_output, click, click_text, new_capture, open_experiment, output_dir,
+    set_floating, wait_until, window_visible,
 };
 use crate::state::AppState;
 
@@ -216,7 +217,7 @@ fn visit(app: &AppHandle, images: &Path, report: &mut Report, experiment: &Exper
     click_text(app, "Experiments");
     std::thread::sleep(Duration::from_millis(400));
     *state.slot(0).last_status.lock().unwrap() = None;
-    click(app, &format!("Open {}", experiment.title()));
+    open_experiment(app, experiment.title());
     std::thread::sleep(Duration::from_millis(600));
     click(app, &format!("Open {}", manifest.title));
 

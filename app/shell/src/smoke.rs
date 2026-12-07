@@ -1,7 +1,8 @@
 //! Smoke check of the real desktop app, run with `SIMLAB_SMOKE=1`.
 //!
-//! It drives the actual interface (clicks through `eval`), then checks the
-//! things only the real app can show:
+//! It drives the actual interface (clicks through `eval`; experiments in a
+//! gallery folder are opened through the folder's card, as a person
+//! would), then checks the things only the real app can show:
 //! 1. a shader algorithm runs at display rate in the output pane;
 //! 2. the native layer sits under the pane: by geometry, and by pixels
 //!    (WebKit's own snapshot of the page, with its transparent hole, is
@@ -191,6 +192,25 @@ pub(crate) fn click(app: &AppHandle, label: &str) {
     }
 }
 
+/// From the gallery, opens an experiment's page as a person would: through
+/// its folder's card first when it is in a folder (`folders.toml`).
+pub(crate) fn open_experiment(app: &AppHandle, title: &str) {
+    let folder = app
+        .state::<AppState>()
+        .library
+        .read()
+        .unwrap()
+        .as_ref()
+        .ok()
+        .and_then(|lib| lib.experiments.iter().find(|e| e.title() == title))
+        .and_then(|e| e.folder.clone());
+    if let Some(folder) = folder {
+        click(app, &format!("Open folder {}", folder.title));
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    click(app, &format!("Open {title}"));
+}
+
 /// The script that clicks the element labelled `label`. The CSS selector and
 /// the JavaScript string around it are both quoted with escapes (Rust's
 /// `{:?}`), so labels with quotes or apostrophes ("Cat's Eye") work.
@@ -335,7 +355,7 @@ fn run(app: &AppHandle, dir: &Path) -> Report {
     }
     // Let the interface load, then open the algorithm the way a person would.
     std::thread::sleep(Duration::from_millis(1500));
-    click(app, &format!("Open {EXPERIMENT}"));
+    open_experiment(app, EXPERIMENT);
     std::thread::sleep(Duration::from_millis(600));
     click(app, &format!("Open {ALGORITHM}"));
 
@@ -480,7 +500,7 @@ fn check_native(app: &AppHandle, dir: &Path, report: &mut Report, name: &str, bu
     let slug: String = name.to_lowercase().replace(' ', "-");
     click_text(app, "Experiments");
     std::thread::sleep(Duration::from_millis(400));
-    click(app, &format!("Open {EXPERIMENT}"));
+    open_experiment(app, EXPERIMENT);
     std::thread::sleep(Duration::from_millis(600));
     click(app, &format!("Open {name}"));
 
@@ -619,7 +639,7 @@ fn check_compare(app: &AppHandle, dir: &Path, report: &mut Report) {
     let state = app.state::<AppState>();
     click_text(app, "Experiments");
     std::thread::sleep(Duration::from_millis(400));
-    click(app, &format!("Open {EXPERIMENT}"));
+    open_experiment(app, EXPERIMENT);
     std::thread::sleep(Duration::from_millis(600));
     click(app, &format!("Open {ALGORITHM}"));
     std::thread::sleep(Duration::from_millis(800));
@@ -731,7 +751,7 @@ fn check_web(app: &AppHandle, report: &mut Report) {
     let state = app.state::<AppState>();
     click_text(app, "Experiments");
     std::thread::sleep(Duration::from_millis(400));
-    click(app, &format!("Open {EXPERIMENT}"));
+    open_experiment(app, EXPERIMENT);
     std::thread::sleep(Duration::from_millis(600));
     click(app, "Open Height-Field Ripples");
     // The sketch's worker measures its frame rate; the interface sends it
