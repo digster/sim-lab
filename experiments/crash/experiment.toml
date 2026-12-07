@@ -1,0 +1,4 @@
+title = "Crash and Crumple Zones"
+description = "A car driven into a wall, in slow motion from the side: as one rigid body (an impulse and a bounce), as springy beams (it squashes and springs back), and as beams with BeamNG's four numbers (spring, damping, the force at which a beam bends for good, the force at which it breaks), whose front crumples so the cabin stops over a distance. The cabin's deceleration and where every joule went."
+tags = ["cars", "crash", "soft body"]
+cover = "plastic"
