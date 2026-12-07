@@ -1,0 +1,19 @@
+title = "Arcade"
+description = "A heading and a speed, glued to the ground: the steering turns it as a bicycle would, never harder than the grip allows. It cannot slide, spin or fly, and never surprises. W A S D to drive, Space for the handbrake, R to reset."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "../shared/sketch.ts", "../shared/view.ts", "../shared/car.ts", "../shared/terrain.ts", "../shared/math.ts", "../shared/params.ts"]
+tags = ["arcade", "kinematic"]
+order = 1
+
+[[params]]
+name = "start"
+label = "Start"
+type = "choice"
+options = ["Lap", "The ramp", "The kerb", "Banked end"]
+default = "Lap"
+
+[[presets]]
+name = "Over the ramp"
+values = { start = "The ramp" }

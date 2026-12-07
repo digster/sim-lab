@@ -1,0 +1,4 @@
+title = "Game Car Physics"
+description = "How driving games move their cars, from the simplest to the kind most ship: an arcade car glued to the ground, a raycast vehicle (one rigid body on four suspension rays, friction as clamped impulses), and the raycast vehicle with spinning wheels, a tyre model and a gearbox. In 3D, round a circuit with hills, a jump, a banked end and a kerb."
+tags = ["simulation", "physics", "cars", "games", "3D"]
+cover = "raycast-tyres"

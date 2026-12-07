@@ -1,0 +1,34 @@
+title = "Raycast Vehicle"
+description = "One rigid body on four suspension rays: each ray finds the ground, its spring pushes the body up, and friction at the contact is a pair of impulses kept inside the friction circle. What most driving games ship. W A S D to drive, Space for the handbrake, R to reset."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "../shared/sketch.ts", "../shared/view.ts", "../shared/car.ts", "../shared/terrain.ts", "../shared/math.ts", "../shared/params.ts", "../shared/rays.ts", "../shared/rigid.ts"]
+tags = ["raycast vehicle", "rigid body", "impulses"]
+order = 2
+
+[[params]]
+name = "start"
+label = "Start"
+type = "choice"
+options = ["Lap", "The ramp", "The kerb", "Banked end"]
+default = "Lap"
+
+[[params]]
+name = "rays"
+label = "Wheel contact"
+type = "choice"
+options = ["One ray", "A fan of rays"]
+default = "One ray"
+
+[[presets]]
+name = "Over the kerb, one ray"
+values = { start = "The kerb" }
+
+[[presets]]
+name = "Over the kerb, a fan of rays"
+values = { start = "The kerb", rays = "A fan of rays" }
+
+[[presets]]
+name = "Over the ramp"
+values = { start = "The ramp" }

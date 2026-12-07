@@ -376,3 +376,19 @@ The estimate is the fastest wheel's speed, allowed to fall at some rate between 
 ## An input held still through a Runge-Kutta step lags it by half a step
 
 The quarter car first took the road's height at the end of each 0.5 ms step and held it through all four Runge-Kutta stages. The body's acceleration matched the transfer function to 0.1%, but the tyre's load, kt (zu − zr), is a small difference of two nearly equal heights at low frequency, and the half-step lag in zr put it 2.6% low at 3 Hz. Pass the input at the step's end and interpolate from the last one across the stages (start, middle, middle, end): `QuarterCar.step` in `experiments/suspension/shared/quarter.ts`, and the half and full cars likewise.
+
+## Rotation and spin integrated apart drift; together they do not
+
+`Body.step` in Game Car Physics first advanced the angular velocity by Euler's equations (RK4 in the body's axes) and then turned the orientation by the step's mean angular velocity. A box tumbling near its middle axis (which flips over and back) drifted 2.3% in energy over 10 s at 1 ms. Integrating the orientation and the body-frame spin as one state with RK4 (q̇ = ½ q ω, I ω̇ = τ − ω × I ω) keeps energy and angular momentum to 1e-12 (`experiments/game-car/shared/rigid.ts`).
+
+## A car placed on the ground needs the ground's tilt under all four wheels
+
+Resetting a car with the ground's normal at one point put it on its roof when that point was a kerb's edge (a finite difference across a step is not a normal), and a car placed level on a slope starts with its uphill wheels deep in the ground and is fired off. Take the plane through the four wheels' ground heights (`footprint` in `experiments/game-car/shared/terrain.ts`, the arcade car's tilt likewise).
+
+## XPBD friction on a light wheel jointed to a heavy body
+
+In Game Car Physics' unfinished XPBD car (`experiments/game-car/xpbd-attempt/`), static friction judged against the 40 kg wheel's own push almost never limited, because the joint keeps dragging the wheel with the 1240 kg chassis behind it: the car cornered at 1.9 g on μ = 1 and rolled. Adding the pushes over passes inflates the normal pushes too; spending the friction budget in both the position and the velocity pass doubles it. A budget from the wheels' loads, shared by both passes, gave the right friction limit, but on the circuit the wheels rode millimetres above the falling road (the push out of the ground leaves a separating speed) and lost grip. Its README lists what was tried.
+
+## A scripted driver at the limit hides whether a car model is wrong
+
+The raycast cars left the circuit at its west end when the scripted driver took the bends at 0.7 g and braked late; at 0.55 g, braking 35 m out, every car lapped within 0.9 m of the line. Before blaming a vehicle model, give the script margin and see whether the fault follows the car or the driver.
