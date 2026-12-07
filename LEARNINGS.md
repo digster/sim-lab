@@ -392,3 +392,7 @@ In Game Car Physics' unfinished XPBD car (`experiments/game-car/xpbd-attempt/`),
 ## A scripted driver at the limit hides whether a car model is wrong
 
 The raycast cars left the circuit at its west end when the scripted driver took the bends at 0.7 g and braked late; at 0.55 g, braking 35 m out, every car lapped within 0.9 m of the line. Before blaming a vehicle model, give the script margin and see whether the fault follows the car or the driver.
+
+## A fourth-difference problem needs a coarse solve first
+
+Racing Line's minimum-curvature line minimises the sum of squared second differences of the line, a quadratic whose sweeps (projected Gauss-Seidel) took 100,000 to 300,000 rounds to settle, the long, gentle part of the line moving last. An active set with Cholesky cycled when it freed every pinned offset at once, and took hundreds of rounds freeing one at a time. Solving on every 4th station, and every 4th of those, and interpolating each level up as the next one's start, gives the line to 0.1 mm in a fraction of a second (`experiments/racing-line/shared/curvature.ts`).

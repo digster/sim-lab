@@ -1,0 +1,43 @@
+title = "Minimum Curvature"
+description = "The line that bends least, summed round the lap: out, in to the apex, out again, the classic racing line, found as a quadratic in a box. Drag the yellow points to reshape the track."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "../shared/sketch.ts", "../shared/curvature.ts", "../shared/finder.ts", "../shared/profile.ts", "../shared/track.ts"]
+tags = ["minimum curvature", "quadratic programming"]
+order = 3
+
+[[params]]
+name = "track"
+label = "Track"
+type = "choice"
+options = ["Hairpin and esses", "Oval", "Chicanes", "Circle"]
+default = "Hairpin and esses"
+
+[[params]]
+name = "width"
+label = "Track width (m)"
+type = "float"
+min = 6.0
+max = 20.0
+default = 12.0
+step = 1.0
+
+[[params]]
+name = "downforce"
+label = "Downforce"
+type = "choice"
+options = ["None", "Road car spoilers", "Race car wings"]
+default = "None"
+
+[[presets]]
+name = "Chicanes"
+values = { track = "Chicanes" }
+
+[[presets]]
+name = "Race car wings"
+values = { downforce = "Race car wings" }
+
+[[presets]]
+name = "A narrow track (8 m)"
+values = { width = 8.0 }

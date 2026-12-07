@@ -1,0 +1,4 @@
+title = "Racing Line"
+description = "Where on the track to drive: the centre line, the shortest path, the minimum-curvature line and the line of least lap time, each judged by one speed-profile solver (corner limits from a grip ellipse with downforce, the engine's power, braking). Drag the track's corner points and watch the lines follow."
+tags = ["optimisation", "cars", "racing"]
+cover = "minimum-lap-time"
