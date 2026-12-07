@@ -178,7 +178,17 @@ The explainers link between folders the way GitHub renders them (`../gerstner-wa
 
 ## GPU tests run on a software device in Linux containers
 
-wgpu finds no GPU in a cloud container, but the pre-installed Chromium ships SwiftShader, a Vulkan driver that runs on the CPU (`/opt/pw-browsers/chromium-*/chrome-linux64/vk_swiftshader_icd.json`). With `VK_ICD_FILENAMES` pointing at it, `Gpu::new_headless` opens "SwiftShader Device (Subzero)" and the shader tests run. Its renders of the water seeds differ from Metal by a mean of 0.07 to 0.18 per channel, so reference images still compare (tolerance 1.5); they are written only on a Mac all the same. It cannot filter 32-bit float textures (`FLOAT32_FILTERABLE` is missing), which Metal on Apple silicon can: never rely on that.
+wgpu finds no GPU in a cloud container, but the pre-installed Chromium ships SwiftShader, a Vulkan driver that runs on the CPU (`/opt/pw-browsers/chromium-*/chrome-linux64/vk_swiftshader_icd.json`). With `VK_ICD_FILENAMES` pointing at it, `Gpu::new_headless` opens "SwiftShader Device (Subzero)" and the shader tests run. Most of its seed renders differ from Metal by a mean of 0.0 to 0.8 per channel, so reference images still compare (tolerance 1.5); they are written only on a Mac all the same. A few cannot match on any other GPU (next entry). It cannot filter 32-bit float textures (`FLOAT32_FILTERABLE` is missing), which Metal on Apple silicon can: never rely on that.
+
+## Some seed shaders cannot match Metal on another GPU
+
+Six seed shaders differ from their Metal references on SwiftShader by more than the 1.5 tolerance. Each run is deterministic on a given driver, but the two drivers round differently, and something in these shaders turns a last-bit difference into a different picture. The test used to stop at the first mismatch, so only GPU Fluid showed. Measured in December 2026:
+
+- **`fract(sin(x) * 43758.5453)` hashes** with large `x`. At `x` ≈ 1000 one float32 step is 1e-4, and multiplied by 43758 that moves the hash by a third of its range. GPU drivers' `sin` and their fusing of multiply-adds differ by about that much, so every hashed feature is redrawn at random. Gray-Scott's starting patches grow into an unrelated pattern (46.4; a blank frame is 49.7), and the soap films' bokeh discs move (1.68 and 2.23; Foam 1.35).
+- **A hash of a hash** (`hash(p + hash(p) * k)`). Even the sine-free hash12 differs by about 1e-4 between fused and unfused multiply-adds, and the second hash turns that into a new random value. Cooling Crust redraws whole plates (12.6), and Condensation moves some droplets (1.75).
+- **A turbulent simulation.** GPU Fluid (1.74) advects with the bilinear sampler every step. SwiftShader filters with full float weights (a hand-written bilinear matches it exactly), and rounding those weights to 8 bits, as hardware samplers commonly do, moves its render by 1.46. Vorticity confinement amplifies the difference over the 240 steps to T = 2: 0.06 with confinement off, 1.46 at the default 0.15, 3.44 at 0.35. A 1e-7 change to one uniform grows about tenfold each half second. The plume matches; the swirls inside it do not.
+
+"Stateful" is the wrong rule for which shaders to exempt: two of the six have no buffers, and about thirty stateful shaders match within 0.8. `OFF_METAL` in `app/render/tests/seed_shaders.rs` lists the six. Off a Mac, each is either compared at 3.0 or, where no tolerance can tell another driver from a broken shader (Gray-Scott, Cooling Crust), only checked for a non-blank image. On a Mac every shader is still compared at 1.5. For a new shader to compare off a Mac, seed its randomness with an integer hash (exact on every GPU) rather than a `sin` hash or a hash of a hash.
 
 ## Cross-checking the Mac crates from Linux
 
@@ -420,3 +430,7 @@ The soft body on ray wheels was thrown 4.5 m up at the wall: once its front had 
 ## An explicit step that is too long can melt a node-beam car instead of exploding it
 
 At 750 steps a second the soft-body cars did not fly apart: the instability pumped in energy, plastic flow burnt it as fast (megajoules a second), and the car shrank into a vibrating heap that never tripped a check on positions. Watch the energy account: a car that creates more than a set amount has blown up (`SoftCar.step` in `experiments/soft-body-car/shared/car.ts`).
+
+## Do not edit a shell script while it runs
+
+Bash reads a script as it goes, from a byte offset, so an edit above the command it is running shifts what it reads next: it can repeat or cut a command. `scripts/check-cloud.sh` runs for many minutes in the background (the seed shader test alone takes about six on SwiftShader), so finish edits to the check scripts first, or run a copy, and restart the run after any edit.

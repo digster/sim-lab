@@ -12,7 +12,9 @@
 #
 # Not covered (run scripts/check.sh --smoke on the Mac): the app itself, its
 # smoke check, WKWebView, Metal, native Rust and C/C++ programs. Reference
-# images are compared here but only written on a Mac.
+# images are compared here but only written on a Mac; the few shaders that
+# cannot match Metal on another GPU are compared more loosely here (OFF_METAL
+# in app/render/tests/seed_shaders.rs).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
