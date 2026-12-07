@@ -372,3 +372,7 @@ The rule-based ABS first ended a release once the wheel stopped slowing faster t
 ## An ABS speed estimate from the wheels collapses when they all slip
 
 The estimate is the fastest wheel's speed, allowed to fall at some rate between samples. On ice every wheel slips at once and spins back up only partly between releases, so with a fixed 1.3 g fall the estimate dropped to 9 km/h with the car at 90, the ABS switched off and the wheels locked; learning the slope from the wheels' recoveries learnt the same error. Bounding the fall by a longitudinal accelerometer (as cars with stability control carry) fixed it (`experiments/braking/abs/model.ts`).
+
+## An input held still through a Runge-Kutta step lags it by half a step
+
+The quarter car first took the road's height at the end of each 0.5 ms step and held it through all four Runge-Kutta stages. The body's acceleration matched the transfer function to 0.1%, but the tyre's load, kt (zu − zr), is a small difference of two nearly equal heights at low frequency, and the half-step lag in zr put it 2.6% low at 3 Hz. Pass the input at the step's end and interpolate from the last one across the stages (start, middle, middle, end): `QuarterCar.step` in `experiments/suspension/shared/quarter.ts`, and the half and full cars likewise.

@@ -1,0 +1,58 @@
+title = "Quarter Car"
+description = "One corner of the car: the body on its spring and damper, the wheel on its tyre. The body bounces near 1.2 Hz and the wheel hops near 12 Hz; the frequency response shows what the damper trades between them, with the simulation's sweep on top of the exact curves. R starts again."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "../shared/sketch.ts", "../shared/quarter.ts", "../shared/road.ts", "../shared/constants.ts"]
+tags = ["quarter car", "frequency response", "damping"]
+order = 1
+
+[[params]]
+name = "scene"
+label = "Road"
+type = "choice"
+options = ["Bump", "Pothole", "Frequency sweep", "Rough road"]
+default = "Bump"
+
+[[params]]
+name = "speed"
+label = "Speed (km/h)"
+type = "float"
+min = 10.0
+max = 130.0
+default = 50.0
+step = 1.0
+
+[[params]]
+name = "frequency"
+label = "Body frequency (Hz)"
+type = "float"
+min = 0.8
+max = 2.5
+default = 1.2
+step = 0.05
+
+[[params]]
+name = "damping"
+label = "Damping ratio ζ"
+type = "float"
+min = 0.05
+max = 1.0
+default = 0.3
+step = 0.01
+
+[[presets]]
+name = "Frequency sweep"
+values = { scene = "Frequency sweep" }
+
+[[presets]]
+name = "Rough road at 80 km/h"
+values = { scene = "Rough road", speed = 80.0 }
+
+[[presets]]
+name = "Soft (ζ 0.1), over the pothole"
+values = { scene = "Pothole", damping = 0.1 }
+
+[[presets]]
+name = "Hard (ζ 0.7), on the sweep"
+values = { scene = "Frequency sweep", damping = 0.7 }

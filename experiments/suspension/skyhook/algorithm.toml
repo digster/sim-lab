@@ -1,0 +1,50 @@
+title = "Skyhook"
+description = "A semi-active damper that acts as though the body hung from a damper fixed to the sky, beside the passive car on the same road: the body is held still around its bounce without the stiff damper's harshness, and the wheel is left less damped. R starts again."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "../shared/sketch.ts", "../shared/quarter.ts", "../shared/road.ts", "../shared/constants.ts"]
+tags = ["skyhook", "semi-active", "control"]
+order = 2
+
+[[params]]
+name = "scene"
+label = "Road"
+type = "choice"
+options = ["Bump", "Pothole", "Frequency sweep", "Rough road"]
+default = "Bump"
+
+[[params]]
+name = "speed"
+label = "Speed (km/h)"
+type = "float"
+min = 10.0
+max = 130.0
+default = 50.0
+step = 1.0
+
+[[params]]
+name = "frequency"
+label = "Body frequency (Hz)"
+type = "float"
+min = 0.8
+max = 2.5
+default = 1.2
+step = 0.05
+
+[[params]]
+name = "sky"
+label = "Skyhook damping (ratio to critical)"
+type = "float"
+min = 0.2
+max = 3.0
+default = 1.0
+step = 0.05
+
+[[presets]]
+name = "Frequency sweep"
+values = { scene = "Frequency sweep" }
+
+[[presets]]
+name = "Rough road at 80 km/h"
+values = { scene = "Rough road", speed = 80.0 }

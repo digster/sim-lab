@@ -1,0 +1,72 @@
+title = "Half Car"
+description = "One side of the car from the side: the body rises and nods on a front and a rear corner, and the rear wheel meets each bump a wheelbase after the front. Olley's rule, a softer front, turns the pitching into bounce. R starts again."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "../shared/quarter.ts", "../shared/road.ts", "../shared/constants.ts"]
+tags = ["half car", "pitch", "Olley"]
+order = 3
+
+[[params]]
+name = "scene"
+label = "Road"
+type = "choice"
+options = ["Bump", "Pothole", "Frequency sweep", "Rough road"]
+default = "Bump"
+
+[[params]]
+name = "speed"
+label = "Speed (km/h)"
+type = "float"
+min = 10.0
+max = 130.0
+default = 50.0
+step = 1.0
+
+[[params]]
+name = "front"
+label = "Front ride frequency (Hz)"
+type = "float"
+min = 0.8
+max = 2.0
+default = 1.1
+step = 0.05
+
+[[params]]
+name = "rear"
+label = "Rear ride frequency (Hz)"
+type = "float"
+min = 0.8
+max = 2.0
+default = 1.3
+step = 0.05
+
+[[params]]
+name = "damping"
+label = "Damping ratio ζ"
+type = "float"
+min = 0.05
+max = 1.0
+default = 0.3
+step = 0.01
+
+[[params]]
+name = "index"
+label = "Dynamic index (I / M a b)"
+type = "float"
+min = 0.6
+max = 1.4
+default = 1.0
+step = 0.05
+
+[[presets]]
+name = "Rear softer (against Olley)"
+values = { front = 1.3, rear = 1.1 }
+
+[[presets]]
+name = "Rough road at 80 km/h"
+values = { scene = "Rough road", speed = 80.0 }
+
+[[presets]]
+name = "Dynamic index 0.7"
+values = { index = 0.7 }
