@@ -1,0 +1,4 @@
+title = "Soft-Body Car"
+description = "A 3D car made only of nodes and beams, about 220 point masses and 1,100 spring-dampers stepped 2,000 times a second, as BeamNG builds its cars: driven over a kerb, off a ramp and into a wall or a pole. On ray wheels with a tyre formula, on beam suspension with wheels of nodes, and on tyres held up by air that can burst. Lower the physics rate and it blows up."
+tags = ["cars", "soft body", "BeamNG", "node-beam"]
+cover = "node-wheels"

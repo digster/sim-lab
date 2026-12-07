@@ -396,3 +396,27 @@ The raycast cars left the circuit at its west end when the scripted driver took 
 ## A fourth-difference problem needs a coarse solve first
 
 Racing Line's minimum-curvature line minimises the sum of squared second differences of the line, a quadratic whose sweeps (projected Gauss-Seidel) took 100,000 to 300,000 rounds to settle, the long, gentle part of the line moving last. An active set with Cholesky cycled when it freed every pinned offset at once, and took hundreds of rounds freeing one at a time. Solving on every 4th station, and every 4th of those, and interpolating each level up as the next one's start, gives the line to 0.1 mm in a fraction of a second (`experiments/racing-line/shared/curvature.ts`).
+
+## Count a step's dissipated work at the mean of the velocities before and after
+
+In semi-implicit Euler a node's kinetic energy changes by exactly F · ½(v₀ + v₁) dt, so damping, friction and outside forces counted at that mean velocity balance the account; counted at the velocity before the step, a node-beam car's drop onto stiff contacts (ω dt = 0.35) overstated the losses by 23%. `NodeBeam` keeps those forces apart (`resist`, `push`) and counts them in `integrate` (`experiments/soft-body-car/shared/nodebeam.ts`); the same car's account then closes to 8 J in a drop and 2 kJ in a whole run with a crash.
+
+## Static friction must cancel the node's other sideways forces too
+
+Coulomb friction that only stops a node's sliding speed each step lets a light node creep under a steady pull by F dt / m every step (about 1 m/s for a 0.35 kg tread node pulled by 1 kN). Applied after every other force is known, the friction should cancel the sliding speed and the sideways force together, up to μN (`collide` in `experiments/soft-body-car/shared/course.ts`, and Crash's ground likewise).
+
+## Air pressure on nodes must be the gradient of p V
+
+A pressured tyre that spread each tread face's p A over its four corners drove itself along at 190 N while rolling freely: that force field is not a gradient, so it does work round a closed path. Pushing each node by p times the gradient of the enclosed volume (here each side's ring area times half the width: ½ p (w/2) (x_k+1 − x_k−1) × a) is conservative, and the free-rolling force became a 2.4% resistance (`air` in `experiments/soft-body-car/shared/wheel.ts`).
+
+## A brake that stops a wheel each step chatters
+
+The node wheels' brake first applied the torque that would stop the tread in one step. The tread is tied to the ground and its light upright, so the torque overshot and the car chattered on the spot, pumping 293 kJ through a car standing still. A damper on the tread's turning relative to its upright, with c dt (1/I_tread + 1/I_upright) = 1, capped at the brake's torque, holds still and stops from 40 km/h in 6.4 m (`brake` in `experiments/soft-body-car/shared/wheel.ts`).
+
+## A ray that starts inside a solid reads its top as the ground
+
+The soft body on ray wheels was thrown 4.5 m up at the wall: once its front had crumpled into the wall, the front struts' rays started inside it and took the wall's top, 1.3 m above the strut, for the road, and the springs and bump stops fired. A ray must ignore a surface above where it starts (`experiments/soft-body-car/ray-wheels/model.ts`).
+
+## An explicit step that is too long can melt a node-beam car instead of exploding it
+
+At 750 steps a second the soft-body cars did not fly apart: the instability pumped in energy, plastic flow burnt it as fast (megajoules a second), and the car shrank into a vibrating heap that never tripped a check on positions. Watch the energy account: a car that creates more than a set amount has blown up (`SoftCar.step` in `experiments/soft-body-car/shared/car.ts`).
