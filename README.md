@@ -205,7 +205,7 @@ Off the Mac, in a Linux container such as a Claude Code cloud session, `scripts/
 scripts/check-cloud.sh
 ```
 
-Seed shaders are compared with reference images (written only on a Mac; compared everywhere). After an intended visual change:
+Seed shaders are compared with reference images (written only on a Mac; compared everywhere). Off the Mac, a few shaders that cannot match Metal on another GPU are compared more loosely or only checked for a non-blank image (`OFF_METAL` in `app/render/tests/seed_shaders.rs`). After an intended visual change:
 
 ```bash
 SIMLAB_UPDATE_REFERENCE=1 cargo test -p simlab-render --test seed_shaders

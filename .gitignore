@@ -17,6 +17,8 @@ build/
 *.log
 playwright-report/
 test-results/
+# Written beside a reference image when a seed shader differs from it
+app/render/tests/reference/*.actual.png
 
 # OS and editor files
 .DS_Store
