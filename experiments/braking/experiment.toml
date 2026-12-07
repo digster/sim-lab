@@ -1,0 +1,4 @@
+title = "Braking and ABS"
+description = "Full pedal from 100 km/h with four ways of working the brakes: none (the wheels lock), a fixed pressure just short of locking, rule-based ABS working from the wheel-speed sensors, and an ideal slip controller. Straight stops on four roads, a split-μ stop, braking and swerving round an obstacle, and repeated stops until the brakes fade."
+tags = ["simulation", "physics", "cars", "control"]
+cover = "abs"

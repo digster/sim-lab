@@ -1,0 +1,4 @@
+title = "Drive Layouts"
+description = "The same car, engine and tyres with different wheels driven: front-wheel drive, rear-wheel drive, all-wheel drive with a centre differential, and all-wheel drive on demand. Launches on dry, wet and snow, a hill start on snow, power and lift-off in a corner, and a lap, with each tyre's load and friction circle."
+tags = ["simulation", "physics", "cars", "drivetrain"]
+cover = "rear-wheel-drive"

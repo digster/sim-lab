@@ -1,0 +1,37 @@
+title = "Raycast with Tyre Model"
+description = "The raycast vehicle with wheels that spin, each tyre's force from its slip through the Magic Formula, driven by an engine and automatic gearbox through the front, rear or all four wheels: wheelspin, locked wheels and slides. W A S D to drive, Space for the handbrake, R to reset."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "../shared/sketch.ts", "../shared/view.ts", "../shared/car.ts", "../shared/terrain.ts", "../shared/math.ts", "../shared/params.ts", "../shared/rays.ts", "../shared/rigid.ts", "../shared/tyre.ts", "../shared/autobox.ts", "../shared/powertrain.ts"]
+tags = ["raycast vehicle", "tyre model", "drivetrain"]
+order = 3
+
+[[params]]
+name = "start"
+label = "Start"
+type = "choice"
+options = ["Lap", "The ramp", "The kerb", "Banked end"]
+default = "Lap"
+
+[[params]]
+name = "rays"
+label = "Wheel contact"
+type = "choice"
+options = ["One ray", "A fan of rays"]
+default = "One ray"
+
+[[params]]
+name = "drive"
+label = "Driven wheels"
+type = "choice"
+options = ["Rear", "Front", "All"]
+default = "Rear"
+
+[[presets]]
+name = "Front-wheel drive"
+values = { drive = "Front" }
+
+[[presets]]
+name = "All-wheel drive over the ramp"
+values = { drive = "All", start = "The ramp" }

@@ -1,0 +1,15 @@
+title = "Dual-Clutch"
+description = "Two gearboxes in one: odd gears on one clutch, even on the other, the next gear already engaged on the idle shaft. A change is one clutch handing over to the other in 0.2 s, with no gap in the drive: the quickest to 100 km/h of the engine-driven cars. W and S to drive."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "../shared/sketch.ts", "../shared/run.ts", "../shared/view.ts", "../shared/vehicle.ts", "../shared/powertrain.ts", "../shared/car.ts", "../shared/tyre.ts"]
+tags = ["dual-clutch gearbox", "preselection"]
+order = 3
+
+[[params]]
+name = "surface"
+label = "Road"
+type = "choice"
+options = ["Dry", "Wet", "Snow", "Ice"]
+default = "Dry"

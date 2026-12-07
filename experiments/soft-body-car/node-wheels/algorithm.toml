@@ -1,0 +1,60 @@
+title = "Beam Suspension and Node Wheels"
+description = "Everything is nodes and beams: wishbones, uprights, tie rods and coilovers, and wheels of 32 tread nodes on spokes that grip the ground only by friction at the nodes. Hit something and the suspension bends: the car pulls to one side after. W A S D to drive, R to rebuild."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "../shared/sketch.ts", "../shared/view.ts", "../shared/car.ts", "../shared/body.ts", "../shared/nodebeam.ts", "../shared/course.ts", "../shared/controls.ts", "../shared/autobox.ts", "../shared/powertrain.ts", "../shared/params.ts", "../shared/corners.ts", "../shared/wheel.ts"]
+tags = ["node-beam", "suspension", "BeamNG"]
+order = 2
+
+[[params]]
+name = "run"
+label = "Run"
+type = "choice"
+options = ["Kerb, ramp and wall", "Into the pole", "Clip the pole", "Free drive"]
+default = "Kerb, ramp and wall"
+
+[[params]]
+name = "drive"
+label = "Driven wheels"
+type = "choice"
+options = ["Rear", "Front", "All"]
+default = "Rear"
+
+[[params]]
+name = "view"
+label = "View"
+type = "choice"
+options = ["Skin", "Beams", "Stress"]
+default = "Skin"
+
+[[params]]
+name = "rate"
+label = "Physics rate"
+type = "choice"
+options = ["2000 Hz", "1000 Hz", "500 Hz", "250 Hz"]
+default = "2000 Hz"
+
+[[params]]
+name = "slow"
+label = "Slow motion (times slower)"
+type = "int"
+min = 1
+max = 20
+default = 1
+
+[[presets]]
+name = "Into the pole"
+values = { run = "Into the pole" }
+
+[[presets]]
+name = "Clip the pole: then it pulls"
+values = { run = "Clip the pole" }
+
+[[presets]]
+name = "The beams, by force"
+values = { view = "Stress", slow = 4 }
+
+[[presets]]
+name = "At 500 Hz: it blows up"
+values = { rate = "500 Hz" }

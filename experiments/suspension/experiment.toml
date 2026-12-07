@@ -1,0 +1,4 @@
+title = "Suspension"
+description = "How springs and dampers carry a car over a road: a quarter car with its two resonances and its frequency response, skyhook damping against a passive damper, a half car that bounces and pitches as the rear wheels meet each bump a wheelbase later, and a full car in 3D with roll, pitch and anti-roll bars."
+tags = ["simulation", "physics", "cars", "vibration"]
+cover = "full-car"

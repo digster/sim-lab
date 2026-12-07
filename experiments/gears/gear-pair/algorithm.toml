@@ -1,0 +1,57 @@
+title = "Gear Pair"
+description = "Two involute spur gears in mesh, drawn true to shape: their teeth touch only along the line of action, so the speed ratio is exact at every angle and the tooth force always points the same way. Torque rises by the ratio, speed falls by it. Drag to turn them by hand."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "../shared/involute.ts"]
+tags = ["involute", "contact ratio", "kinematics"]
+order = 1
+
+[[params]]
+name = "pinion"
+label = "Pinion teeth"
+type = "int"
+min = 8
+max = 40
+default = 17
+
+[[params]]
+name = "gear"
+label = "Gear teeth"
+type = "int"
+min = 12
+max = 100
+default = 40
+
+[[params]]
+name = "pressure"
+label = "Pressure angle (°)"
+type = "choice"
+options = ["14.5", "20", "25"]
+default = "20"
+
+[[params]]
+name = "rpm"
+label = "Input speed (rpm)"
+type = "float"
+min = 100.0
+max = 8000.0
+default = 1500.0
+step = 10.0
+
+[[params]]
+name = "torque"
+label = "Input torque (N m)"
+type = "float"
+min = 10.0
+max = 500.0
+default = 200.0
+step = 5.0
+
+[[presets]]
+name = "Small pinion (undercut)"
+values = { pinion = 10, gear = 40 }
+
+[[presets]]
+name = "Equal gears"
+values = { pinion = 30, gear = 30 }

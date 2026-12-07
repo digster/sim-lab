@@ -1,0 +1,50 @@
+title = "Elastic-Plastic Beams"
+description = "Beams with BeamNG's four numbers: spring, damping, the force at which a beam bends for good, the force at which it breaks. The front crumples at a set force, turning the car's energy into bent metal, so the cabin stops over the length it crushes, its deceleration a fraction of the rigid or springy car's, and it hardly bounces."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "../shared/sketch.ts", "../shared/truss.ts", "../shared/params.ts"]
+tags = ["node-beam", "plasticity", "crumple zone", "BeamNG"]
+order = 3
+
+[[params]]
+name = "speed"
+label = "Speed (km/h)"
+type = "float"
+min = 10.0
+max = 100.0
+default = 56.0
+step = 1.0
+
+[[params]]
+name = "slow"
+label = "Slow motion (times slower)"
+type = "int"
+min = 1
+max = 200
+default = 40
+
+[[params]]
+name = "crumple"
+label = "Crumple zone's yield force (kN)"
+type = "float"
+min = 40.0
+max = 300.0
+default = 130.0
+step = 10.0
+
+[[presets]]
+name = "30 km/h"
+values = { speed = 30.0 }
+
+[[presets]]
+name = "90 km/h: the crumple zone runs out"
+values = { speed = 90.0 }
+
+[[presets]]
+name = "A stiff front (300 kN)"
+values = { crumple = 300.0 }
+
+[[presets]]
+name = "A soft front (60 kN)"
+values = { crumple = 60.0 }

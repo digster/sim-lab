@@ -4,11 +4,11 @@ A Mac desktop lab for trying out algorithms, materials, graphics effects and sim
 
 ## Status
 
-Everything in [the plan](docs/PLAN.md) is built: the three screens; three runtimes, the `shader` runtime on a native Metal surface, native programs in any language (GPU programs sharing the app's surface, CPU programs sending frames, still images, clips played on a loop) and JavaScript or TypeScript sketches in the web view; parameters, pointer and keyboard input; thumbnails; editing with re-run on save and a live view of the experiments folder; search across algorithms; snapshots and video recording; templates for new experiments and algorithms; side-by-side comparison of two algorithms; and a packaged Mac app. Since then: stateful shaders (buffers kept between frames, as ShaderToy's), pan and zoom for 2D shaders, dropdown parameters and presets, files an experiment's algorithms share, pictures (PNG) for shaders to sample, mesh shaders that read simulation buffers, WebGL2 sketches, a library tour that runs every algorithm in the app, and each experiment's own property tests. The library has grown from 7 experiments to 29.
+Everything in [the plan](docs/PLAN.md) is built: the three screens; three runtimes, the `shader` runtime on a native Metal surface, native programs in any language (GPU programs sharing the app's surface, CPU programs sending frames, still images, clips played on a loop) and JavaScript or TypeScript sketches in the web view; parameters, pointer and keyboard input; thumbnails; editing with re-run on save and a live view of the experiments folder; search across algorithms; snapshots and video recording; templates for new experiments and algorithms; side-by-side comparison of two algorithms; and a packaged Mac app. Since then: stateful shaders (buffers kept between frames, as ShaderToy's), pan and zoom for 2D shaders, dropdown parameters and presets, files an experiment's algorithms share, pictures (PNG) for shaders to sample, mesh shaders that read simulation buffers, WebGL2 sketches, a library tour that runs every algorithm in the app, and each experiment's own property tests. The library has grown from 7 experiments to 41.
 
 ## The library
 
-Twenty-nine experiments, 115 algorithms, each with an explainer README (open it in the **About** tab).
+Forty-one experiments, 160 algorithms, each with an explainer README (open it in the **About** tab).
 
 ### Materials and surfaces
 
@@ -66,6 +66,28 @@ Chaos, fractals, surfaces from fields, mazes and paths.
 | [Isosurfaces](experiments/isosurfaces/README.md) | Sphere tracing (GLSL), marching tetrahedra, surface nets, dual contouring (TypeScript, WebGL2); blobs, a machined part with sharp edges, a gyroid |
 | [Maze Generation](experiments/maze-generation/README.md) | Depth-first, Prim, Kruskal, Wilson (uniform), Eller, recursive division; coloured by distance, solved, texture measured |
 | [Grid Pathfinding](experiments/grid-pathfinding/README.md) | Dijkstra, A*, greedy best-first, Jump Point Search |
+
+### Cars
+
+How a car grips, turns, stops, shifts, rides, races and crashes, built up
+from one tyre to a car made of nodes and beams as BeamNG builds its cars.
+All are TypeScript sketches; every one opens already driving (a scripted
+driver, until W A S D take over in the ones you can drive).
+
+| Experiment | Algorithms |
+|------------|------------|
+| [Tyre Models](experiments/tyres/README.md) | Linear tyre, brush model, Magic Formula (Pacejka), LuGre friction; one tyre on a test rig |
+| [Vehicle Handling](experiments/handling/README.md) | Kinematic bicycle, linear bicycle, single-track with Magic Formula tyres, two-track with anti-roll bars; skidpad, lane change, a small circuit |
+| [Braking and ABS](experiments/braking/README.md) | No ABS, threshold braking, rule-based ABS, slip controller; split surfaces, a swerve, brakes that fade |
+| [Gears](experiments/gears/README.md) | Involute gear pair, layshaft gearbox (synchronisers, an H pattern), planetary gear set |
+| [Transmissions](experiments/transmissions/README.md) | Manual (a clutch you work), torque-converter automatic, dual-clutch, CVT, electric with one gear |
+| [Differentials](experiments/differentials/README.md) | Open, locked, limited-slip, torque vectoring; one side on ice, a hairpin |
+| [Drive Layouts](experiments/drive-layouts/README.md) | Front-, rear- and all-wheel drive, all-wheel drive on demand; launches, power in a corner, lift-off, a lap |
+| [Suspension](experiments/suspension/README.md) | Quarter car, skyhook, half car, full car in 3D (WebGL2) |
+| [Game Car Physics](experiments/game-car/README.md) | Arcade, raycast vehicle, raycast with a tyre model and gearbox; a 3D circuit with hills, a ramp, a kerb and a banked end (WebGL2) |
+| [Racing Line](experiments/racing-line/README.md) | Centre line, shortest path, minimum curvature, minimum lap time; drag the track's corners |
+| [Crash and Crumple Zones](experiments/crash/README.md) | Rigid body, elastic beams, elastic-plastic beams (BeamNG's spring, damping, deform and break); into a wall in slow motion |
+| [Soft-Body Car](experiments/soft-body-car/README.md) | A 3D car of nodes and beams at 2,000 steps a second on ray wheels, on beam suspension with node wheels, and on pressure wheels that burst (WebGL2) |
 
 They are written in WGSL, GLSL, Rust, Python, C, JavaScript and TypeScript, across all three runtimes; most are made to be compared side by side (**Compare with…**).
 
@@ -167,7 +189,7 @@ Add `--smoke` to also run the desktop app's smoke check, which opens the real wi
 scripts/check.sh --smoke
 ```
 
-The **library tour** opens every algorithm in the real app, the way a person would, and checks that each one runs, shows a picture and keeps its frame rate: shaders compiled on Metal, sketches in WKWebView, native programs built and drawing (about ten minutes for all 115, more when native programs build for the first time). Each capture lands in `smoke-output/tour/` to look at. Give experiments or `experiment/algorithm` pairs to visit only those; `scripts/check.sh --tour` runs it after the other checks:
+The **library tour** opens every algorithm in the real app, the way a person would, and checks that each one runs, shows a picture and keeps its frame rate: shaders compiled on Metal, sketches in WKWebView, native programs built and drawing (about fifteen minutes for all 160, more when native programs build for the first time). Each capture lands in `smoke-output/tour/` to look at. Give experiments or `experiment/algorithm` pairs to visit only those; `scripts/check.sh --tour` runs it after the other checks:
 
 ```bash
 scripts/tour.sh

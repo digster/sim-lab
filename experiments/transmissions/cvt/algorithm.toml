@@ -1,0 +1,15 @@
+title = "CVT"
+description = "No gears: a belt between two pulleys gives any ratio from 2.4 to 0.4, so at full throttle the engine stays at the speed of its peak power while the car gathers speed, and its force follows the constant-power curve that a gearbox only steps along. W and S to drive."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "../shared/sketch.ts", "../shared/run.ts", "../shared/view.ts", "../shared/vehicle.ts", "../shared/powertrain.ts", "../shared/car.ts", "../shared/tyre.ts"]
+tags = ["CVT", "constant power"]
+order = 4
+
+[[params]]
+name = "surface"
+label = "Road"
+type = "choice"
+options = ["Dry", "Wet", "Snow", "Ice"]
+default = "Dry"

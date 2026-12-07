@@ -1,0 +1,53 @@
+title = "Kinematic Bicycle"
+description = "Geometry only: each wheel rolls exactly where it points, so the car follows the circle its steering draws at any speed. Right at parking speeds; on the skidpad it corners at 2.6 g. The reference the other models' yaw rate is measured against. W A S D to drive."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "../shared/sketch.ts", "../shared/run.ts", "../shared/driver.ts", "../shared/course.ts", "../shared/view.ts", "../shared/vehicle.ts", "../shared/car.ts", "../shared/tyre.ts"]
+tags = ["kinematics", "baseline"]
+order = 1
+
+[[params]]
+name = "manoeuvre"
+label = "Manoeuvre"
+type = "choice"
+options = ["Skidpad", "Step steer", "Lane change", "Sine with dwell", "Lift off in a turn", "Circuit"]
+default = "Skidpad"
+
+[[params]]
+name = "surface"
+label = "Road"
+type = "choice"
+options = ["Dry", "Wet", "Snow", "Ice"]
+default = "Dry"
+
+[[params]]
+name = "speed"
+label = "Test speed (km/h): step steer, lane change, sine"
+type = "float"
+min = 30.0
+max = 160.0
+default = 80.0
+step = 1.0
+
+[[params]]
+name = "stepSteer"
+label = "Step steer angle (°)"
+type = "float"
+min = 0.5
+max = 8.0
+default = 2.0
+step = 0.1
+
+[[params]]
+name = "sineAmplitude"
+label = "Sine with dwell amplitude (°)"
+type = "float"
+min = 2.0
+max = 18.0
+default = 10.0
+step = 0.5
+
+[[presets]]
+name = "Circuit"
+values = { manoeuvre = "Circuit" }

@@ -1,0 +1,88 @@
+title = "Two-Track"
+description = "Four wheels, each with its own load, slip and spin: cornering moves load to the outside wheels, and the anti-roll bars decide which axle takes it, which is how cars are balanced. Ackermann steering and an open rear differential. W A S D to drive, Space for the handbrake."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "../shared/sketch.ts", "../shared/run.ts", "../shared/driver.ts", "../shared/course.ts", "../shared/view.ts", "../shared/vehicle.ts", "../shared/car.ts", "../shared/tyre.ts"]
+tags = ["nonlinear", "weight transfer", "anti-roll bars"]
+order = 4
+
+[[params]]
+name = "manoeuvre"
+label = "Manoeuvre"
+type = "choice"
+options = ["Skidpad", "Step steer", "Lane change", "Sine with dwell", "Lift off in a turn", "Circuit"]
+default = "Skidpad"
+
+[[params]]
+name = "surface"
+label = "Road"
+type = "choice"
+options = ["Dry", "Wet", "Snow", "Ice"]
+default = "Dry"
+
+[[params]]
+name = "speed"
+label = "Test speed (km/h): step steer, lane change, sine"
+type = "float"
+min = 30.0
+max = 160.0
+default = 80.0
+step = 1.0
+
+[[params]]
+name = "stepSteer"
+label = "Step steer angle (°)"
+type = "float"
+min = 0.5
+max = 8.0
+default = 2.0
+step = 0.1
+
+[[params]]
+name = "sineAmplitude"
+label = "Sine with dwell amplitude (°)"
+type = "float"
+min = 2.0
+max = 18.0
+default = 10.0
+step = 0.5
+
+[[params]]
+name = "frontStiffness"
+label = "Front tyre stiffness factor"
+type = "float"
+min = 0.4
+max = 1.4
+default = 0.7
+step = 0.05
+
+[[params]]
+name = "rearStiffness"
+label = "Rear tyre stiffness factor"
+type = "float"
+min = 0.4
+max = 1.4
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "rollFront"
+label = "Front share of roll stiffness"
+type = "float"
+min = 0.2
+max = 0.85
+default = 0.6
+step = 0.01
+
+[[presets]]
+name = "Stiff front bar (understeer)"
+values = { rollFront = 0.8 }
+
+[[presets]]
+name = "Stiff rear bar (oversteer)"
+values = { rollFront = 0.3 }
+
+[[presets]]
+name = "Circuit"
+values = { manoeuvre = "Circuit" }

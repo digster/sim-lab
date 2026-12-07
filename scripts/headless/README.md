@@ -32,7 +32,19 @@ SIMLAB_E2E_CHROMIUM=/opt/pw-browsers/chromium node scripts/headless/sketch.mjs g
 
 `sketch.mjs` takes `<experiment>/<algorithm> <out.png> [seconds] [WxH] [params JSON] [drag x0,y0,x1,y1]`;
 without `SIMLAB_E2E_CHROMIUM` it uses the installed Chrome, as the
-end-to-end tests do. `serve_lab.mjs` needs Node 22.13 or newer (it strips
+end-to-end tests do. Two options drive and picture a sketch over time:
+
+- `--keys KeyW@0.5-3,Space@4` holds each physical key (the `code` the app
+  sends: `KeyW`, `ArrowLeft`, `Space`, `Digit2`) from 0.5 to 3 seconds after
+  the start, or taps it at 4 s. The worker gets them as it gets the app's,
+  so `lab.keys` and the sketch's `key` callback both see them.
+- `--shots 1,2.5` also captures the canvas at those times, as
+  `<out>-1s.png` and `<out>-2.5s.png` beside `<out.png>`.
+
+```bash
+# Fluid Simulation's SPH with the left arrow held: the water sloshes left
+SIMLAB_E2E_CHROMIUM=/opt/pw-browsers/chromium node scripts/headless/sketch.mjs fluid-simulation/sph /tmp/sph.png 3 800x500 '{}' --keys ArrowLeft@0.5-3 --shots 0.4
+``` `serve_lab.mjs` needs Node 22.13 or newer (it strips
 TypeScript with `node:module`'s `stripTypeScriptTypes`, which, unlike the
 app's oxc, rejects enums and parameter properties: sketches here avoid
 them).

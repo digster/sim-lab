@@ -1,0 +1,55 @@
+title = "Rule-Based ABS"
+description = "Anti-lock brakes as production systems work: from the wheel-speed sensors (and an accelerometer) it estimates each wheel's slip and cycles each brake through build, hold and release several times a second, round the peak of the tyre's grip. The car stops short and still steers. W A S D to drive, S to brake."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "../shared/brakes.ts", "../shared/sketch.ts", "../shared/scenes.ts", "../shared/world.ts", "../shared/fourwheel.ts", "../shared/autobox.ts", "../shared/powertrain.ts", "../shared/car.ts", "../shared/tyre.ts"]
+tags = ["ABS", "anti-lock brakes", "control"]
+order = 3
+
+[[params]]
+name = "scene"
+label = "Scene"
+type = "choice"
+options = ["Straight stop", "Split-μ stop", "Brake and swerve", "Repeated stops"]
+default = "Straight stop"
+
+[[params]]
+name = "surface"
+label = "Road (all but split-μ)"
+type = "choice"
+options = ["Dry", "Wet", "Snow", "Ice"]
+default = "Dry"
+
+[[params]]
+name = "threshold"
+label = "Slip that releases a brake (%)"
+type = "float"
+min = 5.0
+max = 50.0
+default = 20.0
+step = 1.0
+
+[[presets]]
+name = "Straight stop on a wet road"
+values = { surface = "Wet" }
+
+[[presets]]
+name = "Split-μ stop"
+values = { scene = "Split-μ stop" }
+
+[[presets]]
+name = "Brake and swerve"
+values = { scene = "Brake and swerve" }
+
+[[presets]]
+name = "Brake and swerve, wet"
+values = { scene = "Brake and swerve", surface = "Wet" }
+
+[[presets]]
+name = "Repeated stops (brake fade)"
+values = { scene = "Repeated stops" }
+
+[[presets]]
+name = "Tuned for snow (30% slip)"
+values = { threshold = 30.0, surface = "Snow" }

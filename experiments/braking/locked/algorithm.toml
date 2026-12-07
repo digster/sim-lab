@@ -1,0 +1,42 @@
+title = "No ABS"
+description = "Each brake gets what the pedal asks, so full pedal locks the wheels: the tyres slide, grip a little less, and have nothing left for steering. The car goes where it was pointing, round an obstacle or not. W A S D to drive, S to brake."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "../shared/brakes.ts", "../shared/sketch.ts", "../shared/scenes.ts", "../shared/world.ts", "../shared/fourwheel.ts", "../shared/autobox.ts", "../shared/powertrain.ts", "../shared/car.ts", "../shared/tyre.ts"]
+tags = ["locked wheels", "skid"]
+order = 1
+
+[[params]]
+name = "scene"
+label = "Scene"
+type = "choice"
+options = ["Straight stop", "Split-μ stop", "Brake and swerve", "Repeated stops"]
+default = "Straight stop"
+
+[[params]]
+name = "surface"
+label = "Road (all but split-μ)"
+type = "choice"
+options = ["Dry", "Wet", "Snow", "Ice"]
+default = "Dry"
+
+[[presets]]
+name = "Straight stop on a wet road"
+values = { surface = "Wet" }
+
+[[presets]]
+name = "Split-μ stop"
+values = { scene = "Split-μ stop" }
+
+[[presets]]
+name = "Brake and swerve"
+values = { scene = "Brake and swerve" }
+
+[[presets]]
+name = "Brake and swerve, wet"
+values = { scene = "Brake and swerve", surface = "Wet" }
+
+[[presets]]
+name = "Repeated stops (brake fade)"
+values = { scene = "Repeated stops" }

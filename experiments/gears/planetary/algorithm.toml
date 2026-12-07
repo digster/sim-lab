@@ -1,0 +1,65 @@
+title = "Planetary Gear Set"
+description = "Sun, planets on a carrier, and a ring with internal teeth: hold one member and drive another for a reduction, an overdrive or reverse; lock two for direct drive; or drive two at once, as a hybrid's power split does. Willis's equation ties the speeds, and the lever analogy shows it as a straight line."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "../shared/involute.ts"]
+tags = ["planetary gears", "epicyclic", "lever analogy"]
+order = 3
+
+[[params]]
+name = "arrangement"
+label = "Arrangement"
+type = "choice"
+options = [
+  "Sun in, ring held, carrier out",
+  "Carrier in, ring held, sun out",
+  "Ring in, sun held, carrier out",
+  "Carrier in, sun held, ring out",
+  "Sun in, carrier held, ring out",
+  "Sun and ring locked: direct drive",
+  "Power split: engine on carrier, generator on sun",
+]
+default = "Sun in, ring held, carrier out"
+
+[[params]]
+name = "sun"
+label = "Sun teeth (ring 72)"
+type = "choice"
+options = ["18", "24", "30", "36"]
+default = "30"
+
+[[params]]
+name = "rpm"
+label = "Input speed (rpm)"
+type = "float"
+min = 0.0
+max = 6000.0
+default = 1500.0
+step = 10.0
+
+[[params]]
+name = "torque"
+label = "Input torque (N m)"
+type = "float"
+min = 0.0
+max = 400.0
+default = 150.0
+step = 5.0
+
+[[params]]
+name = "generator"
+label = "Generator speed, power split (rpm)"
+type = "float"
+min = -6000.0
+max = 6000.0
+default = 2000.0
+step = 50.0
+
+[[presets]]
+name = "Reverse"
+values = { arrangement = "Sun in, carrier held, ring out" }
+
+[[presets]]
+name = "Hybrid: car stopped, engine charging"
+values = { arrangement = "Power split: engine on carrier, generator on sun", rpm = 1200.0, generator = 4080.0 }

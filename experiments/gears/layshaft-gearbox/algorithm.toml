@@ -1,0 +1,18 @@
+title = "Layshaft Gearbox"
+description = "A five-speed manual gearbox cut open: the layshaft always turning with the engine, every gear always in mesh, and a synchroniser that matches speeds before its sleeve locks a gear to the output shaft. The power path lights up; reverse goes through an idler. Press 1–5, R, N and C (clutch), or click the gate; without synchromesh, double-declutch or grind."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "driver.ts"]
+tags = ["manual gearbox", "synchromesh", "power flow"]
+order = 2
+
+[[params]]
+name = "synchromesh"
+label = "Synchromesh"
+type = "bool"
+default = true
+
+[[presets]]
+name = "Crash gearbox (double-declutch)"
+values = { synchromesh = false }

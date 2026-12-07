@@ -324,3 +324,99 @@ The output pane reported its rectangle only on size changes, window resizes and 
 ## Compare a measured layout until it settles
 
 The end-to-end test "reports the pane rectangle in CSS pixels" failed once with x off by 133 px. That is exactly how far the pane moves when the experiment's rail (240 px, beside a code pane and output in a 1 : 1.25 split) arrives with its data: 240 × (1 − 1/2.25) = 133.3. The test measured the pane's box once, before the rail appeared, while the app had reported the settled rectangle. Layout checks should poll until the two agree (`paneMismatch` in `app/ui/e2e/support.ts`), not compare one early measurement.
+
+## A timer restarted every step never runs out
+
+Transmissions' automatic gearboxes call `engine.start()` every step while the engine is stalled, and `start()` set the starter's half-second timer each time, so the starter never finished: its 80 N m kept turning the engine, and through a creeping clutch it drove the car to 58 km/h with the throttle shut. An action that runs for a while must ignore being asked again while it runs (`Engine.start` only arms the timer when it is not already counting).
+
+## Snapping two spinning bodies together must keep their momentum
+
+The clutch solver (`couple` in `experiments/transmissions/shared/powertrain.ts`) treats a coupling that is nearly locked as rigid. It first set the engine's speed to the driven side's, throwing away the last bit of slip; an engagement then lost momentum (0.08 of 72 kg m²/s in the test). Join the bodies at the speed that keeps their momentum, (J_b ω_b + J_a r ω_a) / (J_b + J_a r²), and count the lost kinetic energy as heat; the test now checks the heat against ½ I1 I2 / (I1 + I2) Δω².
+
+## A damper on a contact must not push past friction
+
+`TyreSlip` (the shared tyre's slip lag) adds damping near rest so a parked car does not bounce. A wheel spinning up from rest changes its slip fast, and the damper alone pushed 14 kN through tyres that can grip 9.8: the launch was faster than grip allows. Cap the total force at friction.
+
+## Locking a clutch onto spinning wheels
+
+A scripted launch that lets the clutch up on a timetable locked it while the wheels were spinning (21.7 km/h at the rim, 5.6 on the road); the engine's inertia, now part of the wheels', then carried them past the road speed and the tyres dragged the car back. A launch must watch wheel slip as a driver does (hold the clutch while the wheels slip), and end only when the clutch is locked with the wheels gripping.
+
+## A car balanced neutral at the limit spins when braked into a corner
+
+Vehicle Handling's first reference car had both axles equally close to their grip at the limit; braking into a corner moves load forwards, so the rear lost grip first and the scripted driver spun at the first corner. Road cars are built to understeer with a margin (here 72% of the braking on the front, 10% more grip at the rear), and a speed plan should brake before the corner (a friction ellipse), not in it.
+
+## A spin can pass a yaw-rate test
+
+The sine-with-dwell measure is the yaw rate one second after the steering ends, as a share of its peak. A car that spins all the way round can be turning slowly again by then and read as stable (11% at 12° in Vehicle Handling). Check the largest sideslip too.
+
+## A fast traction control chases the converter round a limit cycle
+
+Drive Layouts' first traction control cut the throttle fast while a wheel spun and gave it back fast once it gripped. Through a torque converter the drive lags the throttle (the engine has to change speed first), so the two swung round each other every 0.6 s and the launch on snow lost 6 to 8% of what the tyres could give. A slow integrator that finds the steady throttle, with a proportional cut only on slip past the peak, keeps 97 to 99% (`Layout.control` in `experiments/drive-layouts/shared/layout.ts`; the test compares each launch with its closed form).
+
+## A tyre driven at its peak slip has no grip left sideways
+
+With the combined-slip tyre the force points along the slip, so a driven wheel held at the slip of peak grip (31% on snow) gives almost no side force for a small slip angle. The rear-driven car fishtailed and spun on a straight under traction control, whatever its target. A scripted driver must squeeze the throttle as the road allows (Drive Layouts' circuit: none past 60% of the grip used for turning, at most 1.2 × μ of it); real cars add stability control.
+
+## Joining two shafts after the brakes have acted undoes the brakes
+
+The on-demand coupling first snapped the front and rear axles to the solver's joined speed after each axle's wheels had been braked; the solver knew nothing of the brakes, so every locked step put back the speed they had taken off, and the car took 45 s to stop. Join before the brakes act, or (as real couplings do under braking) open the clutch.
+
+## A search window must judge a segment by its whole span
+
+`Path.nearest` in the drivetrain experiments' `world.ts` only searched segments that started within 40 m of the last answer. A straight road drawn as one long segment starts far behind the car after 40 m, so the search found nothing better than the road's first point, and pure pursuit steered at a point behind the car: on the Braking split-μ stop the driver held 1.3° of lock while the car spun. Skip a segment only when all of it is out of range (`s[i + 1] < hint − 40` or `s[i] > hint + 40`). Long straights that had passed their tests hid it, because steering at nothing on a straight looks like holding the wheel still.
+
+## A locked wheel does not decelerate
+
+The rule-based ABS first ended a release once the wheel stopped slowing faster than the car. A wheel that has locked has stopped slowing altogether, so it passed, and the brake was held with the wheel locked for the rest of the stop. End a release when the wheel spins back up (its rim accelerating), not when its deceleration eases.
+
+## An ABS speed estimate from the wheels collapses when they all slip
+
+The estimate is the fastest wheel's speed, allowed to fall at some rate between samples. On ice every wheel slips at once and spins back up only partly between releases, so with a fixed 1.3 g fall the estimate dropped to 9 km/h with the car at 90, the ABS switched off and the wheels locked; learning the slope from the wheels' recoveries learnt the same error. Bounding the fall by a longitudinal accelerometer (as cars with stability control carry) fixed it (`experiments/braking/abs/model.ts`).
+
+## An input held still through a Runge-Kutta step lags it by half a step
+
+The quarter car first took the road's height at the end of each 0.5 ms step and held it through all four Runge-Kutta stages. The body's acceleration matched the transfer function to 0.1%, but the tyre's load, kt (zu − zr), is a small difference of two nearly equal heights at low frequency, and the half-step lag in zr put it 2.6% low at 3 Hz. Pass the input at the step's end and interpolate from the last one across the stages (start, middle, middle, end): `QuarterCar.step` in `experiments/suspension/shared/quarter.ts`, and the half and full cars likewise.
+
+## Rotation and spin integrated apart drift; together they do not
+
+`Body.step` in Game Car Physics first advanced the angular velocity by Euler's equations (RK4 in the body's axes) and then turned the orientation by the step's mean angular velocity. A box tumbling near its middle axis (which flips over and back) drifted 2.3% in energy over 10 s at 1 ms. Integrating the orientation and the body-frame spin as one state with RK4 (q̇ = ½ q ω, I ω̇ = τ − ω × I ω) keeps energy and angular momentum to 1e-12 (`experiments/game-car/shared/rigid.ts`).
+
+## A car placed on the ground needs the ground's tilt under all four wheels
+
+Resetting a car with the ground's normal at one point put it on its roof when that point was a kerb's edge (a finite difference across a step is not a normal), and a car placed level on a slope starts with its uphill wheels deep in the ground and is fired off. Take the plane through the four wheels' ground heights (`footprint` in `experiments/game-car/shared/terrain.ts`, the arcade car's tilt likewise).
+
+## XPBD friction on a light wheel jointed to a heavy body
+
+In Game Car Physics' unfinished XPBD car (`experiments/game-car/xpbd-attempt/`), static friction judged against the 40 kg wheel's own push almost never limited, because the joint keeps dragging the wheel with the 1240 kg chassis behind it: the car cornered at 1.9 g on μ = 1 and rolled. Adding the pushes over passes inflates the normal pushes too; spending the friction budget in both the position and the velocity pass doubles it. A budget from the wheels' loads, shared by both passes, gave the right friction limit, but on the circuit the wheels rode millimetres above the falling road (the push out of the ground leaves a separating speed) and lost grip. Its README lists what was tried.
+
+## A scripted driver at the limit hides whether a car model is wrong
+
+The raycast cars left the circuit at its west end when the scripted driver took the bends at 0.7 g and braked late; at 0.55 g, braking 35 m out, every car lapped within 0.9 m of the line. Before blaming a vehicle model, give the script margin and see whether the fault follows the car or the driver.
+
+## A fourth-difference problem needs a coarse solve first
+
+Racing Line's minimum-curvature line minimises the sum of squared second differences of the line, a quadratic whose sweeps (projected Gauss-Seidel) took 100,000 to 300,000 rounds to settle, the long, gentle part of the line moving last. An active set with Cholesky cycled when it freed every pinned offset at once, and took hundreds of rounds freeing one at a time. Solving on every 4th station, and every 4th of those, and interpolating each level up as the next one's start, gives the line to 0.1 mm in a fraction of a second (`experiments/racing-line/shared/curvature.ts`).
+
+## Count a step's dissipated work at the mean of the velocities before and after
+
+In semi-implicit Euler a node's kinetic energy changes by exactly F · ½(v₀ + v₁) dt, so damping, friction and outside forces counted at that mean velocity balance the account; counted at the velocity before the step, a node-beam car's drop onto stiff contacts (ω dt = 0.35) overstated the losses by 23%. `NodeBeam` keeps those forces apart (`resist`, `push`) and counts them in `integrate` (`experiments/soft-body-car/shared/nodebeam.ts`); the same car's account then closes to 8 J in a drop and 2 kJ in a whole run with a crash.
+
+## Static friction must cancel the node's other sideways forces too
+
+Coulomb friction that only stops a node's sliding speed each step lets a light node creep under a steady pull by F dt / m every step (about 1 m/s for a 0.35 kg tread node pulled by 1 kN). Applied after every other force is known, the friction should cancel the sliding speed and the sideways force together, up to μN (`collide` in `experiments/soft-body-car/shared/course.ts`, and Crash's ground likewise).
+
+## Air pressure on nodes must be the gradient of p V
+
+A pressured tyre that spread each tread face's p A over its four corners drove itself along at 190 N while rolling freely: that force field is not a gradient, so it does work round a closed path. Pushing each node by p times the gradient of the enclosed volume (here each side's ring area times half the width: ½ p (w/2) (x_k+1 − x_k−1) × a) is conservative, and the free-rolling force became a 2.4% resistance (`air` in `experiments/soft-body-car/shared/wheel.ts`).
+
+## A brake that stops a wheel each step chatters
+
+The node wheels' brake first applied the torque that would stop the tread in one step. The tread is tied to the ground and its light upright, so the torque overshot and the car chattered on the spot, pumping 293 kJ through a car standing still. A damper on the tread's turning relative to its upright, with c dt (1/I_tread + 1/I_upright) = 1, capped at the brake's torque, holds still and stops from 40 km/h in 6.4 m (`brake` in `experiments/soft-body-car/shared/wheel.ts`).
+
+## A ray that starts inside a solid reads its top as the ground
+
+The soft body on ray wheels was thrown 4.5 m up at the wall: once its front had crumpled into the wall, the front struts' rays started inside it and took the wall's top, 1.3 m above the strut, for the road, and the springs and bump stops fired. A ray must ignore a surface above where it starts (`experiments/soft-body-car/ray-wheels/model.ts`).
+
+## An explicit step that is too long can melt a node-beam car instead of exploding it
+
+At 750 steps a second the soft-body cars did not fly apart: the instability pumped in energy, plastic flow burnt it as fast (megajoules a second), and the car shrank into a vibrating heap that never tripped a check on positions. Watch the energy account: a car that creates more than a set amount has blown up (`SoftCar.step` in `experiments/soft-body-car/shared/car.ts`).

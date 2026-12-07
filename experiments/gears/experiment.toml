@@ -1,0 +1,4 @@
+title = "Gears"
+description = "How gears trade speed for torque, drawn true to shape: a pair of involute spur gears and the line their teeth touch along, a five-speed manual gearbox cut open with its synchromesh and H-pattern lever, and a planetary gear set, the heart of automatic gearboxes and hybrid drives."
+tags = ["physics", "cars", "mechanisms", "gears"]
+cover = "layshaft-gearbox"

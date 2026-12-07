@@ -1,0 +1,61 @@
+title = "Limited-Slip"
+description = "An open differential with clutch plates between its sides, pressed by a preload and by the torque going through: when one wheel spins, the clutches pass torque to its partner, up to the locking share of the input. Most of a locked differential's traction, little of its scrub. W A S D to drive."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "../shared/rear.ts", "../shared/sketch.ts", "../shared/scenes.ts", "../shared/world.ts", "../shared/fourwheel.ts", "../shared/autobox.ts", "../shared/powertrain.ts", "../shared/car.ts", "../shared/tyre.ts"]
+tags = ["limited-slip differential", "Salisbury", "friction"]
+order = 3
+
+[[params]]
+name = "scene"
+label = "Scene"
+type = "choice"
+options = ["Split-μ launch", "Tight turn", "Hairpin exit"]
+default = "Split-μ launch"
+
+[[params]]
+name = "throttle"
+label = "Scripted throttle (%)"
+type = "float"
+min = 10.0
+max = 100.0
+default = 35.0
+step = 1.0
+
+[[params]]
+name = "surface"
+label = "Road (tight turn, hairpin)"
+type = "choice"
+options = ["Dry", "Wet", "Snow", "Ice"]
+default = "Dry"
+
+[[params]]
+name = "preload"
+label = "Preload (N m)"
+type = "float"
+min = 0.0
+max = 300.0
+default = 60.0
+step = 5.0
+
+[[params]]
+name = "locking"
+label = "Locking (% of the input torque)"
+type = "float"
+min = 0.0
+max = 100.0
+default = 40.0
+step = 1.0
+
+[[presets]]
+name = "Tight turn"
+values = { scene = "Tight turn" }
+
+[[presets]]
+name = "Hairpin exit, half throttle"
+values = { scene = "Hairpin exit", throttle = 50.0 }
+
+[[presets]]
+name = "Nearly locked (90%)"
+values = { locking = 90.0, preload = 200.0 }

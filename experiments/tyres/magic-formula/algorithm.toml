@@ -1,0 +1,102 @@
+title = "Magic Formula"
+description = "Pacejka's empirical curve, D sin(C atan(Bs − E(Bs − atan Bs))): four coefficients that fit measured tyres, with load sensitivity and combined slip. Move the coefficients to see what each one does, or compare it with the brush model's shape. Press on the plot to hold a slip."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "../shared/rig.ts", "../shared/brush.ts", "../shared/tyre.ts"]
+tags = ["Magic Formula", "empirical", "fitted model"]
+order = 3
+
+[[params]]
+name = "sweep"
+label = "Sweep"
+type = "choice"
+options = ["Slip angle", "Slip ratio", "Combined", "Hold"]
+default = "Slip angle"
+
+[[params]]
+name = "load"
+label = "Load (N)"
+type = "float"
+min = 1000.0
+max = 8000.0
+default = 4000.0
+step = 100.0
+
+[[params]]
+name = "surface"
+label = "Road"
+type = "choice"
+options = ["Dry", "Wet", "Snow", "Ice"]
+default = "Dry"
+
+[[params]]
+name = "slipRatio"
+label = "Slip ratio while combining"
+type = "float"
+min = -0.5
+max = 0.5
+default = 0.1
+step = 0.01
+
+[[params]]
+name = "b"
+label = "B, stiffness factor"
+type = "float"
+min = 2.0
+max = 25.0
+default = 10.0
+step = 0.1
+
+[[params]]
+name = "c"
+label = "C, shape factor"
+type = "float"
+min = 1.0
+max = 2.5
+default = 1.9
+step = 0.01
+
+[[params]]
+name = "e"
+label = "E, curvature factor"
+type = "float"
+min = -3.0
+max = 1.0
+default = 0.97
+step = 0.01
+
+[[params]]
+name = "sensitivity"
+label = "Load sensitivity"
+type = "float"
+min = 0.0
+max = 0.4
+default = 0.15
+step = 0.01
+
+[[params]]
+name = "showBrush"
+label = "Show the brush model"
+type = "bool"
+default = false
+
+[[presets]]
+name = "Dry tarmac"
+values = { surface = "Dry", b = 10.0, c = 1.9, e = 0.97 }
+
+[[presets]]
+name = "Wet tarmac"
+values = { surface = "Wet", b = 12.0, c = 2.3, e = 1.0 }
+
+[[presets]]
+name = "Snow"
+values = { surface = "Snow", b = 5.0, c = 2.0, e = 1.0 }
+
+[[presets]]
+name = "Ice"
+values = { surface = "Ice", b = 4.0, c = 2.0, e = 1.0 }
+
+[[presets]]
+name = "The brush model's shape (fitted)"
+values = { surface = "Dry", b = 10.9, c = 1.74, e = 1.0, showBrush = true }

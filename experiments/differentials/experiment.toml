@@ -1,0 +1,4 @@
+title = "Differentials"
+description = "How the driven axle shares its torque between two wheels that need to turn at different speeds: open (equal torque, so a wheel on ice starves its partner), locked (equal speed, so it scrubs in a tight turn), limited-slip (clutches in between) and torque vectoring (a controller that steers with the split). A split-μ launch, a tight turn and a hairpin exit."
+tags = ["simulation", "physics", "cars", "drivetrain"]
+cover = "limited-slip"

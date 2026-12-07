@@ -1,0 +1,75 @@
+title = "All-Wheel Drive on Demand"
+description = "Front-wheel drive with a clutch in the shaft to the rear axle, pressed by a pump that only works when the front wheels turn faster than the rear: the rear joins in once the front slips, a moment late. As most crossovers have it. W A S D to drive."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "../shared/layout.ts", "../shared/sketch.ts", "../shared/scenes.ts", "../shared/world.ts", "../shared/fourwheel.ts", "../shared/autobox.ts", "../shared/powertrain.ts", "../shared/car.ts", "../shared/tyre.ts"]
+tags = ["all-wheel drive", "Haldex coupling", "on demand"]
+order = 4
+
+[[params]]
+name = "scene"
+label = "Scene"
+type = "choice"
+options = ["Launch", "Hill start on snow", "Power in a corner", "Lift-off in a corner", "Circuit"]
+default = "Launch"
+
+[[params]]
+name = "surface"
+label = "Road (all but the hill)"
+type = "choice"
+options = ["Dry", "Wet", "Snow", "Ice"]
+default = "Dry"
+
+[[params]]
+name = "traction"
+label = "Traction control"
+type = "bool"
+default = true
+
+[[params]]
+name = "weight"
+label = "Weight on the front (%)"
+type = "float"
+min = 35.0
+max = 70.0
+default = 52.0
+step = 1.0
+
+[[params]]
+name = "reaction"
+label = "Coupling reaction (s)"
+type = "float"
+min = 0.05
+max = 1.5
+default = 0.3
+step = 0.05
+
+[[params]]
+name = "most"
+label = "Most to the rear (N m)"
+type = "float"
+min = 200.0
+max = 3000.0
+default = 1500.0
+step = 50.0
+
+[[presets]]
+name = "Launch on snow"
+values = { surface = "Snow" }
+
+[[presets]]
+name = "Hill start on snow"
+values = { scene = "Hill start on snow" }
+
+[[presets]]
+name = "Power in a wet corner, no traction control"
+values = { scene = "Power in a corner", surface = "Wet", traction = false }
+
+[[presets]]
+name = "Circuit on snow"
+values = { scene = "Circuit", surface = "Snow" }
+
+[[presets]]
+name = "Slow coupling (0.8 s)"
+values = { reaction = 0.8 }

@@ -1,0 +1,75 @@
+title = "Linear Bicycle"
+description = "One wheel per axle, each with a linear tyre: the classic model of understeer, yaw response and stability. Its understeer gradient sets how the car answers the steering at speed; an oversteering car spins above its critical speed. No limit to its grip. W A S D to drive."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "../shared/sketch.ts", "../shared/run.ts", "../shared/driver.ts", "../shared/course.ts", "../shared/view.ts", "../shared/vehicle.ts", "../shared/car.ts", "../shared/tyre.ts"]
+tags = ["understeer", "stability", "linear model"]
+order = 2
+
+[[params]]
+name = "manoeuvre"
+label = "Manoeuvre"
+type = "choice"
+options = ["Skidpad", "Step steer", "Lane change", "Sine with dwell", "Lift off in a turn", "Circuit"]
+default = "Skidpad"
+
+[[params]]
+name = "surface"
+label = "Road"
+type = "choice"
+options = ["Dry", "Wet", "Snow", "Ice"]
+default = "Dry"
+
+[[params]]
+name = "speed"
+label = "Test speed (km/h): step steer, lane change, sine"
+type = "float"
+min = 30.0
+max = 160.0
+default = 80.0
+step = 1.0
+
+[[params]]
+name = "stepSteer"
+label = "Step steer angle (°)"
+type = "float"
+min = 0.5
+max = 8.0
+default = 2.0
+step = 0.1
+
+[[params]]
+name = "sineAmplitude"
+label = "Sine with dwell amplitude (°)"
+type = "float"
+min = 2.0
+max = 18.0
+default = 10.0
+step = 0.5
+
+[[params]]
+name = "frontStiffness"
+label = "Front tyre stiffness factor"
+type = "float"
+min = 0.4
+max = 1.4
+default = 0.7
+step = 0.05
+
+[[params]]
+name = "rearStiffness"
+label = "Rear tyre stiffness factor"
+type = "float"
+min = 0.4
+max = 1.4
+default = 1.0
+step = 0.05
+
+[[presets]]
+name = "Oversteering car (unstable above 113 km/h)"
+values = { frontStiffness = 1.0, rearStiffness = 0.6, manoeuvre = "Step steer", speed = 125.0, stepSteer = 0.5 }
+
+[[presets]]
+name = "Neutral steer"
+values = { frontStiffness = 1.11, rearStiffness = 1.0 }

@@ -1,0 +1,29 @@
+title = "Elastic Beams"
+description = "The car as nodes joined by spring-damper beams that never give: it squashes against the wall, stores its energy in the beams and springs back off at most of the speed it arrived with, its cabin shaken far harder than a crumpling car's. Beams coloured by force."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "../shared/sketch.ts", "../shared/truss.ts", "../shared/params.ts"]
+tags = ["mass-spring", "node-beam", "elastic"]
+order = 2
+
+[[params]]
+name = "speed"
+label = "Speed (km/h)"
+type = "float"
+min = 10.0
+max = 100.0
+default = 56.0
+step = 1.0
+
+[[params]]
+name = "slow"
+label = "Slow motion (times slower)"
+type = "int"
+min = 1
+max = 200
+default = 40
+
+[[presets]]
+name = "30 km/h"
+values = { speed = 30.0 }

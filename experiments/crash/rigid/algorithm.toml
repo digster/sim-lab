@@ -1,0 +1,42 @@
+title = "Rigid Body"
+description = "The car as one rigid body, as game engines treat a car: it meets the wall with one impulse that reverses its speed, scaled by a coefficient of restitution. Nothing bends, the energy the bounce does not return simply vanishes, and the deceleration is all in one step: unbounded in principle."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "../shared/sketch.ts", "../shared/truss.ts", "../shared/params.ts"]
+tags = ["rigid body", "impulse", "restitution"]
+order = 1
+
+[[params]]
+name = "speed"
+label = "Speed (km/h)"
+type = "float"
+min = 10.0
+max = 100.0
+default = 56.0
+step = 1.0
+
+[[params]]
+name = "slow"
+label = "Slow motion (times slower)"
+type = "int"
+min = 1
+max = 200
+default = 40
+
+[[params]]
+name = "restitution"
+label = "Restitution e"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.2
+step = 0.05
+
+[[presets]]
+name = "No bounce (e = 0)"
+values = { restitution = 0.0 }
+
+[[presets]]
+name = "A perfect bounce (e = 1)"
+values = { restitution = 1.0 }
