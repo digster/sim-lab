@@ -6,8 +6,9 @@ racing games build on the same rays.
 
 ## The idea
 
-The body and its four rays are the [raycast vehicle](../raycast/README.md)'s.
-What changes is the contact:
+The body and its four rays are the [raycast vehicle](../raycast/README.md)'s,
+and so is the hull that keeps the body itself out of the ground when it
+rolls over. What changes is the contact:
 
 - each wheel **spins**, with its own inertia (and its share of the drive
   train's): the drive turns it, the brakes slow it, and the tyre's force
@@ -34,7 +35,8 @@ the tyre (`TyreSlip` in [`../shared/tyre.ts`](../shared/tyre.ts)) its force
 from the slips, applied to the body at the contact; the wheel's spin then
 moves under its drive share, the tyre's torque and the brakes. The gearbox
 ([`../shared/autobox.ts`](../shared/autobox.ts)) turns at the driven wheels'
-average speed.
+average speed. The hull ([`../shared/hull.ts`](../shared/hull.ts)) acts
+after the forces, as in the raycast vehicle.
 
 ## Parameters
 
@@ -51,15 +53,17 @@ average speed.
 - **Full brakes** (S): the wheels lock and the tyres slide.
 - **The handbrake** (Space) in a corner: the rear wheels lock and the tail
   comes round.
-- On the scripted lap: 29.3 s, within 0.6 m of the line, the same with any
+- On the scripted lap: 29.4 s, within 0.6 m of the line, the same with any
   driven wheels (the driver never asks for more grip than the tyres have);
-  15 ms a simulated second.
+  15 ms a simulated second (the hull adds about a tenth).
 
 ## Limits
 
 - The tyre's load comes from its ray's spring; the wheel has no vertical
   mass of its own, so it cannot hop.
 - One surface (dry tarmac).
+- The hull's limits are the raycast vehicle's: sixteen points, and a
+  height field with no faces on its sheer steps.
 
 ## References
 

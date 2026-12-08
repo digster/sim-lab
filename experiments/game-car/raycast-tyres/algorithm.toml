@@ -3,7 +3,7 @@ description = "The raycast vehicle with wheels that spin, each tyre's force from
 language = "typescript"
 runtime = "web"
 output = "canvas"
-files = ["main.ts", "model.ts", "../shared/sketch.ts", "../shared/view.ts", "../shared/car.ts", "../shared/terrain.ts", "../shared/math.ts", "../shared/params.ts", "../shared/rays.ts", "../shared/rigid.ts", "../shared/tyre.ts", "../shared/autobox.ts", "../shared/powertrain.ts"]
+files = ["main.ts", "model.ts", "../shared/sketch.ts", "../shared/view.ts", "../shared/car.ts", "../shared/terrain.ts", "../shared/math.ts", "../shared/params.ts", "../shared/rays.ts", "../shared/rigid.ts", "../shared/hull.ts", "../shared/tyre.ts", "../shared/autobox.ts", "../shared/powertrain.ts"]
 tags = ["raycast vehicle", "tyre model", "drivetrain"]
 order = 3
 

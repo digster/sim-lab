@@ -5,10 +5,10 @@
 // at the start; the world drawn in 3D (view.ts) from a chase camera, with a
 // panel of what the car is doing.
 
-import { CAR, type Car3D, type Controls, Driver, keyControls } from "./car.ts";
+import { CAR, type Car3D, type Controls, Driver, keyControls, SHELL } from "./car.ts";
 import { rotate, type V3 } from "./math.ts";
 import type { Params } from "./params.ts";
-import { along, CIRCUIT, height, KERB, LAP, locate, RAMP, STRAIGHT } from "./terrain.ts";
+import { along, CIRCUIT, DETAIL, height, KERB, LAP, locate, RAMP, STRAIGHT } from "./terrain.ts";
 import { box, frame, type Geometry, View, wheel } from "./view.ts";
 
 const STEP = 0.001;
@@ -23,10 +23,10 @@ const STARTS: Record<string, number> = {
   "Banked end": STRAIGHT / 2 - 15,
 };
 
-/** The ground as a grid every metre, sunk under the circuit so the finer ribbon shows there. */
+/** The detailed ground as a grid every metre, sunk under the circuit so the finer ribbon shows there. */
 function groundMesh(): Geometry {
   const g: Geometry = { positions: [], normals: [], road: [], indices: [] };
-  const [x0, x1, z0, z1] = [-130, 130, -75, 75];
+  const [x0, x1, z0, z1] = [-DETAIL.x, DETAIL.x, -DETAIL.z, DETAIL.z];
   const nx = x1 - x0 + 1;
   for (let z = z0; z <= z1; z++) {
     for (let x = x0; x <= x1; x++) {
@@ -41,6 +41,32 @@ function groundMesh(): Geometry {
       const a = j * nx + i;
       g.indices.push(a, a + nx, a + 1, a + 1, a + nx, a + nx + 1);
     }
+  }
+  return g;
+}
+
+/**
+ * The plain round the detailed ground, out to 5 km: four flat rectangles at
+ * height 0 meeting the grid's edge (where the hills have faded to nothing),
+ * so a car driven off into the distance stays on drawn ground.
+ */
+function plainMesh(): Geometry {
+  const g: Geometry = { positions: [], normals: [], road: [], indices: [] };
+  const far = 5000;
+  const { x, z } = DETAIL;
+  for (const [ax, az, bx, bz] of [
+    [-far, -far, far, -z],
+    [-far, z, far, far],
+    [-far, -z, -x, z],
+    [x, -z, far, z],
+  ] as const) {
+    const base = g.positions.length / 3;
+    g.positions.push(ax, 0, az, bx, 0, az, ax, 0, bz, bx, 0, bz);
+    for (let k = 0; k < 4; k++) {
+      g.normals.push(0, 1, 0);
+      g.road!.push(0, 99);
+    }
+    g.indices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
   }
   return g;
 }
@@ -145,10 +171,9 @@ export function sketch(make: (params: Params) => Car3D, label: string, tint: [nu
     setup(lab: Lab): void {
       view = new View(lab, Math.round(PANEL[0]! * lab.pixelRatio), Math.round(PANEL[1]! * lab.pixelRatio));
       view.mesh("ground", shade(groundMesh()));
+      view.mesh("plain", plainMesh());
       view.mesh("road", shade(roadMesh()));
-      const body = box(-2.2, -0.25, -0.9, 2.2, 0.3, 0.9);
-      box(-1.2, 0.3, -0.8, 0.9, 0.75, 0.8, body);
-      view.mesh("body", body);
+      view.mesh("body", box(...SHELL.cabin, box(...SHELL.body)));
       view.mesh("wheel", wheel(CAR.radius, CAR.width));
       build(lab);
     },
@@ -180,6 +205,7 @@ export function sketch(make: (params: Params) => Car3D, label: string, tint: [nu
       eye = eye ? [eye[0] + (want[0] - eye[0]) * 0.1, eye[1] + (want[1] - eye[1]) * 0.1, eye[2] + (want[2] - eye[2]) * 0.1] : want;
       view.begin(lab, eye, [x[0] + (3 * f[0]) / flat, x[1] + 0.4, x[2] + (3 * f[2]) / flat]);
       view.draw("ground", frame([1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0]), 2, [0, 0, 0]);
+      view.draw("plain", frame([1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0]), 2, [0, 0, 0]);
       view.draw("road", frame([1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0]), 1, [0, 0, 0]);
       view.draw("body", frame(rotate(q, [1, 0, 0]), rotate(q, [0, 1, 0]), rotate(q, [0, 0, 1]), x), 0, tint);
       for (const w of car.wheels()) {

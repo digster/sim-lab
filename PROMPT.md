@@ -104,3 +104,7 @@
 - Merge it into main
 - There can be another level of organizational hierarchy on the main page. We should be able to add new folders to organize the main experiments. The preview for it could be multiple thumbnails(max 4) of the contents inside it, similar to Spotify. For an example, a lot of the related car physics experiments can be organized in the same folder of car physics. Look if there are any other such folders that can be formed.
 - (Answers) Storage: one `folders.toml` (recommended). Folders besides Cars: Materials and surfaces, Light and rendering, Simulation, Maths and algorithms.
+
+## 2026-12-08
+
+- I was trying Game Car Physics and noticed a few issues - In Arcade there seems to be some issue with the controls, they are mirrored and possibly other issues. In Raycast Vehicle, the vehicle sometimes falls through the floor and keeps falling.

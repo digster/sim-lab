@@ -45,6 +45,17 @@ export const MOUNTS: V3[] = [
   [CAR.rear, CAR.mountHeight, CAR.halfTrack],
 ];
 
+/**
+ * The body's shell in its own axes, as boxes [x0, y0, z0, x1, y1, z1]: the
+ * body from its sills (0.30 m above the ground at rest) to its waist, and
+ * the cabin on it. The view draws them; the hull (hull.ts) meets the
+ * ground at their corners when the car bottoms out or rolls over.
+ */
+export const SHELL = {
+  body: [-2.2, -0.25, -0.9, 2.2, 0.3, 0.9],
+  cabin: [-1.2, 0.3, -0.8, 0.9, 0.75, 0.8],
+} as const;
+
 /** How far the springs sag at rest under the body: its weight over four springs. */
 export const SAG = (CAR.body * G) / (4 * CAR.spring);
 
