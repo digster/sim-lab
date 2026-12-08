@@ -59,9 +59,15 @@ export function spinBy(q: Quat, w: V3, dt: number): Quat {
   return qnormalize(qmul(axisAngle(w, angle), q));
 }
 
-/** The rotation taking the car's axes (x forward, y up, z right) to a heading (rad, about y) and a tilt to an up vector. */
+/**
+ * The rotation taking the car's axes (x forward, y up, z right) to a
+ * heading and a tilt to an up vector. The heading is + anticlockwise seen
+ * from above, forward (cos ψ, 0, −sin ψ): the right-handed turn about +y,
+ * which takes +x towards −z. (A steering angle, + to the right, is the
+ * opposite turn: axisAngle([0, 1, 0], −steer).)
+ */
 export function headingUp(heading: number, up: V3): Quat {
-  const yaw = axisAngle([0, 1, 0], -heading);
+  const yaw = axisAngle([0, 1, 0], heading);
   const u = normalize(up);
   const c = cross([0, 1, 0], u);
   const s = length(c);

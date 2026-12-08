@@ -8,6 +8,10 @@
 //              up to the outside
 //   a kerb     across the south straight: a 12 cm step, 1.2 m long
 //
+// The hills fade out at the edge of the detailed ground (DETAIL) to a flat
+// plain that goes on for ever, so a car driven off into the distance stays
+// on ground that is drawn.
+//
 // Heights are measured from the circuit: its centre line, the distance s
 // along it (from the middle of the south straight, anticlockwise seen from
 // above, so the car drives east first) and the offset d across it (+ to
@@ -23,9 +27,27 @@ export const RAMP = { start: STRAIGHT + Math.PI * RADIUS + 30, length: 10, heigh
 export const KERB = { start: 30, length: 1.2, height: 0.12 };
 const BANK = Math.tan((20 * Math.PI) / 180);
 
+/**
+ * The ground drawn in detail: |x| ≤ 130 m, |z| ≤ 75 m, at least 20 m beyond
+ * the circuit's verges (which end at |x| 109, |z| 49). The hills fade out
+ * over its last 15 m to a plain at height 0, drawn as one flat ring round
+ * it. (The hills once went on undrawn, so a car driven off the edge ran on
+ * over empty sky.)
+ */
+export const DETAIL = { x: 130, z: 75 };
+const FADE = 15;
+
 function smooth(x: number, a: number, b: number): number {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
+}
+
+/** How much of the hills is left at (x, z): 1 well inside the detailed ground, 0 from a metre inside its edge outwards. */
+function hills(x: number, z: number): number {
+  const ox = Math.abs(x) - (DETAIL.x - FADE);
+  const oz = Math.abs(z) - (DETAIL.z - FADE);
+  if (ox <= 0 && oz <= 0) return 1;
+  return 1 - smooth(Math.hypot(Math.max(0, ox), Math.max(0, oz)), 0, FADE - 1);
 }
 
 /** Where a point is on the circuit: distance along s, offset across d (+ outside), and which part. */
@@ -65,7 +87,7 @@ export function along(s: number): { x: number; z: number; heading: number } {
 
 /** The ground's height (m) at (x, z). */
 export function height(x: number, z: number): number {
-  let h = 0.8 * Math.sin(x / 19) * Math.sin(z / 23) + 0.3 * Math.sin((x + z) / 11);
+  let h = hills(x, z) * (0.8 * Math.sin(x / 19) * Math.sin(z / 23) + 0.3 * Math.sin((x + z) / 11));
   const { s, d, part } = locate(x, z);
   if (Math.abs(d) < 9) {
     // The road: smoothed towards a gentler copy of the hills within 9 m.

@@ -37,7 +37,9 @@ Keys: W A S D or the arrows, Space for the handbrake, R to reset.
 
 - **The ramp**: it climbs and drops down the far side in a frame, pitching
   24° as its front wheels fall 1.1 m; it never leaves the ground.
-- **Full lock at speed**: it turns no harder than 1 g (the test checks it).
+- **Full lock at speed**: it turns no harder than 1 g (the test checks it);
+  the panel gives the rate it turns and, when the grip is the limit, the
+  far higher rate its front wheels ask for.
 - It laps the circuit in 29.2 s, within 0.5 m of the line, and costs 3 ms
   to simulate a second.
 

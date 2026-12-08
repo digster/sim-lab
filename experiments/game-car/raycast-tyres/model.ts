@@ -13,12 +13,17 @@
 // wheel spins up or down under the drive, the brakes and the tyre's torque
 // back on it. So the car can spin its wheels off the line, lock them
 // under brakes, slide its tail out under power, and drift.
+//
+// The body meets the ground itself too (../shared/hull.ts), at the corners
+// of its shell, as the raycast vehicle's does: without it a car that rolled
+// over fell through the ground.
 
 import { AutoBox, FINAL } from "../shared/autobox.ts";
 import { CAR, type Car3D, type Controls, G, MOUNTS, RIDE, type WheelPose } from "../shared/car.ts";
 import { axisAngle, dot, headingUp, madd, qmul, type Quat, scale, type V3 } from "../shared/math.ts";
 import type { Params } from "../shared/params.ts";
 import { cast, type Contact, groundFrame, springForce } from "../shared/rays.ts";
+import { Hull } from "../shared/hull.ts";
 import { Body } from "../shared/rigid.ts";
 import { footprint, type Ground } from "../shared/terrain.ts";
 import { RPM } from "../shared/powertrain.ts";
@@ -40,6 +45,7 @@ export type Layout = "Front" | "Rear" | "All";
 
 export class RaycastTyres implements Car3D {
   readonly body = Body.box(CAR.body, ...CAR.size);
+  readonly hull = new Hull();
   readonly fan: boolean;
   readonly layout: Layout;
   readonly box = new AutoBox();
@@ -68,6 +74,7 @@ export class RaycastTyres implements Car3D {
     this.lengths = [CAR.rest, CAR.rest, CAR.rest, CAR.rest];
     this.omega = [0, 1, 2, 3].map(() => speed / CAR.radius);
     for (const t of this.tyres) t.reset();
+    this.hull.touching = 0;
     this.box.reset((speed / CAR.radius) * FINAL);
     this.contacts = [0, 1, 2, 3].map((i) => cast(b, i, 0, this.fan, ground));
   }
@@ -117,7 +124,10 @@ export class RaycastTyres implements Car3D {
     });
     b.push(scale(b.v, -0.42 * Math.hypot(...b.v)));
     b.accelerate(dt);
+    // The body's own contacts with the ground, then the motion, then out of the ground.
+    this.hull.collide(b, ground);
     b.move(dt);
+    this.hull.separate(b, ground, dt);
   }
 
   pose(): { x: V3; q: Quat } {
@@ -142,7 +152,10 @@ export class RaycastTyres implements Car3D {
 
   info(): string[] {
     const rims = this.omega.map((w) => Math.round(w * CAR.radius * 3.6)).join(" / ");
-    return [`${this.layout.toLowerCase()}-wheel drive, ${this.box.gear()} at ${Math.round(this.box.engine.omega * RPM)} rpm`, `wheels at ${rims} km/h, slip ${this.slips.map((s) => Math.round(s * 100)).join(" / ")}% of peak`];
+    const lines = [`${this.layout.toLowerCase()}-wheel drive, ${this.box.gear()} at ${Math.round(this.box.engine.omega * RPM)} rpm`, `wheels at ${rims} km/h, slip ${this.slips.map((s) => Math.round(s * 100)).join(" / ")}% of peak`];
+    const body = this.hull.describe(this.body);
+    if (body !== null) lines.push(body);
+    return lines;
   }
 }
 

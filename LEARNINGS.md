@@ -442,3 +442,15 @@ In `toml_edit`, a comment above a table is that table's decor prefix, and the co
 ## Bindings of the shell's types are written by hand off the Mac
 
 ts-rs writes a type's TypeScript when its crate's tests run, and `simlab-app` (the shell) only builds on macOS, so in a Linux container its types' bindings (`LibraryOverview`, `OpenResult`, …) cannot be regenerated. Edit the file in `app/ui/src/core/bindings/` by hand in ts-rs's exact shape (imports sorted by type name, doc comments as `/** … */` before each field, `?` for `#[ts(optional)]`); the Mac's `cargo test -p simlab-app` rewrites it, and a diff then shows any slip. Types in `simlab-core` regenerate anywhere with `cargo test -p simlab-core`.
+
+## Test a heading convention at an oblique heading
+
+Game Car Physics measures headings anticlockwise from above with y up (forward (cos ψ, 0, −sin ψ)), which is a right-handed turn about +y, but `headingUp` (`experiments/game-car/shared/math.ts`) turned by −ψ, so a body placed at ψ faced (cos ψ, 0, +sin ψ). Every start on the circuit is along ±x, where the two agree, and the raycast cars read their heading back from the body after placing it, so only the arcade car showed it: it keeps ψ and rebuilds its body from it each step, so steered left it moved left while its body, and the chase camera behind the body, turned right. Every test passed. Check a convention at headings like 0.7, 2.0 and −2.5 rad, and check that the body points the way the car moves (`game-car.test.mjs`, "Headings").
+
+## A raycast vehicle needs its body to meet the ground too
+
+A raycast car's wheels are rays cast down the body's own axis, so they hold it up only while it is the right way up. Rolled past its side, its rays point at the sky, nothing else touches the ground, and it falls through and keeps falling: 11 of 40 random drives round Game Car Physics' banked end did. Games give the chassis a collider; here `experiments/game-car/shared/hull.ts` tests 16 points of the drawn shell against the height field, with contact and friction impulses before the body moves and a push-out after it by moving the body (`Body.shift`), not by a bias velocity, which would throw the car off the ground with energy it never had. It also cut rollovers from 11 to 3 of those 40 drives: the bumper now meets an embankment before the suspension mounts go under the ground, where the rays' extended bump stop pushes with 253 kN.
+
+## The drawn ground must reach as far as the physics ground
+
+Game Car Physics' height function went on for ever, but its drawn grid stopped 21 m beyond the circuit's verges, so a car driven off the circuit carried on over empty sky. The hills now fade to a flat plain over the grid's last 15 m (`DETAIL` in `experiments/game-car/shared/terrain.ts`), and the plain is drawn as four flat rectangles round the grid out to 5 km (`plainMesh` in `shared/sketch.ts`). A test checks the plain is flat beyond the grid and the hills round the circuit are unchanged.

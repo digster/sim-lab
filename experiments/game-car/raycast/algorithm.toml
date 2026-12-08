@@ -3,7 +3,7 @@ description = "One rigid body on four suspension rays: each ray finds the ground
 language = "typescript"
 runtime = "web"
 output = "canvas"
-files = ["main.ts", "model.ts", "../shared/sketch.ts", "../shared/view.ts", "../shared/car.ts", "../shared/terrain.ts", "../shared/math.ts", "../shared/params.ts", "../shared/rays.ts", "../shared/rigid.ts"]
+files = ["main.ts", "model.ts", "../shared/sketch.ts", "../shared/view.ts", "../shared/car.ts", "../shared/terrain.ts", "../shared/math.ts", "../shared/params.ts", "../shared/rays.ts", "../shared/rigid.ts", "../shared/hull.ts"]
 tags = ["raycast vehicle", "rigid body", "impulses"]
 order = 2
 

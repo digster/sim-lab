@@ -26,19 +26,32 @@ sag 10 cm, rear drive of 2600 N m and 120 kW at the wheels; [`shared/car.ts`](sh
 on the same ground ([`shared/terrain.ts`](shared/terrain.ts): a 491 m stadium
 circuit, the ground rolling ±0.8 m, a 10 m ramp to 1.1 m and a drop on the
 north straight, the east end banked 20°, a 12 cm kerb across the south
-straight). The scripted driver ([`shared/car.ts`](shared/car.ts)) follows the
+straight; well beyond the circuit the hills fade to a flat plain that goes
+on for ever). The scripted driver ([`shared/car.ts`](shared/car.ts)) follows the
 centre line by pure pursuit at 80 km/h on the straights and 0.55 g through
 the ends until W A S D take over.
 
 | Algorithm | What it keeps | Lap (scripted) | Off the line | The jump | Cost |
 |-----------|---------------|----------------|--------------|----------|------|
 | [Arcade](arcade/README.md) | Position, heading, speed | 29.2 s | 0.5 m | none: glued | 3 ms a simulated second |
-| [Raycast Vehicle](raycast/README.md) | One rigid body, four rays | 28.8 s | 0.9 m | 0.41 s in the air | 20 ms |
-| [Raycast with Tyre Model](raycast-tyres/README.md) | The same, wheels that spin on tyres | 29.3 s | 0.6 m | 0.41 s | 15 ms |
+| [Raycast Vehicle](raycast/README.md) | One rigid body, four rays | 28.9 s | 0.9 m | 0.41 s in the air | 20 ms |
+| [Raycast with Tyre Model](raycast-tyres/README.md) | The same, wheels that spin on tyres | 29.4 s | 0.6 m | 0.41 s | 15 ms |
 
 (Measured in Node at 1 ms steps; the cost is the time to simulate one
-second of driving. The tests check the laps, the rest height, the slopes,
-the jump and the kerb.)
+second of driving, measured before the hull below, which adds about a
+tenth. The tests check the laps, the rest height, the slopes, the jump,
+the kerb, that every car turns the way it is steered, and that a rolled
+car stays on top of the ground.)
+
+The two raycast cars' bodies also meet the ground themselves
+([`shared/hull.ts`](shared/hull.ts)): sixteen points of the shell the view
+draws, held out of the ground by impulses with friction and pushed back
+out by moving the body. Their wheels are rays cast down the body's own
+axis, so they hold it up only while it is the right way up; without the
+hull a car that rolled onto its side or roof fell through the ground and
+kept falling. Upright, the sills ride 0.30 m up, and on the scripted lap
+the body touches only twice, a few milliseconds each: the bumper at the
+foot of the ramp and on the nose-down landing, which costs the lap 0.1 s.
 
 The plan also had a fourth: rigid-body wheels on XPBD joints, five bodies
 with the wheels touching the ground themselves. It drives straight and
@@ -61,6 +74,11 @@ keeps the last version and what was tried. It is not in the library.
   raycast car slides when its friction circles are full; the tyre model's
   car spins its rear wheels off the line, locks them under the brakes and
   slides its tail on the handbrake (Space).
+- **Roll it** (cut across the inside of the banked end, or slide off its
+  outside, where the bank meets the ground beyond in a 2 m embankment): a
+  raycast car can roll over and comes to rest on its roof or side, the
+  panel saying so (R puts it back at the start); the arcade car only tilts
+  with the ground.
 
 ## Further reading
 

@@ -66,6 +66,17 @@ export class Body {
     this.w = add(this.w, this.invInertia(cross(sub(at, this.x), J)));
   }
 
+  /**
+   * Moves and turns the body as an impulse P (N s) at a world point would
+   * change its velocities over one second, without changing them: a
+   * position correction (pushing it out of the ground) that adds no energy.
+   */
+  shift(P: V3, at: V3): void {
+    const turn = this.invInertia(cross(sub(at, this.x), P));
+    this.x = madd(this.x, P, 1 / this.mass);
+    this.q = spinBy(this.q, turn, 1);
+  }
+
   /** A force (N) at a world point, for the next step. */
   push(F: V3, at: V3 = this.x): void {
     this.force = add(this.force, F);

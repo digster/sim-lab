@@ -31,14 +31,31 @@ wheel jumps up onto it in a single step. A fan of rays at angles round the
 wheel's lower half treats it as a circle: the front of the circle meets the
 kerb's edge first and the wheel rolls up.
 
+**The body's own contact.** The rays are cast down the body's own axis, so
+they hold it up only while it is the right way up: rolled past its side,
+they point at the sky. So the body meets the ground too, as a game's
+chassis collider does: sixteen points of its shell (the corners and the
+middles of the long edges of the box the view draws, and the cabin's roof)
+are tested against the ground each step. Each point under it is a contact
+solved like the wheels' friction, by sequential impulses: whatever stops
+it going further in (never pulling; a hit faster than 2 m/s bounces at
+15%), and whatever stops it sliding, up to half that impulse (body panels
+scraping, μ 0.5). What is still under the ground after the step is pushed
+out by moving the body, not by speeding it up, so the push adds no energy.
+Upright, the sills ride 0.30 m above the ground; the hull touches only
+when the springs bottom out or the car rolls over.
+
 ## How it works
 
 [`model.ts`](model.ts): the springs (forces at the mounts), the body's
-velocities under them and gravity, the friction impulses, then the motion;
-the rays in [`../shared/rays.ts`](../shared/rays.ts) (each found by bisection
-along the ray against the height field); the rigid body in
-[`../shared/rigid.ts`](../shared/rigid.ts) (its spin by Euler's equations in
-its own axes).
+velocities under them and gravity, the friction impulses, the hull's
+impulses, the motion, then the hull pushed out of the ground; the rays in
+[`../shared/rays.ts`](../shared/rays.ts) (each found by bisection along the
+ray against the height field); the hull in
+[`../shared/hull.ts`](../shared/hull.ts) (`collide` before the motion,
+`separate` after, the latter a position change through `Body.shift`); the
+rigid body in [`../shared/rigid.ts`](../shared/rigid.ts) (its spin by
+Euler's equations in its own axes).
 
 ## Parameters
 
@@ -59,8 +76,14 @@ Presets: over the kerb with one ray and with a fan; over the ramp.
   no more than 4.9 cm a step.
 - **A slope**: braked, it holds on a gradient of 0.6 and slides on 1.3
   (μ = 1).
-- It laps in 28.8 s, within 0.9 m of the line, for 20 ms a simulated
-  second (92 with the fan).
+- **Rolled over** (cut across the inside of the banked end, or slide off
+  its outside, where the bank meets the ground beyond in a 2 m
+  embankment): it comes to rest on its roof or side, its wheels hanging,
+  and the panel says so; R puts it back at the start.
+- It laps in 28.9 s, within 0.9 m of the line, for 20 ms a simulated
+  second (92 with the fan; the hull adds about a tenth). Its bumper
+  touches the ground twice a lap, at the foot of the ramp and on the
+  nose-down landing, for a few milliseconds each.
 
 ## Limits
 
@@ -68,6 +91,11 @@ Presets: over the kerb with one ray and with a fan; over the ramp.
   to hold; games add tuned curves on top.
 - The wheels are drawn where the rays put them; they have no mass, so the
   car's weight is all on its springs.
+- The hull is sixteen points, not a solid: a ridge narrower than the gap
+  between two could pass between them. And the ground is a height field,
+  so its sheer steps (the ramp's sides and its drop, faced the wrong way)
+  have no face to hit: a body driven into one is pushed up onto it, no
+  faster than 5 m/s, instead of being stopped.
 
 ## References
 

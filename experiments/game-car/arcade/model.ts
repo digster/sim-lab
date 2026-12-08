@@ -20,12 +20,15 @@ export class Arcade implements Car3D {
   psi = 0;
   u = 0;
   private steer = 0;
+  /** The turn rate the front wheels ask for, and the one the grip allows (rad/s, + clockwise from above: to the right). */
+  private asked = 0;
+  private rate = 0;
   private y = 0;
   private up: V3 = [0, 1, 0];
   private spin = 0;
 
   reset(x: number, z: number, heading: number, speed: number, ground: Ground): void {
-    Object.assign(this, { x, z, psi: heading, u: speed, steer: 0, spin: 0 });
+    Object.assign(this, { x, z, psi: heading, u: speed, steer: 0, asked: 0, rate: 0, spin: 0 });
     this.settle(ground);
   }
 
@@ -64,10 +67,10 @@ export class Arcade implements Car3D {
     this.u = Math.sign(u) !== Math.sign(this.u) && this.u !== 0 && c.throttle === 0 ? 0 : u;
     if (c.throttle > 0 && this.u < 0) this.u = 0;
     // Turning: the bicycle's rate, capped by grip.
-    let rate = (this.u * Math.tan(this.steer)) / L;
+    this.asked = (this.u * Math.tan(this.steer)) / L;
     const most = (CAR.grip * G) / Math.max(Math.abs(this.u), 0.1);
-    rate = Math.max(-most, Math.min(most, rate));
-    this.psi -= rate * dt;
+    this.rate = Math.max(-most, Math.min(most, this.asked));
+    this.psi -= this.rate * dt;
     this.x += Math.cos(this.psi) * this.u * dt;
     this.z -= Math.sin(this.psi) * this.u * dt;
     this.spin += (this.u / CAR.radius) * dt;
@@ -103,7 +106,10 @@ export class Arcade implements Car3D {
   }
 
   info(): string[] {
-    return [`turning ${(((this.u * Math.tan(this.steer)) / (CAR.front - CAR.rear)) * 57.3).toFixed(0)}°/s asked; glued to the ground`];
+    const deg = (r: number): string => `${Math.abs((r * 180) / Math.PI).toFixed(0)}°/s`;
+    const held = Math.abs(this.asked) > Math.abs(this.rate) + 1e-9;
+    const turning = Math.abs(this.rate) < 0.005 ? "straight ahead" : `turning ${deg(this.rate)} ${this.rate > 0 ? "right" : "left"}${held ? `, grip-limited (wheels ask ${deg(this.asked)})` : ""}`;
+    return [turning, "glued to the ground: it cannot slide, spin or fly"];
   }
 }
 

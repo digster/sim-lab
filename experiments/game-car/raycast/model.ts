@@ -14,16 +14,23 @@
 // times the step. Four passes over the wheels (sequential impulses) let
 // each contact see what the others did. A wheel holds until its circle is
 // full, then slides: no slip curve, no tyre.
+//
+// The body meets the ground itself too (../shared/hull.ts), at the corners
+// of its shell: only when it bottoms out or rolls over, but without it a
+// car on its side or roof, its rays pointing away from the ground, fell
+// through it.
 
 import { CAR, type Car3D, type Controls, driveForce, G, MOUNTS, RIDE, type WheelPose } from "../shared/car.ts";
 import { axisAngle, dot, headingUp, madd, qmul, type Quat, scale, type V3 } from "../shared/math.ts";
 import { cast, type Contact, groundFrame, springForce } from "../shared/rays.ts";
+import { Hull } from "../shared/hull.ts";
 import { Body } from "../shared/rigid.ts";
 import { footprint, type Ground } from "../shared/terrain.ts";
 import type { Params } from "../shared/params.ts";
 
 export class Raycast implements Car3D {
   readonly body = Body.box(CAR.body, ...CAR.size);
+  readonly hull = new Hull();
   readonly fan: boolean;
   private lengths = [CAR.rest, CAR.rest, CAR.rest, CAR.rest];
   private contacts: Contact[] = [];
@@ -45,6 +52,7 @@ export class Raycast implements Car3D {
     b.v = scale(b.axis([1, 0, 0]), speed);
     b.w = [0, 0, 0];
     this.lengths = [CAR.rest, CAR.rest, CAR.rest, CAR.rest];
+    this.hull.touching = 0;
     this.contacts = [0, 1, 2, 3].map((i) => cast(b, i, 0, this.fan, ground));
   }
 
@@ -99,7 +107,10 @@ export class Raycast implements Car3D {
         totals[i] = [nf, ns];
       });
     }
+    // The body's own contacts with the ground, then the motion, then out of the ground.
+    this.hull.collide(b, ground);
     b.move(dt);
+    this.hull.separate(b, ground, dt);
     this.spins = this.spins.map((a, i) => a + ((i >= 2 && c.handbrake > 0 ? 0 : speed) / CAR.radius) * dt);
   }
 
@@ -126,7 +137,11 @@ export class Raycast implements Car3D {
   info(): string[] {
     const air = this.contacts.filter((c) => !c.touching).length;
     const slide = this.sliding.filter((s) => s > 0).length;
-    return [`${this.fan ? "a fan of 9 rays" : "one ray"} a wheel; ${air === 4 ? "in the air" : air > 0 ? `${air} wheel${air > 1 ? "s" : ""} off the ground` : "four on the ground"}${slide > 0 ? `, ${slide} sliding` : ""}`, `loads ${this.loads.map((l) => (l / 1000).toFixed(1)).join(" / ")} kN`];
+    const wheels = air === 4 ? (this.hull.touching > 0 ? "no wheel on the ground" : "in the air") : air > 0 ? `${air} wheel${air > 1 ? "s" : ""} off the ground` : "four on the ground";
+    const lines = [`${this.fan ? "a fan of 9 rays" : "one ray"} a wheel; ${wheels}${slide > 0 ? `, ${slide} sliding` : ""}`, `loads ${this.loads.map((l) => (l / 1000).toFixed(1)).join(" / ")} kN`];
+    const body = this.hull.describe(this.body);
+    if (body !== null) lines.push(body);
+    return lines;
   }
 }
 
