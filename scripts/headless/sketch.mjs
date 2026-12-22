@@ -72,7 +72,11 @@ const page = await browser.newPage();
 await page.goto("http://localhost:5173/");
 const result = await page.evaluate(
   async ({ entry, width, height, pixelRatio, params, seconds, drag, keyEvents, shots }) => {
-    const canvas = document.createElement("canvas").transferControlToOffscreen();
+    // The canvas has to be on the page: Chrome stops the frames of one that is not after half a minute.
+    const shown = document.createElement("canvas");
+    shown.style.cssText = "position: fixed; inset: 0; z-index: 9999";
+    document.body.append(shown);
+    const canvas = shown.transferControlToOffscreen();
     const worker = new Worker("/src/web/sketch-worker.ts", { type: "module" });
     const logs = [];
     let error = null;
