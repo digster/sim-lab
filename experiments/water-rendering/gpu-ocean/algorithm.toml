@@ -1,0 +1,130 @@
+title = "GPU Ocean"
+description = "A wind-driven sea computed and drawn on the graphics card: two tiles of 65,536 waves each, transformed sixteen passes at a time, with crests that fold and break into foam. Orbit it, dive under it, and pull about the boat, buoy and crates that float on the same waves."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "spectrum.ts", "shaders.ts", "floats.ts", "../shared/sky.ts", "../shared/kit.ts", "../shared/view3.ts"]
+tags = ["FFT", "WebGL", "rigid body", "underwater"]
+order = 5
+
+[[params]]
+name = "wind"
+label = "Wind (m/s)"
+type = "float"
+min = 2.0
+max = 24.0
+default = 11.0
+step = 0.5
+
+[[params]]
+name = "fetch"
+label = "Open water upwind (km)"
+type = "float"
+min = 5.0
+max = 600.0
+default = 80.0
+step = 5.0
+
+[[params]]
+name = "choppy"
+label = "Pinch of the crests"
+type = "float"
+min = 0.0
+max = 1.6
+default = 1.1
+step = 0.05
+
+[[params]]
+name = "breaking"
+label = "Crests break below (squeeze left)"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.76
+step = 0.01
+
+[[params]]
+name = "foam"
+label = "Foam"
+type = "float"
+min = 0.0
+max = 1.5
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "sun"
+label = "Sun above the horizon (degrees)"
+type = "float"
+min = 1.0
+max = 85.0
+default = 24.0
+step = 1.0
+
+[[params]]
+name = "murk"
+label = "Murkiness"
+type = "float"
+min = 0.2
+max = 5.0
+default = 1.0
+step = 0.1
+
+[[params]]
+name = "bed"
+label = "Sea bed (m down)"
+type = "float"
+min = 4.0
+max = 60.0
+default = 14.0
+step = 1.0
+
+[[params]]
+name = "exposure"
+label = "Exposure (stops)"
+type = "float"
+min = -2.0
+max = 2.0
+default = 0.0
+step = 0.1
+
+[[params]]
+name = "speed"
+label = "Speed of time"
+type = "float"
+min = 0.0
+max = 2.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "dive"
+label = "Start under water"
+type = "bool"
+default = false
+
+[[params]]
+name = "panel"
+label = "Show the figures"
+type = "bool"
+default = true
+
+[[presets]]
+name = "Fresh breeze"
+values = { wind = 11.0, fetch = 80.0, sun = 24.0, choppy = 1.1, dive = false }
+
+[[presets]]
+name = "Evening calm"
+values = { wind = 4.0, fetch = 40.0, sun = 5.0, choppy = 0.9 }
+
+[[presets]]
+name = "Gale"
+values = { wind = 21.0, fetch = 350.0, sun = 14.0, choppy = 1.25, breaking = 0.82 }
+
+[[presets]]
+name = "Lagoon"
+values = { wind = 5.0, fetch = 15.0, sun = 60.0, bed = 6.0, murk = 0.5 }
+
+[[presets]]
+name = "Under water"
+values = { dive = true, sun = 55.0, wind = 8.0, bed = 14.0 }

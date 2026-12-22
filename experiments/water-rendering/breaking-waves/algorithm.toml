@@ -1,0 +1,82 @@
+title = "Breaking Waves"
+description = "Swell comes in over a beach, a sandbar, a reef or rocks: it slows, bunches up, steepens and breaks into white water that runs up the sand. The shallow-water equations on 24,000 columns of water, with foam where a front is breaking. Click the water to throw some up."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "shallow.ts", "shore.ts", "../shared/sky.ts", "../shared/kit.ts", "../shared/view3.ts"]
+tags = ["shallow water", "finite volume", "WebGL"]
+order = 6
+
+[[params]]
+name = "shore"
+label = "Shore"
+type = "choice"
+options = ["Beach", "Sandbar", "Reef", "Rocks"]
+default = "Sandbar"
+
+[[params]]
+name = "height"
+label = "Swell height (m)"
+type = "float"
+min = 0.2
+max = 2.6
+default = 1.2
+step = 0.05
+
+[[params]]
+name = "period"
+label = "Period (s)"
+type = "float"
+min = 4.0
+max = 14.0
+default = 8.0
+step = 0.25
+
+[[params]]
+name = "angle"
+label = "Angle to the shore (degrees)"
+type = "float"
+min = -30.0
+max = 30.0
+default = 10.0
+step = 1.0
+
+[[params]]
+name = "sun"
+label = "Sun above the horizon (degrees)"
+type = "float"
+min = 3.0
+max = 80.0
+default = 32.0
+step = 1.0
+
+[[params]]
+name = "speed"
+label = "Speed of time"
+type = "float"
+min = 0.0
+max = 2.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "slice"
+label = "Show a cut through the shore"
+type = "bool"
+default = true
+
+[[presets]]
+name = "Beach break"
+values = { shore = "Beach", height = 1.2, period = 8.0, angle = 10.0 }
+
+[[presets]]
+name = "Long swell on the reef"
+values = { shore = "Reef", height = 1.5, period = 12.0, angle = 0.0 }
+
+[[presets]]
+name = "Round the rocks"
+values = { shore = "Rocks", height = 1.2, period = 7.0, angle = 0.0 }
+
+[[presets]]
+name = "Evening at the sandbar"
+values = { shore = "Sandbar", height = 1.6, period = 9.0, sun = 8.0 }

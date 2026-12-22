@@ -151,6 +151,25 @@ export function lookAt(eye: V3, at: V3, up: V3 = [0, 1, 0]): Mat4 {
   const u = cross(s, f);
   return new Float32Array([s[0], u[0], -f[0], 0, s[1], u[1], -f[1], 0, s[2], u[2], -f[2], 0, -dot(s, eye), -dot(u, eye), dot(f, eye), 1]);
 }
+/** The inverse of a 4 × 4 matrix. */
+export function invert(m: Mat4): Mat4 {
+  const a = Array.from({ length: 4 }, (_, r) => [...Array.from({ length: 4 }, (__, c) => m[c * 4 + r]!), ...Array.from({ length: 4 }, (__, c) => (r === c ? 1 : 0))]);
+  for (let i = 0; i < 4; i++) {
+    let p = i;
+    for (let r = i + 1; r < 4; r++) if (Math.abs(a[r]![i]!) > Math.abs(a[p]![i]!)) p = r;
+    [a[i], a[p]] = [a[p]!, a[i]!];
+    const d = a[i]![i]!;
+    for (let c = 0; c < 8; c++) a[i]![c] = a[i]![c]! / d;
+    for (let r = 0; r < 4; r++) {
+      if (r === i) continue;
+      const f = a[r]![i]!;
+      for (let c = 0; c < 8; c++) a[r]![c] = a[r]![c]! - f * a[i]![c]!;
+    }
+  }
+  const out = new Float32Array(16);
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) out[c * 4 + r] = a[r]![c + 4]!;
+  return out;
+}
 export const IDENTITY: Mat4 = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 /** A model matrix from three axes and an origin. */
 export const frame = (x: V3, y: V3, z: V3, o: V3): Mat4 => new Float32Array([...x, 0, ...y, 0, ...z, 0, ...o, 1]);
@@ -459,6 +478,11 @@ export class View3 {
     this.eye = add(c.target, mul([Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)], c.distance));
     const fov = ((c.fov ?? 42) * Math.PI) / 180;
     this.viewProjection = multiply(perspective(fov, lab.width / Math.max(lab.height, 1), c.distance * 0.02, c.distance * 12 + this.reach * 6), lookAt(this.eye, c.target));
+  }
+
+  /** From clip space back to the world, for passes that need each pixel's ray. */
+  fromClip(): Mat4 {
+    return invert(this.viewProjection);
   }
 
   /** The ray through a pixel: where it starts and its direction. */

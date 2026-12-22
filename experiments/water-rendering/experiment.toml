@@ -1,4 +1,4 @@
 title = "Water Rendering"
-description = "Ways to simulate and shade a water surface, from layered sine waves to game-style renderers."
-tags = ["graphics"]
-cover = "gerstner-waves"
+description = "Ways to simulate and shade a water surface: layered sine waves, Gerstner waves, game-style water, seas from a wind's spectrum (one drawn on the GPU that you can dive into), ripples you can stir, and surf breaking on a beach."
+tags = ["graphics", "simulation", "water"]
+cover = "gpu-ocean"
