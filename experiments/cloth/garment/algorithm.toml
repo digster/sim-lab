@@ -1,0 +1,118 @@
+title = "Sewn and Worn"
+description = "Two flat pieces, front and back, are hung about a figure and sewn together; then it walks, twirls and dances. How the cloth falls was not modelled by anyone. It follows from the pattern, the weight and the body beneath."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "pattern.ts", "body.ts", "../shared/fabric.ts", "../shared/show.ts", "../shared/kit.ts", "../shared/view3.ts"]
+tags = ["garments", "seams", "character animation", "XPBD"]
+order = 7
+
+[[params]]
+name = "garment"
+label = "Garment"
+type = "choice"
+options = ["Summer dress", "Long gown", "Skirt", "Shirt", "Poncho"]
+default = "Summer dress"
+
+[[params]]
+name = "moves"
+label = "The figure"
+type = "choice"
+options = ["Stands", "Walks", "Twirls", "Dances"]
+default = "Twirls"
+
+[[params]]
+name = "speed"
+label = "Speed"
+type = "float"
+min = 0.0
+max = 2.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "fine"
+label = "Corners along the hem of a piece"
+type = "int"
+min = 14
+max = 50
+default = 26
+
+[[params]]
+name = "stiffness"
+label = "Stiffness against folding (powers of ten)"
+type = "float"
+min = 0.0
+max = 5.0
+default = 2.0
+step = 0.25
+
+[[params]]
+name = "friction"
+label = "Friction"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.2
+step = 0.05
+
+[[params]]
+name = "wind"
+label = "Wind (m/s)"
+type = "float"
+min = 0.0
+max = 10.0
+default = 0.0
+step = 0.5
+
+[[params]]
+name = "itself"
+label = "Cloth meets itself"
+type = "bool"
+default = true
+
+[[params]]
+name = "steps"
+label = "Small steps a frame"
+type = "int"
+min = 4
+max = 30
+default = 14
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["Figure and garment", "The garment alone", "How stretched"]
+default = "Figure and garment"
+
+[[params]]
+name = "pattern"
+label = "Pattern"
+type = "choice"
+options = ["Checks", "Stripes", "Tartan", "Plain"]
+default = "Tartan"
+
+[[presets]]
+name = "Summer dress, twirling"
+values = { garment = "Summer dress", moves = "Twirls" }
+
+[[presets]]
+name = "Skirt, dancing"
+values = { garment = "Skirt", moves = "Dances" }
+
+[[presets]]
+name = "Long gown, walking"
+values = { garment = "Long gown", moves = "Walks" }
+
+[[presets]]
+name = "Shirt, dancing"
+values = { garment = "Shirt", moves = "Dances", pattern = "Stripes" }
+
+[[presets]]
+name = "Poncho"
+values = { garment = "Poncho", moves = "Twirls", pattern = "Checks" }
+
+[[presets]]
+name = "The garment alone"
+values = { garment = "Summer dress", moves = "Walks", show = "The garment alone" }
