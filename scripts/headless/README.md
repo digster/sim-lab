@@ -32,7 +32,10 @@ SIMLAB_E2E_CHROMIUM=/opt/pw-browsers/chromium node scripts/headless/sketch.mjs g
 
 `sketch.mjs` takes `<experiment>/<algorithm> <out.png> [seconds] [WxH] [params JSON] [drag x0,y0,x1,y1]`;
 without `SIMLAB_E2E_CHROMIUM` it uses the installed Chrome, as the
-end-to-end tests do. Two options drive and picture a sketch over time:
+end-to-end tests do. `--ratio 1` with half the size (`640x400 --ratio 1`)
+shows the same layout as `1280x800` at the default ratio of 2 with a quarter
+of the pixels, which a WebGL sketch on a software GPU needs. Two options
+drive and picture a sketch over time:
 
 - `--keys KeyW@0.5-3,Space@4` holds each physical key (the `code` the app
   sends: `KeyW`, `ArrowLeft`, `Space`, `Digit2`) from 0.5 to 3 seconds after

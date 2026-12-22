@@ -1,0 +1,93 @@
+title = "Pre-Cut Voronoi"
+description = "The way games do it: the panel is cut into Voronoi cells before anything happens, and the impact only decides how many of the cuts open, buying crack with the ball's energy from the hit outwards. Cheap, art-directed, and blind to stress. Click to fire, drag to orbit."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "model.ts", "../shared/kit.ts", "../shared/materials.ts", "../shared/model.ts", "../shared/pieces.ts", "../shared/paint.ts", "../shared/cells.ts", "../shared/steel.ts", "../shared/sketch.ts", "../shared/view3.ts"]
+tags = ["Voronoi", "rigid body", "real-time"]
+order = 1
+
+[[params]]
+name = "material"
+label = "Panel"
+type = "choice"
+options = ["Glass", "Concrete", "Wood", "Reinforced concrete"]
+default = "Glass"
+
+[[params]]
+name = "speed"
+label = "Ball speed (m/s)"
+type = "float"
+min = 2.0
+max = 60.0
+default = 25.0
+step = 0.5
+
+[[params]]
+name = "mass"
+label = "Ball mass (kg)"
+type = "float"
+min = 0.5
+max = 60.0
+default = 8.0
+step = 0.5
+
+[[params]]
+name = "held"
+label = "Held"
+type = "choice"
+options = ["All round", "Foot only"]
+default = "All round"
+
+[[params]]
+name = "pattern"
+label = "Cuts made"
+type = "choice"
+options = ["Suited to the material", "Evenly", "Around the hit"]
+default = "Suited to the material"
+
+[[params]]
+name = "pieces"
+label = "Pieces"
+type = "int"
+min = 40
+max = 400
+default = 240
+
+[[params]]
+name = "share"
+label = "Energy spent on cracks"
+type = "float"
+min = 0.05
+max = 0.9
+default = 0.35
+step = 0.05
+
+[[params]]
+name = "slow"
+label = "Slow motion (times)"
+type = "float"
+min = 1.0
+max = 60.0
+default = 15.0
+step = 1.0
+
+[[presets]]
+name = "Window"
+values = { material = "Glass", speed = 25.0, mass = 8.0, held = "All round" }
+
+[[presets]]
+name = "Concrete wall"
+values = { material = "Concrete", speed = 30.0, mass = 40.0, held = "All round" }
+
+[[presets]]
+name = "Plank across the grain"
+values = { material = "Wood", speed = 25.0, mass = 12.0, held = "All round" }
+
+[[presets]]
+name = "Reinforced wall"
+values = { material = "Reinforced concrete", speed = 30.0, mass = 40.0, held = "All round" }
+
+[[presets]]
+name = "Too slow to break it"
+values = { material = "Concrete", speed = 3.0, mass = 8.0, held = "All round" }

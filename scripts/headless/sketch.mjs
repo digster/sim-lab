@@ -3,7 +3,7 @@
 // serve_lab.mjs on :5180, then captures the canvas.
 //
 // usage: node sketch.mjs <exp>/<alg> <out.png> [seconds=4] [WxH=1280x800] [params-json] [drag x0,y0,x1,y1]
-//                        [--keys Code@t0-t1,Code@t,...] [--shots t1,t2,...]
+//                        [--keys Code@t0-t1,Code@t,...] [--shots t1,t2,...] [--ratio 2]
 //
 // --keys holds each physical key (the `code` the app sends: KeyW, ArrowLeft,
 //   Space, Digit2) from t0 to t1 seconds after the sketch starts, or taps it
@@ -11,6 +11,9 @@
 //   them, so `lab.keys` and the sketch's `key` callback both see them.
 // --shots also captures the canvas at these times (seconds after the start),
 //   written beside <out.png> as <out>-<t>s.png.
+// --ratio sets the device pixels per CSS pixel (default 2). WebGL sketches
+//   run on a software GPU in a container: "640x400 --ratio 1" shows the same
+//   layout as 1280x800 at 2 with a quarter of the pixels to fill.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -24,7 +27,7 @@ const { chromium } = require("@playwright/test");
 const argv = process.argv.slice(2);
 const options = {};
 for (let i = 0; i < argv.length; i++) {
-  if (argv[i] === "--keys" || argv[i] === "--shots") {
+  if (["--keys", "--shots", "--ratio"].includes(argv[i])) {
     options[argv[i].slice(2)] = argv[i + 1] ?? "";
     argv.splice(i, 2);
     i--;
@@ -68,7 +71,7 @@ const browser = await chromium.launch(chromiumPath ? { executablePath: chromiumP
 const page = await browser.newPage();
 await page.goto("http://localhost:5173/");
 const result = await page.evaluate(
-  async ({ entry, width, height, params, seconds, drag, keyEvents, shots }) => {
+  async ({ entry, width, height, pixelRatio, params, seconds, drag, keyEvents, shots }) => {
     const canvas = document.createElement("canvas").transferControlToOffscreen();
     const worker = new Worker("/src/web/sketch-worker.ts", { type: "module" });
     const logs = [];
@@ -93,7 +96,7 @@ const result = await page.evaluate(
       const shot = await Promise.race([done, sleep(5000).then(() => ({}))]);
       return { bytes: shot.png ? Array.from(new Uint8Array(shot.png)) : null, error: shot.error };
     };
-    worker.postMessage({ type: "start", entry, canvas, width, height, pixelRatio: 2, params }, [canvas]);
+    worker.postMessage({ type: "start", entry, canvas, width, height, pixelRatio, params }, [canvas]);
     const started = performance.now();
     // Keys and extra shots run on their own clock, from the start.
     for (const e of keyEvents) setTimeout(() => worker.postMessage({ type: "key", input: e.input }), e.t * 1000);
@@ -122,6 +125,7 @@ const result = await page.evaluate(
     entry: `http://localhost:5180/web/${exp}/${alg}/${entry}`,
     width,
     height,
+    pixelRatio: Number(options.ratio ?? 2),
     params,
     seconds: Number(seconds),
     drag,
