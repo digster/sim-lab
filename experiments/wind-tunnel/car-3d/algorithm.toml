@@ -1,0 +1,123 @@
+title = "Car in the Tunnel (3D)"
+description = "Air round a car in three dimensions, by lattice Boltzmann on the graphics card, while the car is weighed: how hard the air drags it back and lifts it or presses it down. Turn the rear wing, lower the car, change its shape, or tuck in behind another one and feel the drag drop."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "lattice.ts", "shapes.ts", "shaders.ts", "../shared/kit.ts", "../shared/view3.ts"]
+tags = ["lattice boltzmann", "WebGL", "cars", "3D"]
+order = 4
+
+[[params]]
+name = "shape"
+label = "In the tunnel"
+type = "choice"
+options = ["Saloon", "Sports car", "Lorry", "Ahmed body", "Wing", "Ball"]
+default = "Sports car"
+
+[[params]]
+name = "spoiler"
+label = "Rear wing"
+type = "bool"
+default = true
+
+[[params]]
+name = "wing"
+label = "Rear wing's angle (degrees)"
+type = "float"
+min = -10.0
+max = 60.0
+default = 18.0
+step = 1.0
+
+[[params]]
+name = "lift"
+label = "Rear wing's height (car lengths)"
+type = "float"
+min = 0.03
+max = 0.16
+default = 0.09
+step = 0.005
+
+[[params]]
+name = "ride"
+label = "Gap under the car (car lengths)"
+type = "float"
+min = 0.015
+max = 0.15
+default = 0.055
+step = 0.005
+
+[[params]]
+name = "gap"
+label = "Car in front, this far ahead (0: none)"
+type = "float"
+min = 0.0
+max = 0.4
+default = 0.0
+step = 0.02
+
+[[params]]
+name = "attack"
+label = "Wing shape's angle of attack (degrees)"
+type = "float"
+min = -10.0
+max = 30.0
+default = 8.0
+step = 1.0
+
+[[params]]
+name = "belt"
+label = "Road moves with the wind"
+type = "bool"
+default = true
+
+[[params]]
+name = "reynolds"
+label = "Reynolds number (car's length)"
+type = "float"
+min = 100.0
+max = 50000.0
+default = 10000.0
+step = 100.0
+
+[[params]]
+name = "cells"
+label = "Cells"
+type = "choice"
+options = ["Coarse", "Medium", "Fine"]
+default = "Medium"
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["Smoke", "Speed", "Pressure", "Spin"]
+default = "Speed"
+
+[[params]]
+name = "speed"
+label = "Steps a frame"
+type = "int"
+min = 0
+max = 24
+default = 6
+
+[[presets]]
+name = "Sports car, wing working"
+values = { shape = "Sports car", spoiler = true, wing = 18.0, ride = 0.055, gap = 0.0 }
+
+[[presets]]
+name = "The same without its wing"
+values = { shape = "Sports car", spoiler = false, ride = 0.055, gap = 0.0 }
+
+[[presets]]
+name = "Slipstreaming"
+values = { shape = "Saloon", spoiler = false, gap = 0.3, show = "Speed" }
+
+[[presets]]
+name = "Lorry"
+values = { shape = "Lorry", gap = 0.0, show = "Speed" }
+
+[[presets]]
+name = "Wing near the ground"
+values = { shape = "Wing", attack = -8.0, ride = 0.02, gap = 0.0, show = "Pressure" }

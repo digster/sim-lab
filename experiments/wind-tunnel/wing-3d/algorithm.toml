@@ -1,0 +1,129 @@
+title = "Wing in the Tunnel (3D)"
+description = "A wing as a net of vortices, solved the moment you move a slider: lift, the drag that lift costs, how it is shared along the span, and the wake rolling up into two whirls behind the tips. Bring the ground close, turn it upside down like a racing car's, drop the flap, or fly it in another wing's wake."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "vortices.ts", "../shared/kit.ts", "../shared/view3.ts"]
+tags = ["vortex lattice", "lift", "WebGL", "3D"]
+order = 5
+
+[[params]]
+name = "attack"
+label = "Angle of attack (degrees)"
+type = "float"
+min = -12.0
+max = 14.0
+default = 6.0
+step = 0.5
+
+[[params]]
+name = "aspect"
+label = "Aspect ratio (span over chord)"
+type = "float"
+min = 2.0
+max = 20.0
+default = 8.0
+step = 0.5
+
+[[params]]
+name = "taper"
+label = "Tip chord over root chord"
+type = "float"
+min = 0.15
+max = 1.0
+default = 0.6
+step = 0.05
+
+[[params]]
+name = "sweep"
+label = "Sweep (degrees)"
+type = "float"
+min = -20.0
+max = 45.0
+default = 0.0
+step = 1.0
+
+[[params]]
+name = "washout"
+label = "Twist: tips turned down (degrees)"
+type = "float"
+min = -4.0
+max = 8.0
+default = 0.0
+step = 0.5
+
+[[params]]
+name = "flap"
+label = "Flap down (degrees)"
+type = "float"
+min = -20.0
+max = 35.0
+default = 0.0
+step = 1.0
+
+[[params]]
+name = "ground"
+label = "Ground"
+type = "bool"
+default = false
+
+[[params]]
+name = "height"
+label = "Height (half spans)"
+type = "float"
+min = 0.06
+max = 1.5
+default = 0.6
+step = 0.02
+
+[[params]]
+name = "other"
+label = "Another wing"
+type = "choice"
+options = ["None", "Straight ahead", "Ahead and to the side"]
+default = "None"
+
+[[params]]
+name = "ahead"
+label = "How far ahead (half spans)"
+type = "float"
+min = 1.0
+max = 5.0
+default = 2.5
+step = 0.1
+
+[[params]]
+name = "smoke"
+label = "Smoke"
+type = "bool"
+default = true
+
+[[params]]
+name = "wake"
+label = "Wake's threads"
+type = "bool"
+default = true
+
+[[presets]]
+name = "In free air"
+values = { attack = 6.0, ground = false, height = 0.6, other = "None", flap = 0.0, aspect = 8.0 }
+
+[[presets]]
+name = "Skimming the ground"
+values = { attack = 6.0, ground = true, height = 0.1, other = "None", aspect = 8.0 }
+
+[[presets]]
+name = "Racing car's wing"
+values = { attack = -8.0, ground = true, height = 0.16, other = "None", aspect = 4.0, taper = 1.0, flap = -15.0 }
+
+[[presets]]
+name = "Geese"
+values = { attack = 5.0, other = "Ahead and to the side", ahead = 2.0, ground = false, height = 0.6 }
+
+[[presets]]
+name = "In dirty air"
+values = { attack = 5.0, other = "Straight ahead", ahead = 1.6, ground = false, height = 0.6 }
+
+[[presets]]
+name = "Airliner"
+values = { attack = 5.0, aspect = 9.0, taper = 0.3, sweep = 28.0, washout = 3.0, other = "None", ground = false }
