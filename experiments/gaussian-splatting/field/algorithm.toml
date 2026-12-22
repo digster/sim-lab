@@ -1,0 +1,91 @@
+title = "Radiance Field"
+description = "No surface at all: a function that says how dense space is at a place, and what colour it sends which way. A grid of numbers and a small network learn it from the photographs, ray by ray. The gleam on the ball moves as you do."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "field.ts", "../shared/scene.ts", "../shared/studio.ts", "../shared/stereo.ts", "../shared/kit.ts", "../shared/view3.ts"]
+tags = ["NeRF", "volume rendering", "neural network", "3D"]
+order = 3
+
+[[params]]
+name = "photos"
+label = "Photographs"
+type = "int"
+min = 9
+max = 75
+default = 42
+step = 3
+
+[[params]]
+name = "grid"
+label = "Grid (places across)"
+type = "int"
+min = 24
+max = 112
+default = 72
+
+[[params]]
+name = "batch"
+label = "Rays a step"
+type = "int"
+min = 64
+max = 2048
+default = 384
+step = 64
+
+[[params]]
+name = "steps"
+label = "Steps"
+type = "int"
+min = 200
+max = 10000
+default = 3000
+step = 100
+
+[[params]]
+name = "thrift"
+label = "What density costs"
+type = "float"
+min = 0.0
+max = 100.0
+default = 5.0
+step = 1.0
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["Picture", "Density alone", "Colours from one side"]
+default = "Picture"
+
+[[params]]
+name = "cameras"
+label = "Show where they were taken"
+type = "bool"
+default = false
+
+[[params]]
+name = "turn"
+label = "Turn slowly"
+type = "bool"
+default = true
+
+[[presets]]
+name = "Usual"
+values = { photos = 42, grid = 72, show = "Picture" }
+
+[[presets]]
+name = "Density alone"
+values = { photos = 42, grid = 72, show = "Density alone" }
+
+[[presets]]
+name = "Colours frozen"
+values = { photos = 42, grid = 72, show = "Colours from one side" }
+
+[[presets]]
+name = "Few photographs"
+values = { photos = 9, grid = 72, show = "Picture" }
+
+[[presets]]
+name = "Haze is free"
+values = { photos = 42, grid = 72, thrift = 0.0 }
