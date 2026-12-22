@@ -1,0 +1,58 @@
+title = "Forest"
+description = "Hundreds of trees on a square of ground over centuries, each living on the light the taller ones let through. Birch comes first and beech last; fell a gap and it starts over. Plant a field all at once and watch it thin by a famous law."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "stand.ts", "../shared/stage.ts", "../shared/kit.ts", "../shared/view3.ts"]
+tags = ["gap model", "competition", "succession", "3D"]
+order = 4
+
+[[params]]
+name = "start"
+label = "Begins as"
+type = "choice"
+options = ["Bare ground", "Planted with pine", "Planted with beech"]
+default = "Bare ground"
+
+[[params]]
+name = "storms"
+label = "A storm every so many years (0: none)"
+type = "float"
+min = 0.0
+max = 60.0
+default = 0.0
+step = 1.0
+
+[[params]]
+name = "gap"
+label = "A felled gap's radius (m)"
+type = "float"
+min = 3.0
+max = 25.0
+default = 9.0
+step = 1.0
+
+[[params]]
+name = "speed"
+label = "Years a second"
+type = "float"
+min = 0.5
+max = 30.0
+default = 6.0
+step = 0.5
+
+[[presets]]
+name = "Bare ground"
+values = { start = "Bare ground", storms = 0.0 }
+
+[[presets]]
+name = "Stormy hills"
+values = { start = "Bare ground", storms = 4.0 }
+
+[[presets]]
+name = "A pine plantation"
+values = { start = "Planted with pine", storms = 0.0 }
+
+[[presets]]
+name = "A beech plantation"
+values = { start = "Planted with beech", storms = 0.0 }

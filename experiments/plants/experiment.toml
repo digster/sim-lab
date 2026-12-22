@@ -1,0 +1,4 @@
+title = "Procedural Plants"
+description = "How a tree gets its shape, four ways: by rewriting a string, by filling a space, by reaching for light and sharing out sap, and by growing up among others in a wood."
+tags = ["life", "procedural generation", "3D"]
+cover = "forest"
