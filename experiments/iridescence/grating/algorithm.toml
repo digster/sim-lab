@@ -1,0 +1,84 @@
+title = "Diffraction Grating"
+description = "A disc under a few lamps. Its track is so fine that every direction belongs to one wavelength, so white light fans out into rays of rainbow. Change the lamps for a fluorescent tube, and the rainbow falls apart into the few colours it is made of."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["disc.frag", "../shared/light.glsl", "../shared/gratings.glsl"]
+tags = ["diffraction", "spectra"]
+order = 1
+
+[shader]
+camera = { distance = 15.5, yaw = 24.0, pitch = 47.0, target = [0.0, 0.3, 0.0], fov = 42.0 }
+
+[[params]]
+name = "kind"
+label = "Disc"
+type = "choice"
+options = ["CD: 1,600 nm", "DVD: 740 nm", "Blu-ray: 320 nm", "As set below"]
+default = "CD: 1,600 nm"
+
+[[params]]
+name = "spacing"
+label = "Groove to groove (nm)"
+type = "float"
+min = 250.0
+max = 6000.0
+default = 2500.0
+step = 10.0
+
+[[params]]
+name = "source"
+label = "Lamps of"
+type = "choice"
+options = ["Daylight", "A fluorescent tube", "Sodium street light", "A red laser"]
+default = "Daylight"
+
+[[params]]
+name = "lamps"
+label = "Lamps"
+type = "int"
+min = 1
+max = 5
+default = 3
+
+[[params]]
+name = "wear"
+label = "Wear"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.15
+step = 0.05
+
+[[params]]
+name = "brightness"
+label = "Brightness"
+type = "float"
+min = 0.2
+max = 3.0
+default = 1.0
+step = 0.05
+
+[[presets]]
+name = "CD"
+values = { kind = "CD: 1,600 nm", source = "Daylight", lamps = 3 }
+
+[[presets]]
+name = "DVD"
+values = { kind = "DVD: 740 nm", source = "Daylight", lamps = 3 }
+
+[[presets]]
+name = "Blu-ray"
+values = { kind = "Blu-ray: 320 nm", source = "Daylight", lamps = 3 }
+
+[[presets]]
+name = "Fluorescent tube"
+values = { kind = "CD: 1,600 nm", source = "A fluorescent tube", lamps = 2 }
+
+[[presets]]
+name = "Sodium light"
+values = { kind = "CD: 1,600 nm", source = "Sodium street light", lamps = 2 }
+
+[[presets]]
+name = "Coarse grooves"
+values = { kind = "As set below", spacing = 5000.0, source = "Daylight", lamps = 2 }

@@ -1,0 +1,113 @@
+title = "Butterfly Wing"
+description = "A morpho's blue has no blue in it. Its scales carry shelves of clear chitin a few hundred atoms thick, and only blue light comes back from all of them in step. Fill the gaps with alcohol and the wing turns green; let it dry, and it is blue again."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["butterfly.frag", "wing.frag", "../shared/light.glsl", "../shared/stack.glsl"]
+tags = ["multilayer interference", "structural colour"]
+order = 3
+
+[shader]
+reset_on = ["filled", "shelves", "shelf", "space", "uneven"]
+camera = { distance = 7.2, yaw = 28.0, pitch = 52.0, target = [0.0, 0.1, 0.1], fov = 42.0 }
+
+# The colour of the scales for every slant of the light, worked out once.
+[[shader.buffers]]
+name = "table_"
+file = "wing.frag"
+format = "rgba16float"
+width = 256
+height = 1
+
+[[params]]
+name = "filled"
+label = "Gaps filled with"
+type = "choice"
+options = ["Air", "Water", "Alcohol", "Oil"]
+default = "Air"
+
+[[params]]
+name = "shelves"
+label = "Shelves"
+type = "int"
+min = 1
+max = 14
+default = 8
+
+[[params]]
+name = "shelf"
+label = "Thickness of a shelf (nm)"
+type = "float"
+min = 30.0
+max = 150.0
+default = 90.0
+step = 1.0
+
+[[params]]
+name = "space"
+label = "Gap between shelves (nm)"
+type = "float"
+min = 50.0
+max = 300.0
+default = 102.0
+step = 1.0
+
+[[params]]
+name = "uneven"
+label = "Unevenness of the shelves"
+type = "float"
+min = 0.0
+max = 3.0
+default = 1.0
+step = 0.1
+
+[[params]]
+name = "flapping"
+label = "Flapping"
+type = "float"
+min = 0.0
+max = 3.0
+default = 0.5
+step = 0.05
+
+[[params]]
+name = "open"
+label = "Wings raised, when still (rad)"
+type = "float"
+min = -0.3
+max = 1.5
+default = 0.25
+step = 0.05
+
+[[params]]
+name = "brightness"
+label = "Brightness"
+type = "float"
+min = 0.2
+max = 3.0
+default = 1.0
+step = 0.05
+
+[[presets]]
+name = "Morpho"
+values = { filled = "Air", shelves = 8, shelf = 90.0, space = 102.0 }
+
+[[presets]]
+name = "Dipped in alcohol"
+values = { filled = "Alcohol", shelves = 8, shelf = 90.0, space = 102.0 }
+
+[[presets]]
+name = "Dipped in oil"
+values = { filled = "Oil", shelves = 8, shelf = 90.0, space = 102.0 }
+
+[[presets]]
+name = "One shelf"
+values = { filled = "Air", shelves = 1, shelf = 90.0, space = 102.0 }
+
+[[presets]]
+name = "Wider gaps: green"
+values = { filled = "Air", shelves = 8, shelf = 105.0, space = 125.0 }
+
+[[presets]]
+name = "Copper"
+values = { filled = "Air", shelves = 8, shelf = 122.0, space = 148.0 }

@@ -1,0 +1,107 @@
+title = "Holographic Foil"
+description = "A card of patches, each a tiny grating with its own direction. The ones that lean right send you a lamp's light in one pure colour; tilt it, and others flash. One design hides twelve pictures in the directions: a star that turns as the card sways."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["foil.frag", "../shared/light.glsl", "../shared/gratings.glsl"]
+tags = ["diffraction", "holography", "kinegram"]
+order = 2
+
+[shader]
+camera = { distance = 13.5, yaw = 0.0, pitch = 4.0, target = [0.0, 0.0, 0.0], fov = 40.0 }
+
+[[params]]
+name = "design"
+label = "Design"
+type = "choice"
+options = ["Sparkling squares", "Rosettes", "Cracked ice", "A picture that moves"]
+default = "Cracked ice"
+
+[[params]]
+name = "grain"
+label = "Size of the patches (cm)"
+type = "float"
+min = 0.05
+max = 0.8
+default = 0.22
+step = 0.01
+
+[[params]]
+name = "finer"
+label = "Grooves further apart (times)"
+type = "float"
+min = 0.4
+max = 3.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "softness"
+label = "Unevenness of the grooves"
+type = "float"
+min = 0.01
+max = 0.3
+default = 0.09
+step = 0.01
+
+[[params]]
+name = "crumple"
+label = "Crumpled"
+type = "float"
+min = 0.0
+max = 2.0
+default = 0.3
+step = 0.05
+
+[[params]]
+name = "source"
+label = "Lamps of"
+type = "choice"
+options = ["Daylight", "A fluorescent tube", "Sodium street light", "A red laser"]
+default = "Daylight"
+
+[[params]]
+name = "lamps"
+label = "Lamps"
+type = "int"
+min = 1
+max = 4
+default = 4
+
+[[params]]
+name = "sway"
+label = "Sway"
+type = "float"
+min = 0.0
+max = 2.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "brightness"
+label = "Brightness"
+type = "float"
+min = 0.2
+max = 3.0
+default = 1.0
+step = 0.05
+
+[[presets]]
+name = "Cracked ice"
+values = { design = "Cracked ice", grain = 0.22, lamps = 4 }
+
+[[presets]]
+name = "Sparkling squares"
+values = { design = "Sparkling squares", grain = 0.16, lamps = 4 }
+
+[[presets]]
+name = "Rosettes"
+values = { design = "Rosettes", grain = 0.2, lamps = 4 }
+
+[[presets]]
+name = "A picture that moves"
+values = { design = "A picture that moves", grain = 0.2, softness = 0.12, crumple = 0.0, lamps = 1 }
+
+[[presets]]
+name = "Wrapping paper"
+values = { design = "Rosettes", grain = 0.1, crumple = 1.5, lamps = 4 }
