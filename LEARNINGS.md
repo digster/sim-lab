@@ -454,3 +454,45 @@ A raycast car's wheels are rays cast down the body's own axis, so they hold it u
 ## The drawn ground must reach as far as the physics ground
 
 Game Car Physics' height function went on for ever, but its drawn grid stopped 21 m beyond the circuit's verges, so a car driven off the circuit carried on over empty sky. The hills now fade to a flat plain over the grid's last 15 m (`DETAIL` in `experiments/game-car/shared/terrain.ts`), and the plain is drawn as four flat rectangles round the grid out to 5 km (`plainMesh` in `shared/sketch.ts`). A test checks the plain is flat beyond the grid and the hills round the circuit are unchanged.
+
+## Taking several numbers from a list at once is slow in a hot loop
+
+`const [a, b, c] = [x[i], x[j], x[k]]` reads well, and V8 does not always compile it away: in loops that run a hundred thousand times a frame it made cloth three times slower (`pull`, `part` and `rest` in `experiments/cloth/shared/fabric.ts`), and splat training a quarter slower. Write such loops with one `const` a line, and keep the short form for everything else. `Math.hypot` is another: replacing it by a square root made the scene in `experiments/gaussian-splatting/shared/scene.ts` 3.5 times faster.
+
+## The sign of i decides whether a layer soaks light up or makes it
+
+With refractive index n + ik, the matrix of a thin layer must have −i sin δ off its diagonal; with +i the same formula is right for n − ik. Mixed up, absorbing layers amplify, and reflectances above 1 (or odd colours) give it away. Clear layers look right either way, so test one that absorbs (`experiments/iridescence/shared/stack.glsl`, `layers/optics.ts`).
+
+## A buffer's name cannot name anything else, not even a member
+
+The shader runtime makes each `[[shader.buffers]]` name a macro. A function argument, a local variable or a struct member of the same name then fails to compile with "Expected RightParen" in the generated declarations (`water` in Paint and Ink's `laid.glsl` and `Stroke.water` both did). `glsl_cpu.py` defines the names so that it refuses them too.
+
+## What makes the dark line round a watercolour wash
+
+Not faster drying at the rim, as one reads: that dried the rim out, the wash shrank, and its edge *faded*. Water runs outwards to dry paper, which it does not cross, and leaves its pigment there; the longer it stays wet, the darker the line (`experiments/paint-and-ink/watercolour/wash.frag`; measured in its README). Vary one thing and measure before believing the explanation.
+
+## Processors crawl on numbers too small for full precision
+
+A simulation that fades towards zero (ink, water) ends in subnormal floats, on which a processor is up to a hundred times slower; graphics cards flush them to zero. Ports of shaders to C or C++ must set the same mode (`_mm_setcsr(_mm_getcsr() | 0x8040)`, in `scripts/headless/glsl_cpu.py`).
+
+## A canvas that is not on the page stops after half a minute
+
+Chrome stops giving frames to an `OffscreenCanvas` whose placeholder is not in the document, so captures of web sketches longer than about 30 seconds silently showed an earlier moment. `scripts/headless/sketch.mjs` now adds the canvas to the page.
+
+## Whole-number parameters take no step
+
+`step` is only for `float` parameters; on an `int` the manifest is refused ("unknown field `step`") and the card shows an error. The library test (`cargo test -p simlab-core --test library`) finds it in a tenth of a second: run it after writing manifests, not at the end.
+
+## Cloth is only as thick as its corners are close
+
+Self-collision between corners holds only if they are pushed apart by more than they are spaced: at 2.1 cm apart, a thickness of 2.4 cm let nothing through, 1.8 cm let 20 edges through and 1.2 cm more than 0.6 cm did, since what has slipped through is then held on the wrong side (`experiments/cloth/self-collision/README.md`). Front and back of a garment must be kept apart while they are sewn, too.
+
+## Small traps in small physics
+
+- Pushing a node out of a body by moving it stores energy in the springs beside it; count it, or remove the matching speed (Destruction's finite elements).
+- Muscles without a limit on power let evolved creatures fling themselves; give them a force that falls with speed (Evolving Creatures).
+- A wind-tunnel outlet must swallow wakes: thicker air over the last ten cells and no inflow (Wind Tunnel's 3D car).
+- Greenshields' straight speed curve makes traffic waves run forwards; real ones run back, which needs flow to fall off early (Phantom Traffic Jams).
+- In crowds, starting from a perfect circle deadlocks; a little unevenness is not noise but part of the problem (Passing Without Bumping).
+- Animals need a fixed cost of living, or selection shrinks them without end (Evolving World).
+- `-ffast-math` removes checks for NaN; keep `-fno-finite-math-only`.

@@ -30,7 +30,6 @@ type = "int"
 min = 40
 max = 4000
 default = 200
-step = 20
 
 [[params]]
 name = "speed"

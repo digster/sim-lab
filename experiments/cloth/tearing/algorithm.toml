@@ -37,7 +37,6 @@ type = "int"
 min = 16
 max = 80
 default = 48
-step = 2
 
 [[params]]
 name = "wind"

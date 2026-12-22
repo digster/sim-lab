@@ -14,7 +14,6 @@ type = "int"
 min = 9
 max = 75
 default = 42
-step = 3
 
 [[params]]
 name = "grid"

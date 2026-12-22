@@ -14,7 +14,6 @@ type = "int"
 min = 9
 max = 75
 default = 42
-step = 3
 
 [[params]]
 name = "begin"
@@ -30,7 +29,6 @@ type = "int"
 min = 50
 max = 5000
 default = 2500
-step = 50
 
 [[params]]
 name = "most"
@@ -39,7 +37,6 @@ type = "int"
 min = 100
 max = 12000
 default = 5000
-step = 100
 
 [[params]]
 name = "restless"
@@ -57,7 +54,6 @@ type = "int"
 min = 200
 max = 20000
 default = 3000
-step = 100
 
 [[params]]
 name = "sided"

@@ -197,11 +197,11 @@ Rust types the interface sees derive `ts_rs::TS`. `cargo test` writes them to `a
 | Smoke check | `SIMLAB_SMOKE=1` | The real app: display-rate output, pane alignment by geometry and pixels, input, hiding, recording a mesh shader; live editing on a scaffolded experiment (a README rewritten on disk shows in About with its image and re-runs nothing, edit on disk, broken edit kept, `save_source`), a recording decoded back to the shader's colour, a snapshot, keys reaching a shader, a Python video clip rendered and played, a TypeScript sketch with errors at its `.ts` lines; the web seed running in WKWebView and captured; a comparison of a shader and a native program (both layers aligned by geometry and pixels, linked drag, exit); then the Rust and Python seeds build, animate and follow forwarded drags and keys. `scripts/package.sh --smoke` runs it in the packaged app opened through LaunchServices |
 | Library tour | `SIMLAB_SMOKE_TOUR`, `scripts/tour.sh` | Every algorithm in `experiments/` opened in the real app (through its folder's card, then its experiment's): it runs (no error state, live outputs at 10 fps or more), and its capture is a picture, not a flat frame; captures kept in `smoke-output/tour/` |
 
-Off the Mac, `scripts/check-cloud.sh` runs every layer above except the shell's tests and the smoke check, which need macOS; `scripts/headless/` runs single experiments (see Developer workflows).
+Off the Mac, `scripts/check-cloud.sh` runs every layer above except the shell's tests and the smoke check, which need macOS; `scripts/headless/` runs single experiments (see Developer workflows). Two experiments' tests run shaders on the processor and need `g++` and GLM (`libglm-dev`); without them that part says it is skipped.
 
 ## The library (`experiments/`)
 
-Forty-one experiments. Patterns worth copying:
+Fifty-nine experiments, 241 algorithms. Patterns worth copying:
 
 - **Shared scenes.** Shading Models and Light Transport keep the scene in a `.glsl` library in `shared/` (and Light Transport its image pass in `shared/display.frag`); each algorithm's file holds only what differs, so a linked comparison isolates the algorithm.
 - **Stateful shaders.** Gray-Scott, Life-like CA, GPU Fluid (six buffers, one repeated 30 times, and a 1×1 buffer that remembers the pointer) and the three Light Transport renderers (accumulation in 32-bit floats, `reset_on` naming the parameters that matter).
@@ -234,6 +234,17 @@ Forty-one experiments. Patterns worth copying:
 - **A volume in a 2D buffer.** Fluid Simulation's 3D Smoke packs a 64³ volume into 512 × 512 buffers as an 8 × 8 atlas of slices (`smoke-3d/common.glsl`): `FETCH` reads a voxel with `texelFetch`, `SAMPLE` reads trilinearly from two hardware-filtered slices, each point kept half a texel inside its tile so filtering never crosses into the next slice (so the buffers it samples are `rgba16float`, linear; the pressure solve's are `rgba32float`, fetched only). Shadows are a buffer pass of their own, once per voxel per step, not a ray per sample.
 - **Generators drawn as tiles.** Maze Generation's six algorithms are `function*`s yielding carve/wall/walk events over `shared/maze.ts`; the sketch replays a few a frame and draws a block maze (cell, passage and wall tiles, one pixel each, in a small `OffscreenCanvas` scaled up without smoothing), repainting only when something changed. Crisp at any size, with no canvas strokes.
 - **Python image output.** The Buddhabrot refines a still with `lab.image()`.
+
+The experiments added together in December 2026 (Destruction to Iridescent Materials, and the later algorithms of Cloth, N-Body Gravity, Water Rendering and Wind Tunnel) share some more:
+
+- **A kit, copied and tested identical.** `kit.ts` (clamping, seeded chance, panels, charts, a 2D view called `Plane`) and `view3.ts` (WebGL2: meshes, instances, shadows, lines, an orbit camera, a 2D overlay) live in `experiments/destruction/shared/`; `scripts/sync-kit.sh <experiment> [kit.ts view3.ts]` copies them into another experiment's `shared/`, and `experiments/destruction/tests/copies.test.mjs` fails when any copy differs. Change the originals, then sync.
+- **A model apart from its sketch, measured.** As in the Cars group. Numbers in the READMEs come from running the models in Node; the tests hold the ones that matter (closed forms, conservation, published values).
+- **Custom passes in a shared 3D view.** `View3.end` leaves the depth buffer and `viewProjection`, so a sketch can draw with programs of its own before `overlay`: points, splats and a ray-marched volume in `experiments/gaussian-splatting/*/main.ts`.
+- **Learning in the worker, in slices.** Gaussian Splatting trains on the processor for about 13 ms a frame (`budget` in `shared/studio.ts`); long jobs are generators (`sweeping` in `shared/stereo.ts`) or can stop in the middle of a step and go on (`Field.learn`). Gradients are written by hand and compared with small steps in the tests.
+- **GLSL checked on the processor.** `scripts/headless/glsl_cpu.py` turns a shader's own source into C++ (GLM) and steps it; Paint and Ink's tests use it to show that pigment, ink and water are conserved, Iridescent Materials' to compare a shader's table with the same sums in TypeScript. They are skipped where `uv`, `g++` or GLM is missing.
+- **A buffer that works out what is the same everywhere.** Paint and Ink's `brush.frag` works out in a buffer of a few texels what every brush does in this step, so that 400,000 places need not each find out (`watercolour/brush.frag`, `oil/brush.frag`).
+- **A sheet of fixed size in a pane of any shape.** Paint and Ink simulates 800 × 500 places whatever the pane; `shared/hand.frag`, scaled with the pane, is what tells the pointer's place on it.
+- **Cloth of any shape.** `experiments/cloth/shared/fabric.ts` (triangles, XPBD, capsules, splitting at corners, seams) serves the three algorithms about what cloth has to put up with; the older `cloth.ts` (a square grid) stays with the four that compare solvers.
 
 The Cars group (twelve experiments, all TypeScript sketches) has its own:
 

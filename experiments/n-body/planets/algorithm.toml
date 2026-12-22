@@ -30,7 +30,6 @@ type = "int"
 min = 0
 max = 3000
 default = 700
-step = 50
 
 [[params]]
 name = "method"

@@ -14,7 +14,6 @@ type = "int"
 min = 9
 max = 75
 default = 42
-step = 3
 
 [[params]]
 name = "grid"
@@ -31,7 +30,6 @@ type = "int"
 min = 64
 max = 2048
 default = 384
-step = 64
 
 [[params]]
 name = "steps"
@@ -40,7 +38,6 @@ type = "int"
 min = 200
 max = 10000
 default = 3000
-step = 100
 
 [[params]]
 name = "thrift"

@@ -27,7 +27,6 @@ type = "int"
 min = 16
 max = 80
 default = 42
-step = 2
 
 [[params]]
 name = "thickness"
