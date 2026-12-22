@@ -1,0 +1,79 @@
+title = "Wave Function Collapse"
+description = "A large picture in the manner of a small one: every patch of it is a patch of the sample. Each place could be anything until its neighbours rule things out. Draw on the sample and see what changes, or ask for a colour somewhere and let the rest fit."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "wfc.ts", "../shared/kit.ts"]
+tags = ["constraint propagation", "texture synthesis", "entropy"]
+order = 1
+
+[[params]]
+name = "sample"
+label = "Sample"
+type = "choice"
+options = ["Rooms", "Islands", "Circuit", "Flowers", "Knots"]
+default = "Rooms"
+
+[[params]]
+name = "wide"
+label = "Width (squares)"
+type = "int"
+min = 16
+max = 110
+default = 56
+
+[[params]]
+name = "loops"
+label = "Goes on over its edges"
+type = "bool"
+default = false
+
+[[params]]
+name = "seed"
+label = "Which one"
+type = "int"
+min = 1
+max = 99
+default = 1
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["Colours", "Doubt"]
+default = "Colours"
+
+[[params]]
+name = "speed"
+label = "Places a second"
+type = "float"
+min = 5.0
+max = 3000.0
+default = 240.0
+step = 5.0
+
+[[params]]
+name = "again"
+label = "Another when done"
+type = "bool"
+default = true
+
+[[presets]]
+name = "Rooms"
+values = { sample = "Rooms", wide = 56, show = "Colours" }
+
+[[presets]]
+name = "Islands"
+values = { sample = "Islands", wide = 60, show = "Colours" }
+
+[[presets]]
+name = "Circuit"
+values = { sample = "Circuit", wide = 60, show = "Colours" }
+
+[[presets]]
+name = "Flowers"
+values = { sample = "Flowers", wide = 50, show = "Colours" }
+
+[[presets]]
+name = "Where the doubt is"
+values = { sample = "Knots", wide = 50, show = "Doubt" }

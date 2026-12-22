@@ -1,0 +1,119 @@
+title = "Shape Grammar"
+description = "A building from one box and some thirty rules: a plot becomes blocks, a block fronts and a roof, a front floors, a floor bays, a bay wall and window. Watch it stage by stage, pull it apart, or build a street of them, no two alike."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "grammar.ts", "../shared/kit.ts", "../shared/view3.ts"]
+tags = ["split grammar", "architecture", "WebGL", "3D"]
+order = 3
+
+[[params]]
+name = "style"
+label = "Style"
+type = "choice"
+options = ["Boulevard", "Brick tenement", "Timbered house", "Villa", "Glass tower"]
+default = "Boulevard"
+
+[[params]]
+name = "floors"
+label = "Floors"
+type = "int"
+min = 1
+max = 30
+default = 5
+
+[[params]]
+name = "wide"
+label = "Width (m)"
+type = "float"
+min = 6.0
+max = 30.0
+default = 16.0
+step = 0.5
+
+[[params]]
+name = "deep"
+label = "Depth (m)"
+type = "float"
+min = 6.0
+max = 26.0
+default = 13.0
+step = 0.5
+
+[[params]]
+name = "row"
+label = "Houses in a row"
+type = "int"
+min = 1
+max = 7
+default = 1
+
+[[params]]
+name = "seed"
+label = "Which one"
+type = "int"
+min = 1
+max = 99
+default = 1
+
+[[params]]
+name = "depth"
+label = "Stages"
+type = "int"
+min = 0
+max = 7
+default = 7
+
+[[params]]
+name = "grow"
+label = "Stage by stage"
+type = "bool"
+default = true
+
+[[params]]
+name = "speed"
+label = "Stages a second"
+type = "float"
+min = 0.2
+max = 5.0
+default = 0.8
+step = 0.1
+
+[[params]]
+name = "apart"
+label = "Pull apart"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.0
+step = 0.02
+
+[[params]]
+name = "turn"
+label = "Turn slowly"
+type = "bool"
+default = true
+
+[[presets]]
+name = "Boulevard"
+values = { style = "Boulevard", floors = 6, row = 1, apart = 0.0 }
+
+[[presets]]
+name = "A street of brick"
+values = { style = "Brick tenement", floors = 5, wide = 11.0, row = 5, apart = 0.0 }
+
+[[presets]]
+name = "Timbered houses"
+values = { style = "Timbered house", floors = 3, wide = 9.0, deep = 10.0, row = 4, apart = 0.0 }
+
+[[presets]]
+name = "Glass tower"
+values = { style = "Glass tower", floors = 24, wide = 20.0, deep = 18.0, row = 1, apart = 0.0 }
+
+[[presets]]
+name = "Villa"
+values = { style = "Villa", floors = 2, wide = 15.0, deep = 13.0, row = 1, apart = 0.0 }
+
+[[presets]]
+name = "Pulled apart"
+values = { style = "Boulevard", floors = 4, row = 1, apart = 0.4 }

@@ -1,0 +1,73 @@
+title = "Furnished Flat"
+description = "A flat designed by rules. Plans are tried until one has daylight, a hall that opens on nearly all, and no way through a bedroom. Then every piece of furniture looks for a place where it has its back to a wall and is in nobody's way, stepping back when it is stuck."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "flat.ts", "../shared/kit.ts"]
+tags = ["constraint satisfaction", "backtracking", "treemap"]
+order = 2
+
+[[params]]
+name = "bedrooms"
+label = "Bedrooms"
+type = "int"
+min = 1
+max = 3
+default = 2
+
+[[params]]
+name = "study"
+label = "A study"
+type = "bool"
+default = true
+
+[[params]]
+name = "seed"
+label = "Which one"
+type = "int"
+min = 1
+max = 99
+default = 1
+
+[[params]]
+name = "places"
+label = "Show the places still open"
+type = "bool"
+default = true
+
+[[params]]
+name = "zones"
+label = "Show the room each needs"
+type = "bool"
+default = false
+
+[[params]]
+name = "speed"
+label = "Steps a second"
+type = "float"
+min = 0.5
+max = 60.0
+default = 2.5
+step = 0.5
+
+[[params]]
+name = "more"
+label = "Another when done"
+type = "bool"
+default = true
+
+[[presets]]
+name = "Two bedrooms and a study"
+values = { bedrooms = 2, study = true }
+
+[[presets]]
+name = "For one"
+values = { bedrooms = 1, study = false }
+
+[[presets]]
+name = "A family's"
+values = { bedrooms = 3, study = true }
+
+[[presets]]
+name = "The room each piece needs"
+values = { zones = true, places = false }
