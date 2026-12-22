@@ -1,0 +1,4 @@
+title = "Destruction and Fracture"
+description = "A ball fired through glass, concrete, wood and reinforced concrete, broken three ways: Voronoi pieces cut beforehand, as games do it; cells joined by bonds that snap when the stress in them is too much; and finite elements that split where the material is overstressed. In slow motion, with the energy each panel took."
+tags = ["simulation", "physics", "fracture"]
+cover = "bonds"

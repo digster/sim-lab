@@ -1,0 +1,172 @@
+title = "Watercolour"
+description = "Water and pigment on rough paper. Washes dry with a dark rim, blue gathers in the hollows of the sheet, clean water dropped into damp paint pushes it aside, and one glaze shows through another. Paint with the pointer, wet or dry."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["wash.frag", "settle.frag", "carry.frag", "sheet.frag", "brush.frag", "image.frag", "../shared/hand.frag", "../shared/paper.glsl", "../shared/pigments.glsl", "../shared/sheet.glsl", "flow.glsl"]
+tags = ["shallow water", "Kubelka-Munk", "GPU simulation"]
+order = 1
+
+[shader]
+steps = "speed"
+reset_on = ["start"]
+
+# In this order in every step: where the pointer is; what each brush does; the paper; what lies on it
+# and what swims in the water (four paints each); and the water itself, last,
+# since settling and carrying use it as it stood before it moved.
+[[shader.buffers]]
+name = "hand"
+file = "../shared/hand.frag"
+format = "rgba32float"
+filter = "nearest"
+scale = 0.1
+
+[[shader.buffers]]
+name = "brush"
+file = "brush.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 3
+height = 4
+
+[[shader.buffers]]
+name = "sheet"
+file = "sheet.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 800
+height = 500
+
+[[shader.buffers]]
+name = "settled"
+file = "settle.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 800
+height = 500
+
+[[shader.buffers]]
+name = "afloat"
+file = "carry.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 800
+height = 500
+
+[[shader.buffers]]
+name = "wash"
+file = "wash.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 800
+height = 500
+
+[[params]]
+name = "start"
+label = "Begin with"
+type = "choice"
+options = ["A small landscape", "Swatches", "A blank sheet"]
+default = "A small landscape"
+
+[[params]]
+name = "palette"
+label = "Palette"
+type = "choice"
+options = ["Cobalt, rose, yellow, umber", "Phthalo green, red, yellow, ultramarine", "Ultramarine, red, yellow, white"]
+default = "Cobalt, rose, yellow, umber"
+
+[[params]]
+name = "colour"
+label = "On the brush"
+type = "choice"
+options = ["First paint", "Second paint", "Third paint", "Fourth paint", "Clean water"]
+default = "First paint"
+
+[[params]]
+name = "size"
+label = "Brush (% of the sheet's height)"
+type = "float"
+min = 0.5
+max = 15.0
+default = 4.0
+step = 0.5
+
+[[params]]
+name = "load"
+label = "Paint on the brush"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.3
+step = 0.02
+
+[[params]]
+name = "wetness"
+label = "Water on the brush"
+type = "float"
+min = 0.05
+max = 2.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "grain"
+label = "Roughness of the paper"
+type = "float"
+min = 0.0
+max = 1.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "drying"
+label = "Drying"
+type = "float"
+min = 0.0
+max = 4.0
+default = 1.0
+step = 0.1
+
+[[params]]
+name = "tilt"
+label = "Tilt of the board"
+type = "float"
+min = 0.0
+max = 4.0
+default = 0.0
+step = 0.1
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["The picture", "The water"]
+default = "The picture"
+
+[[params]]
+name = "speed"
+label = "Steps a frame"
+type = "int"
+min = 0
+max = 24
+default = 8
+
+[[presets]]
+name = "A small landscape"
+values = { start = "A small landscape", palette = "Cobalt, rose, yellow, umber" }
+
+[[presets]]
+name = "Swatches"
+values = { start = "Swatches", palette = "Cobalt, rose, yellow, umber" }
+
+[[presets]]
+name = "Tilted board"
+values = { start = "Swatches", tilt = 3.0 }
+
+[[presets]]
+name = "Smooth paper"
+values = { start = "Swatches", grain = 0.0 }
+
+[[presets]]
+name = "Paint something"
+values = { start = "A blank sheet", colour = "First paint", wetness = 1.0 }

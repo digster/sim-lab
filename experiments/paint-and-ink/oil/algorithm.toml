@@ -1,0 +1,145 @@
+title = "Oil and Brush"
+description = "Paint thick enough to throw a shadow. Every hair of a brush holds its own paint, lays some of it down and takes some up, so colours mix on the canvas and in the brush. Eight brushes paint a wheat field, large forms first; the ninth is yours."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["paint.frag", "bristles.frag", "brush.frag", "image.frag", "../shared/hand.frag", "../shared/paper.glsl", "../shared/sheet.glsl", "../shared/pigments.glsl", "contact.glsl", "motif.glsl"]
+tags = ["painterly rendering", "Kubelka-Munk", "GPU simulation"]
+order = 3
+
+[shader]
+steps = "speed"
+reset_on = ["start"]
+
+# In every step: the pointer; where each brush goes; what its hairs hold; the canvas.
+[[shader.buffers]]
+name = "hand"
+file = "../shared/hand.frag"
+format = "rgba32float"
+filter = "nearest"
+scale = 0.1
+
+[[shader.buffers]]
+name = "brush"
+file = "brush.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 9
+height = 3
+
+[[shader.buffers]]
+name = "bristles"
+file = "bristles.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 48
+height = 9
+
+[[shader.buffers]]
+name = "paint"
+file = "paint.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 800
+height = 500
+
+[[params]]
+name = "start"
+label = "Begin with"
+type = "choice"
+options = ["A wheat field", "A bare canvas"]
+default = "A wheat field"
+
+[[params]]
+name = "tool"
+label = "Tool"
+type = "choice"
+options = ["A dipped brush", "A clean brush", "A palette knife"]
+default = "A dipped brush"
+
+[[params]]
+name = "colour"
+label = "Paint"
+type = "choice"
+options = ["Cobalt blue", "Cadmium red", "Cadmium yellow", "White", "Dark green"]
+default = "Cadmium yellow"
+
+[[params]]
+name = "size"
+label = "Brush (% of the canvas's height)"
+type = "float"
+min = 0.5
+max = 12.0
+default = 3.0
+step = 0.1
+
+[[params]]
+name = "load"
+label = "Paint on the brush"
+type = "float"
+min = 0.1
+max = 3.0
+default = 1.4
+step = 0.1
+
+[[params]]
+name = "pressure"
+label = "How hard it presses"
+type = "float"
+min = 0.1
+max = 2.0
+default = 0.8
+step = 0.05
+
+[[params]]
+name = "stiffness"
+label = "Stiffness of the paint"
+type = "float"
+min = 0.0
+max = 0.5
+default = 0.12
+step = 0.01
+
+[[params]]
+name = "relief"
+label = "Relief"
+type = "float"
+min = 0.0
+max = 2.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["The picture", "How thick it lies", "Mixed as light, not as paint"]
+default = "The picture"
+
+[[params]]
+name = "speed"
+label = "Steps a frame"
+type = "int"
+min = 0
+max = 24
+default = 8
+
+[[presets]]
+name = "A wheat field"
+values = { start = "A wheat field", show = "The picture", stiffness = 0.12 }
+
+[[presets]]
+name = "Mixed as light"
+values = { start = "A wheat field", show = "Mixed as light, not as paint" }
+
+[[presets]]
+name = "Runny paint"
+values = { start = "A wheat field", show = "The picture", stiffness = 0.0 }
+
+[[presets]]
+name = "Thickness"
+values = { start = "A wheat field", show = "How thick it lies" }
+
+[[presets]]
+name = "Paint something"
+values = { start = "A bare canvas", tool = "A dipped brush", colour = "Cadmium yellow", size = 4.0 }

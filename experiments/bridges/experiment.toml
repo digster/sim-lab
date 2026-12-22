@@ -1,0 +1,4 @@
+title = "Bridge Engineering"
+description = "Trusses, arches and cables over a river, with heavier and heavier traffic. See which members are pulled and which are pushed, find the one that goes first, and watch the rest follow. The same bridges at rest, in motion, and designing themselves."
+tags = ["physics", "engineering", "optimisation"]
+cover = "statics"

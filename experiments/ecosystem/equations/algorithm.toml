@@ -1,0 +1,80 @@
+title = "Eaters and Eaten"
+description = "Prey and predators as two numbers going round each other. From Lotka and Volterra's endless circles, to a balance that a richer pasture upsets, to a third level that never does the same thing twice. Click on the map to start anywhere."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "food.ts", "../shared/kit.ts"]
+tags = ["differential equations", "limit cycle", "chaos"]
+order = 1
+
+[[params]]
+name = "model"
+label = "Model"
+type = "choice"
+options = ["Lotka-Volterra", "Rosenzweig-MacArthur", "Three levels"]
+default = "Rosenzweig-MacArthur"
+
+[[params]]
+name = "rich"
+label = "Richness of the pasture"
+type = "float"
+min = 0.2
+max = 3.0
+default = 1.0
+step = 0.02
+
+[[params]]
+name = "greed"
+label = "How greedily predators eat"
+type = "float"
+min = 0.5
+max = 10.0
+default = 5.0
+step = 0.1
+
+[[params]]
+name = "full"
+label = "How soon they are full"
+type = "float"
+min = 0.0
+max = 8.0
+default = 3.0
+step = 0.1
+
+[[params]]
+name = "death"
+label = "How fast they die"
+type = "float"
+min = 0.05
+max = 1.5
+default = 0.6
+step = 0.01
+
+[[params]]
+name = "quick"
+label = "Time runs"
+type = "float"
+min = 0.5
+max = 40.0
+default = 6.0
+step = 0.5
+
+[[presets]]
+name = "Lotka and Volterra's circles"
+values = { model = "Lotka-Volterra", greed = 1.5, death = 0.5 }
+
+[[presets]]
+name = "A poor pasture: it settles"
+values = { model = "Rosenzweig-MacArthur", rich = 0.5, greed = 5.0, full = 3.0, death = 0.6 }
+
+[[presets]]
+name = "A richer one: round and round"
+values = { model = "Rosenzweig-MacArthur", rich = 1.0, greed = 5.0, full = 3.0, death = 0.6 }
+
+[[presets]]
+name = "Too rich: close to dying out"
+values = { model = "Rosenzweig-MacArthur", rich = 2.4, greed = 5.0, full = 3.0, death = 0.6 }
+
+[[presets]]
+name = "Three levels: chaos"
+values = { model = "Three levels", rich = 1.0, greed = 5.0, full = 3.0, death = 0.4 }

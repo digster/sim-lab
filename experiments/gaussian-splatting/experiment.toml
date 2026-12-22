@@ -1,0 +1,4 @@
+title = "3D Gaussian Splatting"
+description = "One small scene, photographed from forty sides, and four ways to rebuild it: points, a mesh, a neural radiance field and Gaussian splats. All four work from the same pictures while you watch, and are judged by photographs they never saw."
+tags = ["3D reconstruction", "radiance fields", "machine learning"]
+cover = "splats"

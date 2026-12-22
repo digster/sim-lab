@@ -1,0 +1,112 @@
+title = "Magnetic Levitation"
+description = "A ball hung in the air under an electromagnet, or a train under its rail. No steady magnet can do it: the gap is measured thousands of times a second and the current changed to match. Choose the gains on a map of what can work, and knock the ball about."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "float.ts", "../shared/kit.ts"]
+tags = ["maglev", "control", "stability"]
+order = 5
+
+[[params]]
+name = "scene"
+label = "Hanging"
+type = "choice"
+options = ["Ball", "Train"]
+default = "Ball"
+
+[[params]]
+name = "on"
+label = "Control on"
+type = "bool"
+default = true
+
+[[params]]
+name = "p"
+label = "P: answer to distance"
+type = "float"
+min = 0.0
+max = 5.0
+default = 2.0
+step = 0.1
+
+[[params]]
+name = "d"
+label = "D: answer to speed"
+type = "float"
+min = 0.0
+max = 20.0
+default = 8.0
+step = 0.5
+
+[[params]]
+name = "i"
+label = "I: answer to what lasts"
+type = "float"
+min = 0.0
+max = 20.0
+default = 3.0
+step = 0.5
+
+[[params]]
+name = "lag"
+label = "Magnet's lag (ms)"
+type = "float"
+min = 0.5
+max = 10.0
+default = 2.0
+step = 0.1
+
+[[params]]
+name = "rate"
+label = "Readings a second"
+type = "int"
+min = 100
+max = 10000
+default = 4000
+
+[[params]]
+name = "noise"
+label = "Sensor's error (mm)"
+type = "float"
+min = 0.0
+max = 0.5
+default = 0.02
+step = 0.01
+
+[[params]]
+name = "knock"
+label = "Knock (times its weight)"
+type = "float"
+min = 0.5
+max = 15.0
+default = 3.0
+step = 0.5
+
+[[params]]
+name = "slow"
+label = "Slow motion (times)"
+type = "float"
+min = 1.0
+max = 50.0
+default = 1.0
+step = 1.0
+
+[[presets]]
+name = "Held"
+values = { on = true, p = 2.0, d = 8.0, i = 3.0, rate = 4000 }
+
+[[presets]]
+name = "Steady magnet (Earnshaw)"
+values = { on = false, slow = 10.0 }
+
+[[presets]]
+name = "Only P: shakes itself loose"
+values = { on = true, p = 2.0, d = 1.0, slow = 5.0 }
+
+[[presets]]
+name = "Too few readings"
+values = { on = true, p = 2.0, d = 8.0, rate = 250, slow = 5.0 }
+
+[[presets]]
+name = "Train on a bumpy rail"
+values = { scene = "Train", on = true, p = 3.0, d = 10.0 }

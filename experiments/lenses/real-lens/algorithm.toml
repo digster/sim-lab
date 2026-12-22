@@ -1,0 +1,114 @@
+title = "Real Lens"
+description = "Rays traced from the film out through every glass surface of a real design, each colour bending by its own index. Cat's-eye bokeh and dark corners, soft edges, colour fringes, barrel distortion and a fisheye's bent horizon all come out of the glass by themselves. Drag to move the camera, scroll to go nearer."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["expose.frag", "../shared/scene.glsl", "../shared/lenses.glsl", "../shared/image.frag"]
+tags = ["ray tracing", "aberrations", "dispersion", "progressive"]
+order = 3
+
+[shader]
+steps = "speed"
+reset_on = ["camera", "lens", "focus", "fNumber", "blades", "scene", "dispersion", "shift"]
+camera = { distance = 0.95, yaw = 0.0, pitch = 8.0, target = [0.0, 0.14, 0.0] }
+
+[[shader.buffers]]
+name = "exposed"
+file = "expose.frag"
+format = "rgba32float"
+filter = "nearest"
+
+[[params]]
+name = "lens"
+label = "Lens"
+type = "choice"
+options = ["Single lens", "Achromat", "Triplet", "Double Gauss", "Wide angle", "Fisheye"]
+default = "Double Gauss"
+
+[[params]]
+name = "focus"
+label = "Focus distance (m)"
+type = "float"
+min = 0.25
+max = 10.0
+default = 0.82
+step = 0.01
+
+[[params]]
+name = "fNumber"
+label = "f-number"
+type = "float"
+min = 1.4
+max = 22.0
+default = 2.0
+step = 0.1
+
+[[params]]
+name = "blades"
+label = "Iris blades (0: round)"
+type = "int"
+min = 0
+max = 9
+default = 7
+
+[[params]]
+name = "scene"
+label = "Scene"
+type = "choice"
+options = ["Table at night", "Chart"]
+default = "Table at night"
+
+[[params]]
+name = "exposure"
+label = "Exposure (stops)"
+type = "float"
+min = -4.0
+max = 4.0
+default = 0.6
+step = 0.1
+
+[[params]]
+name = "speed"
+label = "Rays per pixel per frame"
+type = "int"
+min = 0
+max = 16
+default = 4
+
+[[params]]
+name = "dispersion"
+label = "Colour spread of the glasses (times real)"
+type = "float"
+min = 0.0
+max = 5.0
+default = 1.0
+step = 0.1
+
+[[params]]
+name = "shift"
+label = "Film moved back (mm)"
+type = "float"
+min = -2.0
+max = 2.0
+default = 0.0
+step = 0.05
+
+[[presets]]
+name = "Portrait lens, wide open"
+values = { lens = "Double Gauss", fNumber = 2.0, focus = 0.82, blades = 7 }
+
+[[presets]]
+name = "A magnifying glass for a lens"
+values = { lens = "Single lens", fNumber = 2.8, focus = 0.82, dispersion = 1.0 }
+
+[[presets]]
+name = "Stopped down"
+values = { lens = "Double Gauss", fNumber = 11.0, focus = 0.95 }
+
+[[presets]]
+name = "Fisheye on the chart"
+values = { lens = "Fisheye", scene = "Chart", fNumber = 5.6, focus = 1.15 }
+
+[[presets]]
+name = "Single lens on the chart"
+values = { lens = "Single lens", scene = "Chart", fNumber = 5.6, focus = 1.15 }

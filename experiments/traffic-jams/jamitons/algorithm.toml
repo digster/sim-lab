@@ -1,0 +1,69 @@
+title = "Jamitons"
+description = "Traffic as a fluid, with a crowding and a speed at every place and no cars at all. When news travels through it more slowly than drivers would like, even flow breaks up into waves that keep their shape, like detonations. Press on the road to start one."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "gas.ts", "../shared/kit.ts", "../shared/road.ts"]
+tags = ["conservation law", "finite volumes", "waves"]
+order = 4
+
+[[params]]
+name = "crowd"
+label = "Crowding (% of full)"
+type = "float"
+min = 5.0
+max = 90.0
+default = 55.0
+step = 1.0
+
+[[params]]
+name = "length"
+label = "Length of the road (km)"
+type = "float"
+min = 0.5
+max = 5.0
+default = 2.0
+step = 0.1
+
+[[params]]
+name = "tau"
+label = "Seconds drivers take to settle"
+type = "float"
+min = 1.0
+max = 20.0
+default = 6.0
+step = 0.5
+
+[[params]]
+name = "stiff"
+label = "How hard crowding ahead pushes back (m/s)"
+type = "float"
+min = 2.0
+max = 24.0
+default = 4.0
+step = 0.5
+
+[[params]]
+name = "quick"
+label = "Time runs (times)"
+type = "float"
+min = 1.0
+max = 40.0
+default = 15.0
+step = 1.0
+
+[[presets]]
+name = "Jamitons"
+values = { crowd = 55.0, tau = 6.0, stiff = 4.0 }
+
+[[presets]]
+name = "Light traffic: waves run forwards"
+values = { crowd = 18.0, tau = 6.0, stiff = 4.0 }
+
+[[presets]]
+name = "Watchful drivers"
+values = { crowd = 55.0, tau = 6.0, stiff = 14.0 }
+
+[[presets]]
+name = "Nearly full"
+values = { crowd = 85.0, tau = 6.0, stiff = 5.0 }

@@ -1,0 +1,80 @@
+title = "Bending a Bar"
+description = "A bar in a vice, bent and let go. Its outside flows, its core does not, and what comes back is springback; what stays locked in is residual stress. A machine learns how far to overbend, or take the end yourself, and a torch to the bend."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "bar.ts", "../shared/kit.ts", "../shared/metal.ts"]
+tags = ["plasticity", "springback", "residual stress"]
+order = 1
+
+[[params]]
+name = "metal"
+label = "Metal"
+type = "choice"
+options = ["Mild steel", "Spring steel", "Aluminium", "Copper"]
+default = "Mild steel"
+
+[[params]]
+name = "thick"
+label = "Thickness (mm)"
+type = "float"
+min = 2.0
+max = 16.0
+default = 8.0
+step = 0.5
+
+[[params]]
+name = "furnace"
+label = "Bent at (°C)"
+type = "float"
+min = 20.0
+max = 1000.0
+default = 20.0
+step = 20.0
+
+[[params]]
+name = "angle"
+label = "Wanted angle (degrees)"
+type = "float"
+min = 20.0
+max = 150.0
+default = 90.0
+step = 5.0
+
+[[params]]
+name = "learn"
+label = "Overbend by what the last one missed"
+type = "bool"
+default = true
+
+[[params]]
+name = "show"
+label = "Colour"
+type = "choice"
+options = ["Stress", "Lasting stretch", "Heat"]
+default = "Stress"
+
+[[params]]
+name = "quick"
+label = "Heat moves faster (times)"
+type = "float"
+min = 0.0
+max = 20.0
+default = 4.0
+step = 1.0
+
+[[presets]]
+name = "Mild steel, cold"
+values = { metal = "Mild steel", furnace = 20.0, thick = 8.0, show = "Stress" }
+
+[[presets]]
+name = "A spring will not stay bent"
+values = { metal = "Spring steel", furnace = 20.0, thick = 6.0, angle = 60.0, show = "Stress" }
+
+[[presets]]
+name = "Red hot"
+values = { metal = "Mild steel", furnace = 900.0, thick = 10.0, quick = 1.0, show = "Heat" }
+
+[[presets]]
+name = "Thin aluminium"
+values = { metal = "Aluminium", furnace = 20.0, thick = 4.0, show = "Stress" }

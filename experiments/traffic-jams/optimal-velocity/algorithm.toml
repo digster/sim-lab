@@ -1,0 +1,68 @@
+title = "Optimal Velocity"
+description = "The simplest traffic that jams by itself: every driver drifts towards the speed that suits the gap. Answer too slowly and even flow breaks into fast road and standing queue. Turn the briskness while it runs and watch a jam melt."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "bando.ts", "../shared/kit.ts", "../shared/road.ts"]
+tags = ["car following", "stability", "limit cycle"]
+order = 2
+
+[[params]]
+name = "cars"
+label = "Cars"
+type = "int"
+min = 20
+max = 140
+default = 60
+
+[[params]]
+name = "length"
+label = "Length of the road (m)"
+type = "float"
+min = 600.0
+max = 3000.0
+default = 1500.0
+step = 50.0
+
+[[params]]
+name = "kappa"
+label = "Briskness (1/s)"
+type = "float"
+min = 0.8
+max = 4.0
+default = 1.7
+step = 0.05
+
+[[params]]
+name = "top"
+label = "Top speed (km/h)"
+type = "float"
+min = 40.0
+max = 140.0
+default = 108.0
+step = 2.0
+
+[[params]]
+name = "quick"
+label = "Time runs (times)"
+type = "float"
+min = 0.5
+max = 20.0
+default = 6.0
+step = 0.5
+
+[[presets]]
+name = "Slow to answer"
+values = { cars = 60, length = 1500.0, kappa = 1.7 }
+
+[[presets]]
+name = "Just quick enough"
+values = { cars = 60, length = 1500.0, kappa = 2.7 }
+
+[[presets]]
+name = "Dense, and still even"
+values = { cars = 95, length = 1500.0, kappa = 1.9 }
+
+[[presets]]
+name = "So slow that they hit"
+values = { cars = 60, length = 1500.0, kappa = 1.0 }

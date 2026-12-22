@@ -1,0 +1,4 @@
+title = "Inverse Caustics"
+description = "Draw a picture, and have a sheet of clear glass sculpted so that plain sunlight through it paints the picture on the table: by morphing a mesh, by optimal transport, and by gradient descent back through the light. The light shown is traced through the glass by Snell's law."
+tags = ["graphics", "optimisation", "refraction"]
+cover = "optimal-transport"

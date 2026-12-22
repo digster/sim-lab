@@ -1,0 +1,78 @@
+title = "Quenching"
+description = "A red-hot bar goes into water, oil or air. Its skin shrinks first, and in steel then swells as it hardens; the core follows later and finds no room. Watch the stresses reverse and stay, make a hard shell or crack-prone thin bar, then ease it all in a tempering oven."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "round.ts", "../shared/kit.ts", "../shared/metal.ts"]
+tags = ["residual stress", "heat treatment", "phase change"]
+order = 3
+
+[[params]]
+name = "steel"
+label = "Steel"
+type = "choice"
+options = ["Stainless (never changes)", "Plain carbon steel", "Alloy steel"]
+default = "Plain carbon steel"
+
+[[params]]
+name = "bath"
+label = "Cooled in"
+type = "choice"
+options = ["Water", "Oil", "Air blast", "Air"]
+default = "Water"
+
+[[params]]
+name = "wide"
+label = "Diameter (mm)"
+type = "float"
+min = 6.0
+max = 150.0
+default = 40.0
+step = 2.0
+
+[[params]]
+name = "from"
+label = "Taken out at (°C)"
+type = "float"
+min = 300.0
+max = 950.0
+default = 860.0
+step = 10.0
+
+[[params]]
+name = "temper"
+label = "Then tempered at (°C, 0: not)"
+type = "float"
+min = 0.0
+max = 700.0
+default = 0.0
+step = 25.0
+
+[[params]]
+name = "speed"
+label = "Degrees a step"
+type = "float"
+min = 0.5
+max = 10.0
+default = 3.0
+step = 0.5
+
+[[presets]]
+name = "Hard skin, soft core"
+values = { steel = "Plain carbon steel", bath = "Water", wide = 40.0, from = 860.0, temper = 0.0 }
+
+[[presets]]
+name = "Hard right through, and near cracking"
+values = { steel = "Alloy steel", bath = "Water", wide = 10.0, from = 860.0, temper = 0.0 }
+
+[[presets]]
+name = "The same, in oil"
+values = { steel = "Alloy steel", bath = "Oil", wide = 10.0, from = 860.0, temper = 0.0 }
+
+[[presets]]
+name = "Shrinking alone"
+values = { steel = "Stainless (never changes)", bath = "Water", wide = 40.0, from = 860.0, temper = 0.0 }
+
+[[presets]]
+name = "Quenched and tempered"
+values = { steel = "Alloy steel", bath = "Water", wide = 60.0, from = 860.0, temper = 550.0 }

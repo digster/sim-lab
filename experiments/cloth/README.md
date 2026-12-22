@@ -1,9 +1,11 @@
 # Cloth
 
-One cloth, four ways to move it. The same grid of particles joined by
-springs is stepped by explicit springs, Verlet relaxation, XPBD and
-implicit Euler, hanging from two corners, draped over a ball or flying as a
-flag. Drag to orbit, scroll to zoom.
+One cloth, four ways to move it; and then three things cloth has to put up
+with. The same grid of particles joined by springs is stepped by explicit
+springs, Verlet relaxation, XPBD and implicit Euler, hanging from two
+corners, draped over a ball or flying as a flag. After that, with the best of
+the four, cloth lies on itself, is cut and torn, and is sewn into clothes that
+somebody wears. Drag to orbit, scroll to zoom.
 
 ## The problem
 
@@ -36,6 +38,18 @@ two corners for 5 seconds (measured with the property tests' helpers).
 | [XPBD](xpbd/README.md) | Constraints with a compliance | Always | 1/α, once converged: 0.9% stretch at 1/α = 10⁵ | 1.7 ms (20 substeps) |
 | [Implicit Euler](implicit/README.md) | Forces, solved for at the step's end | Always, even k = 5·10⁵ in one step | k: 5% stretch at 500 N/m, 0.6% at 5000 | 2.2 ms (30 CG iterations) |
 
+### What cloth has to put up with
+
+Moving is half of it. Real cloth is a thing among things. Three more algorithms
+take XPBD for granted and share a cloth of any shape
+([`fabric.ts`](shared/fabric.ts): a mesh of triangles, with capsules to fall on):
+
+| Algorithm | The trouble | The answer | Work a frame (Node) |
+|-----------|-------------|------------|------|
+| [Cloth on Cloth](self-collision/README.md) | Folds pass through each other: nothing tells one part of a cloth that another is there | Every corner looks for others near by, in a grid | 6 ms (ribbon), 28 ms (towel, all of it touching) |
+| [Cut and Torn](tearing/README.md) | A mesh is one piece for ever | One corner becomes two, and its triangles are shared out | 5 to 9 ms |
+| [Sewn and Worn](garment/README.md) | Clothes are not cut in the shape of a body, but flat | Seams that pull shut, round a figure that then moves | 10 to 13 ms |
+
 ## What to look for
 
 - **The explosion.** Explicit Springs, *Too few substeps*: the cloth
@@ -52,10 +66,16 @@ two corners for 5 seconds (measured with the property tests' helpers).
   wind* (wind pushes on each patch of cloth according to how squarely it
   faces the wind, so the flag streams and ripples).
 
-The property tests ([`tests/cloth.test.mjs`](tests/cloth.test.mjs), run by
+- **Turn off *Cloth meets itself*** in Cloth on Cloth and wring the towel: it
+  winds up into nothing.
+
+The property tests ([`tests/cloth.test.mjs`](tests/cloth.test.mjs) and
+[`tests/fabric.test.mjs`](tests/fabric.test.mjs), run by
 `scripts/experiment-tests.sh`) check these claims: the explicit threshold,
 Verlet's dependence on passes, XPBD's and implicit Euler's stiffness, and
-that nothing ends up inside the ball or under the floor.
+that nothing ends up inside the ball or under the floor; and for the last
+three, that folds do not pass through each other, that a cut loses neither
+cloth nor weight, and that all five garments close and stay on.
 
 ## Further reading
 
@@ -68,5 +88,7 @@ that nothing ends up inside the ball or under the floor.
 - Miles Macklin, Matthias Müller and Nuttapong Chentanez, "XPBD:
   Position-Based Simulation of Compliant Constrained Dynamics", Motion in
   Games (2016).
+- Robert Bridson, Ronald Fedkiw and John Anderson, "Robust Treatment of
+  Collisions, Contact and Friction for Cloth Animation", SIGGRAPH (2002).
 - Miles Macklin, Kier Storey, Michelle Lu et al., "Small Steps in Physics
   Simulation", Symposium on Computer Animation (2019).

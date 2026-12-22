@@ -1,0 +1,100 @@
+title = "Cloth on Cloth"
+description = "Folds that lie on each other instead of passing through. Every corner of the cloth looks for others near by, in a grid, and keeps its distance from them. Let down a ribbon, wring a towel, or drop a sheet on a ball that begins to spin."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "crossings.ts", "../shared/fabric.ts", "../shared/show.ts", "../shared/kit.ts", "../shared/view3.ts"]
+tags = ["self-collision", "spatial hashing", "XPBD"]
+order = 5
+
+[[params]]
+name = "scene"
+label = "Scene"
+type = "choice"
+options = ["A ribbon, let down", "A towel, wrung", "On a spinning ball"]
+default = "A towel, wrung"
+
+[[params]]
+name = "itself"
+label = "Cloth meets itself"
+type = "bool"
+default = true
+
+[[params]]
+name = "corners"
+label = "Corners along an edge"
+type = "int"
+min = 16
+max = 80
+default = 42
+
+[[params]]
+name = "thickness"
+label = "Thickness (cm)"
+type = "float"
+min = 0.5
+max = 5.0
+default = 2.4
+step = 0.1
+
+[[params]]
+name = "friction"
+label = "Friction"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.35
+step = 0.05
+
+[[params]]
+name = "stiffness"
+label = "Stiffness against folding (powers of ten)"
+type = "float"
+min = 0.0
+max = 5.0
+default = 2.0
+step = 0.25
+
+[[params]]
+name = "speed"
+label = "Speed"
+type = "float"
+min = 0.0
+max = 3.0
+default = 1.0
+step = 0.1
+
+[[params]]
+name = "steps"
+label = "Small steps a frame"
+type = "int"
+min = 4
+max = 40
+default = 14
+
+[[params]]
+name = "pattern"
+label = "Pattern"
+type = "choice"
+options = ["Checks", "Stripes", "Tartan", "Plain"]
+default = "Stripes"
+
+[[presets]]
+name = "Wring a towel"
+values = { scene = "A towel, wrung", itself = true, thickness = 2.4 }
+
+[[presets]]
+name = "Wring it through itself"
+values = { scene = "A towel, wrung", itself = false }
+
+[[presets]]
+name = "Let down a ribbon"
+values = { scene = "A ribbon, let down", itself = true, thickness = 2.4 }
+
+[[presets]]
+name = "A ball that spins"
+values = { scene = "On a spinning ball", itself = true, friction = 0.35 }
+
+[[presets]]
+name = "A slippery ball"
+values = { scene = "On a spinning ball", itself = true, friction = 0.0 }

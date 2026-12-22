@@ -8,6 +8,10 @@ on every star (direct sum), a tree that lumps distant stars together
 direct sum again in 3D on the GPU. Drag to pan (or orbit, in 3D), scroll
 to zoom.
 
+And three more, where there are few bodies and other questions: how errors of
+stepping pile up, how to follow planets for a hundred thousand years, and what
+a black hole does to a star.
+
 ## The problem
 
 Every star pulls on every other, so N stars make N(N − 1)/2 pairs: 2
@@ -65,6 +69,17 @@ time step 0.01, softening 0.1); the tests in [`tests/`](tests),
 The time per step for the TypeScript algorithms is in Node; in the app
 they run in a web worker at about the same speed.
 
+### Few bodies, long times
+
+With few bodies adding up gravity costs nothing. What counts is **time**: a
+small error in every step, taken a million times.
+
+| Algorithm | Question | Answer |
+|-----------|----------|--------|
+| [Integrators](integrators/README.md) | Six ways of taking a step, at equal cost. Which goes wrong, and how? | Leapfrog's energy is off by 0.07% after one time round and after a thousand. Runge-Kutta's begins at 0.09% and grows without end |
+| [Planetary System](planets/README.md) | Can one take steps as long as a tenth of a planet's year? | Yes: move along the ellipse exactly, and step only the small pushes. Energy off by 1.5 × 10⁻⁷ in a thousand years |
+| [Torn by a Black Hole](tidal/README.md) | What if the body is not a point? | It is pulled apart from a depth of 0.9 on, and half of it comes back |
+
 ## What to look for
 
 - **Tails and bridges.** Just after the closest approach, each disk's far
@@ -99,6 +114,12 @@ they run in a web worker at about the same speed.
   the force. The disks' inner parts, a cell or two across, lose their
   balance, and within two time units the disks break into rings and
   filaments.
+
+- **Tides, great and small.** What draws tails out of galaxies and what
+  tears the star is the same thing: a pull that is stronger on the near side.
+
+The property tests are in [`tests/`](tests): `nbody.test.mjs` for the
+galaxies, `orbits.test.mjs` for the last three.
 
 ## Further reading
 

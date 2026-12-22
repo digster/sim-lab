@@ -1,0 +1,101 @@
+title = "Gaussian Splats"
+description = "The scene as a few thousand soft blobs, each with a place, a shape, a turn and a colour. Drawn by sorting and blending, and learned by running the drawing backwards. Where the photographs still disagree, blobs are doubled and split."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "splat.ts", "../shared/scene.ts", "../shared/stereo.ts", "../shared/studio.ts", "../shared/kit.ts", "../shared/view3.ts"]
+tags = ["3D Gaussian splatting", "differentiable rendering", "3D"]
+order = 4
+
+[[params]]
+name = "photos"
+label = "Photographs"
+type = "int"
+min = 9
+max = 75
+default = 42
+
+[[params]]
+name = "begin"
+label = "Begin"
+type = "choice"
+options = ["At stereo's points", "Anywhere"]
+default = "At stereo's points"
+
+[[params]]
+name = "first"
+label = "Splats to begin with"
+type = "int"
+min = 50
+max = 5000
+default = 2500
+
+[[params]]
+name = "most"
+label = "Splats at most"
+type = "int"
+min = 100
+max = 12000
+default = 5000
+
+[[params]]
+name = "restless"
+label = "How restless before splitting (pixels)"
+type = "float"
+min = 0.05
+max = 2.0
+default = 0.25
+step = 0.05
+
+[[params]]
+name = "steps"
+label = "Steps"
+type = "int"
+min = 200
+max = 20000
+default = 3000
+
+[[params]]
+name = "sided"
+label = "Colour depends on the side"
+type = "bool"
+default = true
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["Picture", "As stones"]
+default = "Picture"
+
+[[params]]
+name = "cameras"
+label = "Show where they were taken"
+type = "bool"
+default = false
+
+[[params]]
+name = "turn"
+label = "Turn slowly"
+type = "bool"
+default = true
+
+[[presets]]
+name = "Usual"
+values = { photos = 42, begin = "At stereo's points", first = 2500, most = 5000, show = "Picture" }
+
+[[presets]]
+name = "As stones"
+values = { photos = 42, first = 2500, most = 5000, show = "As stones" }
+
+[[presets]]
+name = "From nothing"
+values = { photos = 42, begin = "Anywhere", first = 1000, most = 5000, show = "Picture" }
+
+[[presets]]
+name = "A few hundred"
+values = { photos = 42, first = 200, most = 300, show = "Picture" }
+
+[[presets]]
+name = "Few photographs"
+values = { photos = 9, first = 2500, most = 5000, show = "Picture" }

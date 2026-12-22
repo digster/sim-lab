@@ -1,0 +1,107 @@
+title = "Murmuration (3D)"
+description = "A flock of starlings at dusk by three rules: keep apart, fly alike, stay together. Let each bird go by its nearest seven or by everyone near it, send in a falcon, and see which flock holds."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "flock.ts", "../shared/kit.ts", "../shared/view3.ts"]
+tags = ["boids", "WebGL", "3D"]
+order = 1
+
+[[params]]
+name = "birds"
+label = "Birds"
+type = "int"
+min = 100
+max = 4000
+default = 1200
+
+[[params]]
+name = "heeds"
+label = "Each goes by"
+type = "choice"
+options = ["Its nearest few", "Everyone near"]
+default = "Its nearest few"
+
+[[params]]
+name = "seven"
+label = "How many nearest"
+type = "int"
+min = 1
+max = 16
+default = 7
+
+[[params]]
+name = "sight"
+label = "How near is near (m)"
+type = "float"
+min = 2.0
+max = 10.0
+default = 4.0
+step = 0.5
+
+[[params]]
+name = "apart"
+label = "Keep apart"
+type = "float"
+min = 0.0
+max = 3.0
+default = 1.0
+step = 0.1
+
+[[params]]
+name = "along"
+label = "Fly alike"
+type = "float"
+min = 0.0
+max = 3.0
+default = 1.0
+step = 0.1
+
+[[params]]
+name = "together"
+label = "Stay together"
+type = "float"
+min = 0.0
+max = 3.0
+default = 1.0
+step = 0.1
+
+[[params]]
+name = "speed"
+label = "Speed (m/s)"
+type = "float"
+min = 4.0
+max = 20.0
+default = 10.0
+step = 0.5
+
+[[params]]
+name = "turn"
+label = "Hardest turn (m/s²)"
+type = "float"
+min = 4.0
+max = 40.0
+default = 14.0
+step = 1.0
+
+[[params]]
+name = "falcon"
+label = "A falcon"
+type = "bool"
+default = true
+
+[[presets]]
+name = "Starlings and a falcon"
+values = { heeds = "Its nearest few", seven = 7, along = 1.0, together = 1.0, falcon = true }
+
+[[presets]]
+name = "Going by distance"
+values = { heeds = "Everyone near", sight = 3.0, falcon = true }
+
+[[presets]]
+name = "Midges: nobody flies alike"
+values = { heeds = "Its nearest few", along = 0.0, together = 1.0, falcon = false }
+
+[[presets]]
+name = "Only two neighbours"
+values = { heeds = "Its nearest few", seven = 2, falcon = false }

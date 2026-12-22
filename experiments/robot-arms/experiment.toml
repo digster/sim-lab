@@ -1,0 +1,4 @@
+title = "Robot Arms"
+description = "Where should each joint be for the hand to be there? Joint by joint, by the Jacobian, by dragging points about, by optimising the whole movement, and by finding a way through the maze that obstacles make of an arm's poses. Then a six-axis arm stacking boxes."
+tags = ["robotics", "inverse kinematics", "planning"]
+cover = "six-axis"

@@ -1,0 +1,52 @@
+title = "Planning in Joint Space"
+description = "An arm among balls is a dot in a maze: one axis for each joint, and every ball a strange blob. See both at once while two trees feel their way through the maze until they meet, and corners are cut from the way they found."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "rrt.ts", "../shared/arm.ts", "../shared/bench.ts", "../shared/kit.ts"]
+tags = ["motion planning", "RRT-Connect", "configuration space"]
+order = 5
+
+[[params]]
+name = "joints"
+label = "Joints"
+type = "int"
+min = 2
+max = 6
+default = 2
+
+[[params]]
+name = "target"
+label = "The target"
+type = "choice"
+options = ["Jumps about", "Stays"]
+default = "Jumps about"
+
+[[params]]
+name = "stride"
+label = "Longest step of a tree (radians)"
+type = "float"
+min = 0.05
+max = 0.8
+default = 0.22
+step = 0.01
+
+[[params]]
+name = "speed"
+label = "Random poses a frame"
+type = "int"
+min = 1
+max = 60
+default = 4
+
+[[presets]]
+name = "Two joints: the whole maze"
+values = { joints = 2, speed = 4 }
+
+[[presets]]
+name = "Three joints: a slice of it"
+values = { joints = 3, speed = 2 }
+
+[[presets]]
+name = "Six joints"
+values = { joints = 6, speed = 2 }

@@ -1,0 +1,98 @@
+title = "Thin Lens"
+description = "The lens most renderers use: perfect and without thickness. Each ray starts at a random point of the opening and aims at the point in focus, so whatever is nearer or further blurs into the iris's shape. No glass, so no faults. Drag to move the camera, scroll to go nearer."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["expose.frag", "../shared/image.frag", "../shared/scene.glsl"]
+tags = ["depth of field", "ray tracing", "progressive"]
+order = 2
+
+[shader]
+steps = "speed"
+reset_on = ["camera", "focal", "focus", "fNumber", "blades", "scene"]
+camera = { distance = 0.95, yaw = 0.0, pitch = 8.0, target = [0.0, 0.14, 0.0] }
+
+[[shader.buffers]]
+name = "exposed"
+file = "expose.frag"
+format = "rgba32float"
+filter = "nearest"
+
+[[params]]
+name = "focal"
+label = "Focal length (mm)"
+type = "float"
+min = 10.0
+max = 135.0
+default = 50.0
+step = 1.0
+
+[[params]]
+name = "focus"
+label = "Focus distance (m)"
+type = "float"
+min = 0.25
+max = 10.0
+default = 0.82
+step = 0.01
+
+[[params]]
+name = "fNumber"
+label = "f-number"
+type = "float"
+min = 1.4
+max = 22.0
+default = 2.0
+step = 0.1
+
+[[params]]
+name = "blades"
+label = "Iris blades (0: round)"
+type = "int"
+min = 0
+max = 9
+default = 7
+
+[[params]]
+name = "scene"
+label = "Scene"
+type = "choice"
+options = ["Table at night", "Chart"]
+default = "Table at night"
+
+[[params]]
+name = "exposure"
+label = "Exposure (stops)"
+type = "float"
+min = -4.0
+max = 4.0
+default = 0.6
+step = 0.1
+
+[[params]]
+name = "speed"
+label = "Rays per pixel per frame"
+type = "int"
+min = 0
+max = 16
+default = 4
+
+[[presets]]
+name = "Portrait lens, wide open"
+values = { focal = 50.0, fNumber = 2.0, focus = 0.82, blades = 7 }
+
+[[presets]]
+name = "Everything sharp"
+values = { focal = 50.0, fNumber = 16.0, focus = 0.95 }
+
+[[presets]]
+name = "Focus on the lights"
+values = { focus = 5.0, fNumber = 2.0 }
+
+[[presets]]
+name = "Wide angle"
+values = { focal = 22.0, fNumber = 2.8 }
+
+[[presets]]
+name = "Chart"
+values = { scene = "Chart", focus = 1.15, fNumber = 2.8 }

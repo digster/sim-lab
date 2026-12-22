@@ -1,0 +1,92 @@
+title = "Waves of Pursuit"
+description = "The same equations at every point of a plain, with animals wandering about. Predators set loose in one place chase prey outwards, prey come back behind them, and the plain fills with spirals that never settle. Press to add predators."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["step.frag", "image.frag"]
+tags = ["reaction-diffusion", "spirals", "GPU simulation"]
+order = 2
+
+[shader]
+steps = "speed"
+reset_on = ["seed"]
+
+# Prey in red, predators in green, on a torus.
+[[shader.buffers]]
+name = "herd"
+file = "step.frag"
+format = "rgba32float"
+filter = "nearest"
+wrap = "repeat"
+scale = 0.5
+
+[[params]]
+name = "death"
+label = "How fast predators die"
+type = "float"
+min = 0.2
+max = 1.6
+default = 0.6
+step = 0.02
+
+[[params]]
+name = "half_full"
+label = "Prey at which predators eat half as fast as they can"
+type = "float"
+min = 0.1
+max = 0.8
+default = 0.3
+step = 0.01
+
+[[params]]
+name = "roam"
+label = "Predators roam, against prey"
+type = "float"
+min = 0.1
+max = 4.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "speed"
+label = "Steps a frame"
+type = "int"
+min = 0
+max = 16
+default = 3
+
+[[params]]
+name = "seed"
+label = "Start"
+type = "choice"
+options = ["One pack", "Packs here and there", "Two halves"]
+default = "Packs here and there"
+
+[[params]]
+name = "look"
+label = "Look"
+type = "choice"
+options = ["Both", "Prey", "Predators"]
+default = "Both"
+
+[[params]]
+name = "hills"
+label = "Barren hills"
+type = "bool"
+default = false
+
+[[presets]]
+name = "Spirals"
+values = { death = 0.6, half_full = 0.3, roam = 1.0, seed = "Packs here and there" }
+
+[[presets]]
+name = "A front, and order behind it"
+values = { death = 0.9, half_full = 0.3, roam = 1.0, seed = "One pack" }
+
+[[presets]]
+name = "They settle"
+values = { death = 1.1, half_full = 0.3, roam = 1.0, seed = "One pack" }
+
+[[presets]]
+name = "Broken by hills"
+values = { death = 0.6, half_full = 0.3, hills = true }

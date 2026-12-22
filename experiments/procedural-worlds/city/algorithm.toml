@@ -1,0 +1,99 @@
+title = "A City by Cutting"
+description = "One piece of land, cut in two by an avenue, the halves cut by streets, the blocks cut into plots, and on each plot a house, higher towards the middle. A grid, rings and rays or a crooked old town, with a thousand buildings in thirty milliseconds."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "lots.ts", "../shared/kit.ts", "../shared/view3.ts"]
+tags = ["subdivision", "city generation", "WebGL", "3D"]
+order = 4
+
+[[params]]
+name = "layout"
+label = "Layout"
+type = "choice"
+options = ["Grid", "Rings and rays", "Old town"]
+default = "Rings and rays"
+
+[[params]]
+name = "block"
+label = "Size of a block (m²)"
+type = "float"
+min = 2500.0
+max = 20000.0
+default = 7000.0
+step = 250.0
+
+[[params]]
+name = "stray"
+label = "Crookedness"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.35
+step = 0.05
+
+[[params]]
+name = "tall"
+label = "Highest in the middle (floors)"
+type = "float"
+min = 2.0
+max = 80.0
+default = 36.0
+step = 1.0
+
+[[params]]
+name = "falloff"
+label = "Height falls off within (m)"
+type = "float"
+min = 40.0
+max = 400.0
+default = 120.0
+step = 5.0
+
+[[params]]
+name = "parks"
+label = "Parks (% of blocks)"
+type = "float"
+min = 0.0
+max = 40.0
+default = 8.0
+step = 1.0
+
+[[params]]
+name = "seed"
+label = "Which one"
+type = "int"
+min = 1
+max = 99
+default = 1
+
+[[params]]
+name = "speed"
+label = "Speed"
+type = "float"
+min = 0.2
+max = 10.0
+default = 1.0
+step = 0.1
+
+[[params]]
+name = "turn"
+label = "Turn slowly"
+type = "bool"
+default = true
+
+[[presets]]
+name = "Rings and rays"
+values = { layout = "Rings and rays", stray = 0.35, tall = 36.0 }
+
+[[presets]]
+name = "Grid with towers"
+values = { layout = "Grid", stray = 0.08, tall = 70.0, falloff = 130.0 }
+
+[[presets]]
+name = "Old town"
+values = { layout = "Old town", stray = 0.9, block = 4000.0, tall = 5.0 }
+
+[[presets]]
+name = "Garden suburb"
+values = { layout = "Grid", stray = 0.5, tall = 3.0, parks = 30.0 }

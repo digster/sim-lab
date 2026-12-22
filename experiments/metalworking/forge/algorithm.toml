@@ -1,0 +1,107 @@
+title = "The Forge"
+description = "Hot steel under a hammer, between rolls, in dies, through a hole or over a torch. A printed grid shows where the metal went; the push on the tool shows why smiths work hot. Take the hammer yourself, turn the piece over, or melt it."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "flow.ts", "scenes.ts", "../shared/kit.ts", "../shared/metal.ts"]
+tags = ["material point method", "plasticity", "forging"]
+order = 2
+
+[[params]]
+name = "scene"
+label = "Tools"
+type = "choice"
+options = ["Hammer and anvil", "Rolling mill", "Closed dies", "Extrusion", "Torch"]
+default = "Hammer and anvil"
+
+[[params]]
+name = "metal"
+label = "Metal"
+type = "choice"
+options = ["Mild steel", "Spring steel", "Aluminium", "Copper"]
+default = "Mild steel"
+
+[[params]]
+name = "heat"
+label = "Heated to (°C)"
+type = "float"
+min = 20.0
+max = 1350.0
+default = 1100.0
+step = 10.0
+
+[[params]]
+name = "gap"
+label = "How hard it is worked"
+type = "float"
+min = 0.2
+max = 1.0
+default = 0.6
+step = 0.05
+
+[[params]]
+name = "rub"
+label = "Rubbing on the tools"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.35
+step = 0.05
+
+[[params]]
+name = "show"
+label = "Colour"
+type = "choice"
+options = ["Heat", "Lasting stretch", "Stress"]
+default = "Heat"
+
+[[params]]
+name = "grid"
+label = "Printed grid"
+type = "bool"
+default = true
+
+[[params]]
+name = "quick"
+label = "Heat moves faster (times)"
+type = "float"
+min = 0.0
+max = 10.0
+default = 1.0
+step = 0.5
+
+[[params]]
+name = "speed"
+label = "Steps a frame"
+type = "int"
+min = 0
+max = 40
+default = 20
+
+[[presets]]
+name = "Hot, under the hammer"
+values = { scene = "Hammer and anvil", heat = 1100.0, gap = 0.6, show = "Heat" }
+
+[[presets]]
+name = "The same, cold"
+values = { scene = "Hammer and anvil", heat = 20.0, gap = 0.6, show = "Stress" }
+
+[[presets]]
+name = "Rolling"
+values = { scene = "Rolling mill", heat = 1100.0, gap = 0.6, rub = 0.5 }
+
+[[presets]]
+name = "Rolls that cannot grip"
+values = { scene = "Rolling mill", heat = 1100.0, gap = 0.9, rub = 0.05 }
+
+[[presets]]
+name = "Closed dies"
+values = { scene = "Closed dies", heat = 1150.0, gap = 1.0, show = "Lasting stretch" }
+
+[[presets]]
+name = "Extrusion"
+values = { scene = "Extrusion", heat = 1100.0, gap = 0.6, show = "Lasting stretch" }
+
+[[presets]]
+name = "Cut it with a torch"
+values = { scene = "Torch", quick = 2.0 }

@@ -1,0 +1,71 @@
+title = "CMA-ES"
+description = "The body is given; only its movement evolves. A cloud of tries drifts, stretches and shrinks towards what works, learning which muscles must change together. The strongest general-purpose method for a few dozen numbers without a gradient."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "evolver.ts", "../shared/body.ts", "../shared/genes.ts", "../shared/evolver.ts", "../shared/figure.ts", "../shared/sketch.ts", "../shared/kit.ts"]
+tags = ["CMA-ES", "position-based dynamics", "optimisation"]
+order = 2
+
+[[params]]
+name = "task"
+label = "Task"
+type = "choice"
+options = ["Walk", "Jump", "Swim", "Climb"]
+default = "Walk"
+
+[[params]]
+name = "plan"
+label = "Body"
+type = "choice"
+options = ["Two legs", "Four legs", "Worm", "Hopper"]
+default = "Four legs"
+
+[[params]]
+name = "lambda"
+label = "Tries in a generation (0: by the book)"
+type = "int"
+min = 0
+max = 60
+default = 0
+
+[[params]]
+name = "sigma"
+label = "Size of the cloud at first"
+type = "float"
+min = 0.05
+max = 2.0
+default = 0.6
+step = 0.05
+
+[[params]]
+name = "seed"
+label = "Seed"
+type = "int"
+min = 1
+max = 50
+default = 1
+
+[[params]]
+name = "time"
+label = "Time spent evolving (ms a frame)"
+type = "int"
+min = 1
+max = 30
+default = 9
+
+[[presets]]
+name = "Four legs walking"
+values = { plan = "Four legs", task = "Walk" }
+
+[[presets]]
+name = "Two legs walking"
+values = { plan = "Two legs", task = "Walk" }
+
+[[presets]]
+name = "Worm swimming"
+values = { plan = "Worm", task = "Swim" }
+
+[[presets]]
+name = "Hopper jumping"
+values = { plan = "Hopper", task = "Jump" }

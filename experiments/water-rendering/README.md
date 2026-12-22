@@ -1,7 +1,7 @@
 # Water Rendering
 
 Ways to simulate and shade a water surface, from layered sine waves to a
-game-style renderer.
+sea you can dive into and surf breaking on a beach.
 
 ## The problem
 
@@ -30,6 +30,8 @@ different amount of the lighting to model.
 | [Game-Style Water](game-style-water/README.md) | Rust program | Gerstner waves, calmer in the shallows | Refraction of the scene below, depth absorption, shore foam | Water as part of a scene, like a game engine draws it | Waves are still a hand-tuned sum, not a spectrum |
 | [FFT Ocean](fft-ocean/README.md) | Python program | A wind-driven wave spectrum evolved in frequency space, inverse FFTs per frame | Top-down shading, Jacobian foam | Statistically realistic open sea, thousands of waves at once | Seen only from above here; heavy on the CPU |
 | [Height-Field Ripples](height-field-ripples/README.md) | JavaScript sketch | The wave equation on a grid: disturbances spread and reflect | Refracted pool floor, caustics from curvature | Interactive ripples you can stir | A pool, not an ocean; ripples are slightly squarish |
+| [GPU Ocean](gpu-ocean/README.md) | TypeScript sketch (WebGL2) | Two tiles of the wind's spectrum, transformed on the GPU every frame | Fresnel, glitter, light through crests, whitecaps, Snell's window and light shafts under water | A whole sea to orbit and dive into, with things afloat | One sheet of water: no curling breaker |
+| [Breaking Waves](breaking-waves/README.md) | TypeScript sketch (WebGL2) | The shallow-water equations over a real bed | Clear shallows, white water, wet sand, spray | Swell that shoals, turns, breaks and runs up a beach | Shallow water only; no tube |
 
 ## What to look for
 
@@ -46,7 +48,12 @@ different amount of the lighting to model.
   sea state changes consistently.
 - **Simulation vs. formula.** Every other algorithm evaluates a formula of
   time; Height-Field Ripples steps a simulation, so it reacts to what you do
-  (click and drag) and its waves reflect off the edges.
+  (click and drag) and its waves reflect off the edges. Breaking Waves is a
+  simulation too, and is the only one whose waves feel the bottom.
+- **The same sum, twice.** FFT Ocean and GPU Ocean both add up a wind's
+  spectrum by Fourier transform. The Python one fills its frame time with one
+  tile seen from above; the graphics card does two tiles, their slopes and
+  their foam, and has most of its time left to draw them.
 
 ## Further reading
 

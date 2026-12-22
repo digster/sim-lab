@@ -1,0 +1,100 @@
+title = "The Double Bridge"
+description = "The experiment that showed how ants find short ways without any of them measuring one. A bridge parts in two, and the shorter branch is marked sooner. Three hundred colonies run at once to show how often it works, and how it can go wrong."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "bridge.ts", "../shared/kit.ts"]
+tags = ["positive feedback", "statistics", "self-organisation"]
+order = 2
+
+[[params]]
+name = "ratio"
+label = "Long branch over short"
+type = "float"
+min = 1.0
+max = 3.0
+default = 2.0
+step = 0.1
+
+[[params]]
+name = "rate"
+label = "Ants setting out a second"
+type = "float"
+min = 0.05
+max = 3.0
+default = 0.5
+step = 0.05
+
+[[params]]
+name = "n"
+label = "How strongly more scent draws (n)"
+type = "float"
+min = 0.5
+max = 4.0
+default = 2.0
+step = 0.1
+
+[[params]]
+name = "k"
+label = "How soon scent is noticed (k)"
+type = "float"
+min = 1.0
+max = 100.0
+default = 20.0
+step = 1.0
+
+[[params]]
+name = "fades"
+label = "Scent fades (% a second)"
+type = "float"
+min = 0.0
+max = 10.0
+default = 0.0
+step = 0.5
+
+[[params]]
+name = "opens"
+label = "Short branch opens after (minutes)"
+type = "float"
+min = 0.0
+max = 30.0
+default = 0.0
+step = 1.0
+
+[[params]]
+name = "short"
+label = "Seconds to walk the short branch"
+type = "float"
+min = 5.0
+max = 60.0
+default = 20.0
+step = 1.0
+
+[[params]]
+name = "quick"
+label = "Time runs (times)"
+type = "float"
+min = 1.0
+max = 120.0
+default = 30.0
+step = 1.0
+
+[[presets]]
+name = "Twice as long"
+values = { ratio = 2.0, n = 2.0, fades = 0.0, opens = 0.0 }
+
+[[presets]]
+name = "Two the same"
+values = { ratio = 1.0, n = 2.0, fades = 0.0, opens = 0.0 }
+
+[[presets]]
+name = "The short one opens late"
+values = { ratio = 2.0, n = 2.0, fades = 0.0, opens = 10.0 }
+
+[[presets]]
+name = "Drawn only in proportion"
+values = { ratio = 2.0, n = 1.0, fades = 0.0, opens = 0.0 }
+
+[[presets]]
+name = "Scent that will not last"
+values = { ratio = 2.0, n = 2.0, fades = 4.0, opens = 0.0 }

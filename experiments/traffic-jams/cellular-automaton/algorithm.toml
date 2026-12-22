@@ -1,0 +1,80 @@
+title = "Nagel-Schreckenberg"
+description = "Traffic by four rules on a row of cells. Jams come from one of them, that drivers sometimes dawdle, and last because standing cars are slow to pull away. The curve of flow against crowding is measured while you watch, twice: from even flow, and from a jam."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "cells.ts", "../shared/kit.ts", "../shared/road.ts"]
+tags = ["cellular automaton", "statistics"]
+order = 3
+
+[[params]]
+name = "crowd"
+label = "Crowding (% of cells)"
+type = "float"
+min = 2.0
+max = 90.0
+default = 16.0
+step = 1.0
+
+[[params]]
+name = "length"
+label = "Length of the road (cells)"
+type = "int"
+min = 80
+max = 400
+default = 200
+
+[[params]]
+name = "top"
+label = "Speed limit (cells a step)"
+type = "int"
+min = 1
+max = 8
+default = 5
+
+[[params]]
+name = "dawdle"
+label = "Chance to dawdle"
+type = "float"
+min = 0.0
+max = 0.8
+default = 0.15
+step = 0.01
+
+[[params]]
+name = "sluggish"
+label = "Chance to dawdle when standing"
+type = "float"
+min = 0.0
+max = 0.9
+default = 0.5
+step = 0.01
+
+[[params]]
+name = "quick"
+label = "Steps a second"
+type = "float"
+min = 1.0
+max = 60.0
+default = 12.0
+step = 1.0
+
+[[presets]]
+name = "Stop and go"
+values = { crowd = 16.0, dawdle = 0.15, sluggish = 0.5 }
+
+[[presets]]
+name = "As first published"
+values = { crowd = 16.0, dawdle = 0.3, sluggish = 0.3 }
+
+[[presets]]
+name = "No one dawdles"
+values = { crowd = 16.0, dawdle = 0.0, sluggish = 0.0 }
+
+[[presets]]
+name = "Two minds"
+values = { crowd = 10.0, dawdle = 0.02, sluggish = 0.6 }
+
+[[presets]]
+name = "Gridlock"
+values = { crowd = 60.0, dawdle = 0.15, sluggish = 0.5 }

@@ -1,0 +1,77 @@
+title = "Mesh"
+description = "The depths of all photographs averaged in a grid, and a surface laid where the average changes sign. Single errors cancel, and holes close. What is thinner than the grid is lost, and paint cannot shine: a surface has one colour from every side."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "fuse.ts", "../shared/stereo.ts", "../shared/scene.ts", "../shared/studio.ts", "../shared/raster.ts", "../shared/kit.ts", "../shared/view3.ts"]
+tags = ["signed distance", "surface nets", "photogrammetry", "3D"]
+order = 2
+
+[[params]]
+name = "photos"
+label = "Photographs"
+type = "int"
+min = 9
+max = 75
+default = 42
+
+[[params]]
+name = "grid"
+label = "Grid (places across)"
+type = "int"
+min = 32
+max = 128
+default = 88
+
+[[params]]
+name = "band"
+label = "Depths are believed within"
+type = "float"
+min = 0.03
+max = 0.25
+default = 0.09
+step = 0.01
+
+[[params]]
+name = "least"
+label = "Agreement wanted"
+type = "float"
+min = 0.1
+max = 5.0
+default = 0.6
+step = 0.1
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["Colours", "Shape alone"]
+default = "Colours"
+
+[[params]]
+name = "cameras"
+label = "Show where they were taken"
+type = "bool"
+default = false
+
+[[params]]
+name = "turn"
+label = "Turn slowly"
+type = "bool"
+default = true
+
+[[presets]]
+name = "Usual"
+values = { grid = 88, band = 0.09, show = "Colours" }
+
+[[presets]]
+name = "Shape alone"
+values = { grid = 88, band = 0.09, show = "Shape alone" }
+
+[[presets]]
+name = "Coarse grid"
+values = { grid = 40, band = 0.15, show = "Colours" }
+
+[[presets]]
+name = "Trusting single depths"
+values = { grid = 110, band = 0.03, show = "Shape alone" }

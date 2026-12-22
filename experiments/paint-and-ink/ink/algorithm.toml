@@ -1,0 +1,186 @@
+title = "Ink on Absorbent Paper"
+description = "Soot in water, on paper that drinks. Water creeps through the fibres as a lattice of small portions, and carries the ink with it until it runs short; edges feather where a fibre leads outwards. Bamboo paints itself; then the brush is yours."
+language = "glsl"
+runtime = "shader"
+output = "surface"
+files = ["stain.frag", "water.frag", "lines.frag", "diagonals.frag", "fibres.frag", "brush.frag", "image.frag", "../shared/hand.frag", "../shared/paper.glsl", "../shared/sheet.glsl", "lattice.glsl", "laid.glsl"]
+tags = ["lattice Boltzmann", "porous medium", "GPU simulation"]
+order = 2
+
+[shader]
+steps = "speed"
+reset_on = ["start", "sizing", "fibre"]
+
+# In every step: the pointer; the brushes; the paper (worked out once); the water
+# from its nine portions; the ink that goes with it; and the portions, last,
+# since the ink needs them as they were.
+[[shader.buffers]]
+name = "hand"
+file = "../shared/hand.frag"
+format = "rgba32float"
+filter = "nearest"
+scale = 0.1
+
+[[shader.buffers]]
+name = "brush"
+file = "brush.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 3
+height = 3
+
+[[shader.buffers]]
+name = "fibres"
+file = "fibres.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 800
+height = 500
+
+[[shader.buffers]]
+name = "water"
+file = "water.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 800
+height = 500
+
+[[shader.buffers]]
+name = "stain"
+file = "stain.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 800
+height = 500
+
+[[shader.buffers]]
+name = "lines"
+file = "lines.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 800
+height = 500
+
+[[shader.buffers]]
+name = "diagonals"
+file = "diagonals.frag"
+format = "rgba32float"
+filter = "nearest"
+width = 800
+height = 500
+
+[[params]]
+name = "start"
+label = "Begin with"
+type = "choice"
+options = ["Bamboo", "Drops", "A circle", "A blank sheet"]
+default = "Bamboo"
+
+[[params]]
+name = "colour"
+label = "On the brush"
+type = "choice"
+options = ["Black ink", "Vermilion", "Clean water"]
+default = "Black ink"
+
+[[params]]
+name = "size"
+label = "Brush (% of the sheet's height)"
+type = "float"
+min = 0.3
+max = 12.0
+default = 2.5
+step = 0.1
+
+[[params]]
+name = "load"
+label = "Ink on the brush"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.6
+step = 0.02
+
+[[params]]
+name = "wetness"
+label = "Water on the brush"
+type = "float"
+min = 0.05
+max = 1.5
+default = 0.4
+step = 0.05
+
+[[params]]
+name = "sizing"
+label = "Glue in the paper"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.35
+step = 0.05
+
+[[params]]
+name = "fibre"
+label = "Unevenness of the fibres"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.9
+step = 0.05
+
+[[params]]
+name = "clinging"
+label = "Ink clings to the fibres"
+type = "float"
+min = 0.0
+max = 5.0
+default = 1.0
+step = 0.1
+
+[[params]]
+name = "drying"
+label = "Drying"
+type = "float"
+min = 0.0
+max = 5.0
+default = 1.0
+step = 0.1
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["The picture", "The water", "The fibres"]
+default = "The picture"
+
+[[params]]
+name = "speed"
+label = "Steps a frame"
+type = "int"
+min = 0
+max = 24
+default = 8
+
+[[presets]]
+name = "Bamboo"
+values = { start = "Bamboo", sizing = 0.35, fibre = 0.9 }
+
+[[presets]]
+name = "Drops"
+values = { start = "Drops", sizing = 0.2, fibre = 0.9 }
+
+[[presets]]
+name = "Drops on glued paper"
+values = { start = "Drops", sizing = 0.9, fibre = 0.9 }
+
+[[presets]]
+name = "Drops on even paper"
+values = { start = "Drops", sizing = 0.2, fibre = 0.0 }
+
+[[presets]]
+name = "One circle"
+values = { start = "A circle", sizing = 0.45, fibre = 0.9 }
+
+[[presets]]
+name = "Write something"
+values = { start = "A blank sheet", colour = "Black ink", size = 2.5, wetness = 0.4 }

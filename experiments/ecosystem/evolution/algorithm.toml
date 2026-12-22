@@ -1,0 +1,110 @@
+title = "Evolving World"
+description = "Thousands of animals with energy to earn and spend. Those that do well have children not quite like themselves, and size, speed, sight and thrift drift over hundreds of generations. Watch hunters and hunted race each other, burn a forest, or let it all collapse."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "world.ts", "../shared/kit.ts"]
+tags = ["agents", "evolution", "predator and prey"]
+order = 3
+
+[[params]]
+name = "growth"
+label = "Plants grow (% a tick)"
+type = "float"
+min = 0.1
+max = 2.0
+default = 0.6
+step = 0.05
+
+[[params]]
+name = "use"
+label = "Hunters can use (% of what they catch)"
+type = "float"
+min = 20.0
+max = 100.0
+default = 60.0
+step = 5.0
+
+[[params]]
+name = "mutation"
+label = "Children differ by (%)"
+type = "float"
+min = 0.0
+max = 30.0
+default = 6.0
+step = 1.0
+
+[[params]]
+name = "patchy"
+label = "Uneven soil"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.5
+step = 0.05
+
+[[params]]
+name = "seasons"
+label = "Seasons"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.0
+step = 0.05
+
+[[params]]
+name = "wanderers"
+label = "Newcomers arrive if a kind dies out"
+type = "bool"
+default = true
+
+[[params]]
+name = "colour"
+label = "Colour animals by"
+type = "choice"
+options = ["Kind", "Family", "Size", "Speed", "Sight", "Thrift"]
+default = "Kind"
+
+[[params]]
+name = "brush"
+label = "Brush"
+type = "choice"
+options = ["Rain", "Fire", "Grazers", "Hunters"]
+default = "Rain"
+
+[[params]]
+name = "ticks"
+label = "Ticks a frame"
+type = "float"
+min = 0.25
+max = 20.0
+default = 4.0
+step = 0.25
+
+[[params]]
+name = "seed"
+label = "World number"
+type = "int"
+min = 1
+max = 99
+default = 2
+
+[[presets]]
+name = "An arms race"
+values = { growth = 0.6, use = 60.0, mutation = 6.0, colour = "Speed" }
+
+[[presets]]
+name = "Good hunting, and collapse"
+values = { growth = 0.6, use = 75.0, mutation = 6.0, colour = "Kind" }
+
+[[presets]]
+name = "No hunters can live"
+values = { growth = 0.6, use = 25.0, mutation = 6.0, colour = "Sight" }
+
+[[presets]]
+name = "Hard winters"
+values = { growth = 0.6, use = 60.0, seasons = 0.9, colour = "Thrift" }
+
+[[presets]]
+name = "Families"
+values = { colour = "Family", mutation = 6.0 }

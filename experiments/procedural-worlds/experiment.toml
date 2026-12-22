@@ -1,0 +1,4 @@
+title = "Procedural Worlds"
+description = "Pictures, flats, houses and cities made by rule. Patches that must fit their neighbours, furniture that must not be in the way, a box that is cut into a building, and a piece of land cut into a city."
+tags = ["procedural generation", "constraints", "architecture"]
+cover = "city"

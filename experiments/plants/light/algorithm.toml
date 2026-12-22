@@ -1,0 +1,121 @@
+title = "Reaching for Light"
+description = "Trees with no plan. Each bud finds how much light it stands in, sap is shared out at every fork by what each side has earned, and branches that do not pay are dropped. Plant several and they divide the light between them; saw one and the rest fills the gap."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "trees.ts", "../shared/stage.ts", "../shared/kit.ts", "../shared/view3.ts"]
+tags = ["self-organisation", "resource allocation", "WebGL", "3D"]
+order = 3
+
+[[params]]
+name = "habit"
+label = "Habit"
+type = "choice"
+options = ["Spreading, like an oak", "Pointed, like a fir", "Upright, like a poplar", "Weeping", "Bushy"]
+default = "Spreading, like an oak"
+
+[[params]]
+name = "trees"
+label = "Trees"
+type = "int"
+min = 1
+max = 5
+default = 1
+
+[[params]]
+name = "gap"
+label = "Between them (m)"
+type = "float"
+min = 0.5
+max = 3.0
+default = 1.6
+step = 0.1
+
+[[params]]
+name = "wall"
+label = "A wall beside them"
+type = "bool"
+default = false
+
+[[params]]
+name = "years"
+label = "Years"
+type = "int"
+min = 5
+max = 30
+default = 24
+
+[[params]]
+name = "main"
+label = "Favour the main shoot by"
+type = "float"
+min = -0.2
+max = 0.2
+default = 0.0
+step = 0.01
+
+[[params]]
+name = "light"
+label = "Pull of the light (times)"
+type = "float"
+min = 0.0
+max = 3.0
+default = 1.0
+step = 0.1
+
+[[params]]
+name = "up"
+label = "Up or down"
+type = "float"
+min = -0.5
+max = 0.5
+default = 0.0
+step = 0.02
+
+[[params]]
+name = "show"
+label = "Colour"
+type = "choice"
+options = ["As it is", "Light", "Sap", "Whose is whose"]
+default = "As it is"
+
+[[params]]
+name = "leaves"
+label = "Leaves"
+type = "bool"
+default = true
+
+[[params]]
+name = "turn"
+label = "Turn slowly"
+type = "bool"
+default = true
+
+[[params]]
+name = "speed"
+label = "Years a second"
+type = "float"
+min = 0.1
+max = 5.0
+default = 1.2
+step = 0.1
+
+[[presets]]
+name = "Alone"
+values = { habit = "Spreading, like an oak", trees = 1, wall = false, show = "As it is" }
+
+[[presets]]
+name = "Three in a row"
+values = { habit = "Spreading, like an oak", trees = 3, gap = 1.3, wall = false, show = "Whose is whose" }
+
+[[presets]]
+name = "Beside a wall"
+values = { habit = "Spreading, like an oak", trees = 1, wall = true, show = "As it is" }
+
+[[presets]]
+name = "Where the light is"
+values = { trees = 1, wall = false, show = "Light" }
+
+[[presets]]
+name = "Fir"
+values = { habit = "Pointed, like a fir", trees = 1, wall = false, show = "As it is" }

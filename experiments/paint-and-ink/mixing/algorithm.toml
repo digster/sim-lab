@@ -1,0 +1,58 @@
+title = "Why Blue and Yellow Make Green"
+description = "Two paints mixed four ways: as light, as coloured glass, as paint with three numbers for a colour, and as paint with its whole spectrum. Each paint takes its share out of the light; green is what neither takes."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "spectra.ts", "../shared/kit.ts"]
+tags = ["Kubelka-Munk", "spectra", "colour"]
+order = 4
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["Two paints", "Every pair"]
+default = "Two paints"
+
+[[params]]
+name = "first"
+label = "First paint"
+type = "choice"
+options = ["Titanium white", "Cadmium yellow", "Cadmium red", "Quinacridone rose", "Ultramarine", "Phthalo blue", "Phthalo green", "Burnt umber", "Bone black"]
+default = "Cadmium yellow"
+
+[[params]]
+name = "second"
+label = "Second paint"
+type = "choice"
+options = ["Titanium white", "Cadmium yellow", "Cadmium red", "Quinacridone rose", "Ultramarine", "Phthalo blue", "Phthalo green", "Burnt umber", "Bone black"]
+default = "Phthalo blue"
+
+[[params]]
+name = "share"
+label = "Share of the second"
+type = "float"
+min = 0.0
+max = 1.0
+default = 0.3
+step = 0.01
+
+[[presets]]
+name = "Yellow and blue"
+values = { show = "Two paints", first = "Cadmium yellow", second = "Phthalo blue", share = 0.3 }
+
+[[presets]]
+name = "Yellow and ultramarine"
+values = { show = "Two paints", first = "Cadmium yellow", second = "Ultramarine", share = 0.5 }
+
+[[presets]]
+name = "Red and green"
+values = { show = "Two paints", first = "Cadmium red", second = "Phthalo green", share = 0.5 }
+
+[[presets]]
+name = "A tint: blue in white"
+values = { show = "Two paints", first = "Titanium white", second = "Phthalo blue", share = 0.2 }
+
+[[presets]]
+name = "Every pair"
+values = { show = "Every pair" }

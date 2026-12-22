@@ -1,0 +1,99 @@
+title = "Schooling Fish"
+description = "Three rings round every fish: turn away, swim alike, go nearer. Widen the middle one and a loose ball starts to mill round and round, then swims off as one. Bring it back, and the school does not go the way it came."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "school.ts", "../shared/kit.ts"]
+tags = ["zones", "phase transition", "hysteresis"]
+order = 2
+
+[[params]]
+name = "fish"
+label = "Fish"
+type = "int"
+min = 20
+max = 600
+default = 250
+
+[[params]]
+name = "along"
+label = "Width of the ring they swim alike in (lengths)"
+type = "float"
+min = 0.0
+max = 10.0
+default = 2.0
+step = 0.1
+
+[[params]]
+name = "together"
+label = "Width of the ring they go nearer in"
+type = "float"
+min = 0.0
+max = 20.0
+default = 12.0
+step = 0.5
+
+[[params]]
+name = "blind"
+label = "Blind behind (degrees)"
+type = "float"
+min = 0.0
+max = 300.0
+default = 90.0
+step = 10.0
+
+[[params]]
+name = "turn"
+label = "Fastest turn (degrees a second)"
+type = "float"
+min = 20.0
+max = 360.0
+default = 120.0
+step = 10.0
+
+[[params]]
+name = "noise"
+label = "Unsteadiness"
+type = "float"
+min = 0.0
+max = 0.6
+default = 0.05
+step = 0.01
+
+[[params]]
+name = "colour"
+label = "Colour"
+type = "choice"
+options = ["Silver", "Heading"]
+default = "Heading"
+
+[[params]]
+name = "rings"
+label = "Show one fish's rings"
+type = "bool"
+default = true
+
+[[params]]
+name = "quick"
+label = "Time runs (times)"
+type = "float"
+min = 0.5
+max = 8.0
+default = 2.0
+step = 0.5
+
+[[presets]]
+name = "A loose ball"
+values = { along = 0.0, together = 12.0, blind = 90.0 }
+
+[[presets]]
+name = "A mill"
+values = { along = 2.0, together = 12.0, blind = 90.0 }
+
+[[presets]]
+name = "A school"
+values = { along = 6.0, together = 12.0, blind = 90.0 }
+
+[[presets]]
+name = "Every fish for itself"
+values = { along = 0.0, together = 0.0 }

@@ -1,0 +1,98 @@
+title = "Lens Flare"
+description = "Every glass surface reflects a little light. Light that bounces between two of them still reaches the film, as a ghost in the shape of the iris. The brightest of the double Gauss's 45 are traced through the real lens on the GPU. The star round the light is the iris's diffraction. Move the pointer to move the light."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "ghosts.ts", "../shared/lens.ts", "../shared/kit.ts", "../shared/view3.ts"]
+tags = ["ray tracing", "thin-film interference", "diffraction", "WebGL"]
+order = 4
+
+[[params]]
+name = "lens"
+label = "Lens"
+type = "choice"
+options = ["Single lens", "Achromat", "Triplet", "Double Gauss", "Wide angle", "Fisheye"]
+default = "Double Gauss"
+
+[[params]]
+name = "fNumber"
+label = "f-number"
+type = "float"
+min = 2.0
+max = 16.0
+default = 4.0
+step = 0.1
+
+[[params]]
+name = "blades"
+label = "Iris blades (0: round)"
+type = "int"
+min = 0
+max = 9
+default = 7
+
+[[params]]
+name = "coating"
+label = "Coating on the glass"
+type = "choice"
+options = ["None", "One layer"]
+default = "One layer"
+
+[[params]]
+name = "most"
+label = "Ghosts drawn (the brightest)"
+type = "int"
+min = 1
+max = 66
+default = 16
+
+[[params]]
+name = "only"
+label = "One ghost at a time, by brightness (0: all)"
+type = "int"
+min = 0
+max = 66
+default = 0
+
+[[params]]
+name = "strength"
+label = "Ghosts' brightness"
+type = "float"
+min = 0.0
+max = 8.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "star"
+label = "Star's brightness"
+type = "float"
+min = 0.0
+max = 3.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "exposure"
+label = "Exposure (stops)"
+type = "float"
+min = -4.0
+max = 4.0
+default = 0.0
+step = 0.1
+
+[[presets]]
+name = "Bare glass"
+values = { coating = "None", strength = 0.12 }
+
+[[presets]]
+name = "One ghost, and its path"
+values = { only = 4, strength = 2.0 }
+
+[[presets]]
+name = "Five blades, stopped down"
+values = { blades = 5, fNumber = 11.0 }
+
+[[presets]]
+name = "Wide angle"
+values = { lens = "Wide angle", fNumber = 5.6 }

@@ -1,0 +1,91 @@
+title = "Six-Axis Arm (3D)"
+description = "A factory arm told only where its hand should be and which way it should point, sixty times a second. It stacks boxes, draws on a leaning board and follows your pointer. Take the damping away and watch the joints race where the wrist lines up."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "chain.ts", "jobs.ts", "../shared/kit.ts", "../shared/view3.ts"]
+tags = ["inverse kinematics", "WebGL", "3D"]
+order = 6
+
+[[params]]
+name = "job"
+label = "Job"
+type = "choice"
+options = ["Stack boxes", "Draw on a board", "Follow the pointer"]
+default = "Stack boxes"
+
+[[params]]
+name = "speed"
+label = "Speed (times)"
+type = "float"
+min = 0.1
+max = 4.0
+default = 1.0
+step = 0.1
+
+[[params]]
+name = "lean"
+label = "Board leans back (degrees)"
+type = "float"
+min = 20.0
+max = 90.0
+default = 69.0
+step = 1.0
+
+[[params]]
+name = "seven"
+label = "A seventh joint"
+type = "bool"
+default = false
+
+[[params]]
+name = "damped"
+label = "Damping"
+type = "bool"
+default = true
+
+[[params]]
+name = "damping"
+label = "How much (m)"
+type = "float"
+min = 0.005
+max = 0.4
+default = 0.06
+step = 0.005
+
+[[params]]
+name = "ease"
+label = "Drift to a comfortable pose (seven joints)"
+type = "float"
+min = 0.0
+max = 0.3
+default = 0.05
+step = 0.01
+
+[[params]]
+name = "rounds"
+label = "Rounds a frame"
+type = "int"
+min = 1
+max = 20
+default = 4
+
+[[presets]]
+name = "Stacking"
+values = { job = "Stack boxes", speed = 1.0, seven = false, damped = true }
+
+[[presets]]
+name = "Drawing"
+values = { job = "Draw on a board", lean = 69.0, speed = 1.0, seven = false, damped = true }
+
+[[presets]]
+name = "A steep board: the wrist lines up"
+values = { job = "Draw on a board", lean = 26.0, damped = true }
+
+[[presets]]
+name = "The same, undamped"
+values = { job = "Draw on a board", lean = 26.0, damped = false }
+
+[[presets]]
+name = "Seven joints"
+values = { job = "Follow the pointer", seven = true, damped = true }

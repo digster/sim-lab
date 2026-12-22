@@ -1,0 +1,85 @@
+title = "Casting"
+description = "Molten metal freezing in a sand mould, cut through the middle. It shrinks as it freezes, and leaves a hole where it freezes last. Add a feeder to top it up or an iron chill to cool a thick place first, or draw a mould of your own."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "mould.ts", "parts.ts", "../shared/kit.ts", "../shared/metal.ts"]
+tags = ["heat", "melting", "enthalpy method"]
+order = 4
+
+[[params]]
+name = "part"
+label = "Part"
+type = "choice"
+options = ["Plate with a boss", "Bracket", "Stepped bar", "Wheel", "Your own"]
+default = "Plate with a boss"
+
+[[params]]
+name = "alloy"
+label = "Metal"
+type = "choice"
+options = ["Aluminium", "Steel", "Bronze"]
+default = "Steel"
+
+[[params]]
+name = "feeder"
+label = "Feeder"
+type = "bool"
+default = false
+
+[[params]]
+name = "chill"
+label = "Chill"
+type = "bool"
+default = false
+
+[[params]]
+name = "show"
+label = "Colour"
+type = "choice"
+options = ["Heat, then when it froze", "Heat", "When it froze"]
+default = "Heat, then when it froze"
+
+[[params]]
+name = "pencil"
+label = "Pencil"
+type = "choice"
+options = ["Metal", "Feeder", "Sand", "Chill"]
+default = "Metal"
+
+[[params]]
+name = "width"
+label = "Pencil's half-width (squares)"
+type = "float"
+min = 1.0
+max = 14.0
+default = 5.0
+step = 0.5
+
+[[params]]
+name = "speed"
+label = "Steps a frame"
+type = "int"
+min = 0
+max = 60
+default = 20
+
+[[presets]]
+name = "A hole in the boss"
+values = { part = "Plate with a boss", feeder = false, chill = false }
+
+[[presets]]
+name = "Fed from above"
+values = { part = "Plate with a boss", feeder = true, chill = false }
+
+[[presets]]
+name = "Chilled from below"
+values = { part = "Plate with a boss", feeder = true, chill = true }
+
+[[presets]]
+name = "Wheel"
+values = { part = "Wheel", feeder = false, chill = false }
+
+[[presets]]
+name = "Wheel, three feeders"
+values = { part = "Wheel", feeder = true, chill = false }

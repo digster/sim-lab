@@ -1,0 +1,105 @@
+title = "Cut and Torn"
+description = "Cloth whose mesh comes apart. Draw across it with the pointer and it is cut; stretch it too far and it tears, from the weakest place onwards. A corner of the mesh becomes two, and each side goes its own way."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "../shared/fabric.ts", "../shared/show.ts", "../shared/kit.ts", "../shared/view3.ts"]
+tags = ["tearing", "mesh cutting", "XPBD"]
+order = 6
+
+[[params]]
+name = "scene"
+label = "Scene"
+type = "choice"
+options = ["A curtain", "A ball through it", "Pulled apart"]
+default = "A curtain"
+
+[[params]]
+name = "hand"
+label = "The pointer"
+type = "choice"
+options = ["Cuts", "Pulls"]
+default = "Cuts"
+
+[[params]]
+name = "strength"
+label = "Tears when longer by (%)"
+type = "float"
+min = 5.0
+max = 200.0
+default = 35.0
+step = 1.0
+
+[[params]]
+name = "corners"
+label = "Corners along an edge"
+type = "int"
+min = 16
+max = 80
+default = 48
+
+[[params]]
+name = "wind"
+label = "Wind (m/s)"
+type = "float"
+min = 0.0
+max = 12.0
+default = 0.0
+step = 0.5
+
+[[params]]
+name = "speed"
+label = "Speed"
+type = "float"
+min = 0.0
+max = 3.0
+default = 1.0
+step = 0.1
+
+[[params]]
+name = "steps"
+label = "Small steps a frame"
+type = "int"
+min = 4
+max = 40
+default = 12
+
+[[params]]
+name = "itself"
+label = "Cloth meets itself"
+type = "bool"
+default = false
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["Cloth", "How stretched"]
+default = "Cloth"
+
+[[params]]
+name = "pattern"
+label = "Pattern"
+type = "choice"
+options = ["Checks", "Stripes", "Tartan", "Plain"]
+default = "Tartan"
+
+[[presets]]
+name = "Cut a curtain"
+values = { scene = "A curtain", hand = "Cuts", strength = 35.0, wind = 0.0 }
+
+[[presets]]
+name = "A ball through it"
+values = { scene = "A ball through it", strength = 30.0 }
+
+[[presets]]
+name = "Pulled apart"
+values = { scene = "Pulled apart", strength = 35.0, show = "How stretched" }
+
+[[presets]]
+name = "A storm"
+values = { scene = "A curtain", strength = 25.0, wind = 11.0 }
+
+[[presets]]
+name = "Tough cloth"
+values = { scene = "A ball through it", strength = 150.0 }

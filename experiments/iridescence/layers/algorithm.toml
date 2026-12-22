@@ -1,0 +1,108 @@
+title = "Colour from Layers"
+description = "Pile up clear films and see what colour they are. A soap film, oil on a puddle, a beetle's back, mother-of-pearl, titanium heated blue: each is a few layers, thinner than a wavelength, and a sum over all the echoes between them."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "optics.ts", "../shared/kit.ts"]
+tags = ["thin films", "multilayer interference", "transfer matrix"]
+order = 5
+
+[[params]]
+name = "first"
+label = "First film"
+type = "choice"
+options = ["Air", "Water", "Soapy water", "Oil", "Glass", "Chitin", "Melanin", "Mother-of-pearl", "Titanium oxide", "Magnesium fluoride"]
+default = "Chitin"
+
+[[params]]
+name = "firstThick"
+label = "Its thickness (nm)"
+type = "float"
+min = 5.0
+max = 800.0
+default = 90.0
+step = 1.0
+
+[[params]]
+name = "second"
+label = "Second film"
+type = "choice"
+options = ["Air", "Water", "Soapy water", "Oil", "Glass", "Chitin", "Melanin", "Mother-of-pearl", "Titanium oxide", "Magnesium fluoride"]
+default = "Melanin"
+
+[[params]]
+name = "secondThick"
+label = "Its thickness (nm)"
+type = "float"
+min = 5.0
+max = 800.0
+default = 78.0
+step = 1.0
+
+[[params]]
+name = "pairs"
+label = "How many times"
+type = "int"
+min = 1
+max = 30
+default = 12
+
+[[params]]
+name = "lastGap"
+label = "The second film last too"
+type = "bool"
+default = false
+
+[[params]]
+name = "ground"
+label = "On"
+type = "choice"
+options = ["Air", "Water", "Soapy water", "Oil", "Glass", "Chitin", "Melanin", "Mother-of-pearl", "Titanium oxide", "Magnesium fluoride", "Titanium", "Silver"]
+default = "Melanin"
+
+[[params]]
+name = "lamp"
+label = "Brightness of the lamp"
+type = "float"
+min = 0.2
+max = 12.0
+default = 1.5
+step = 0.1
+
+[[params]]
+name = "swing"
+label = "Swing the light"
+type = "bool"
+default = true
+
+[[presets]]
+name = "A beetle's back"
+values = { first = "Chitin", firstThick = 90.0, second = "Melanin", secondThick = 78.0, pairs = 12, lastGap = false, ground = "Melanin", lamp = 1.5 }
+
+[[presets]]
+name = "A soap film"
+values = { first = "Soapy water", firstThick = 380.0, second = "Air", secondThick = 100.0, pairs = 1, lastGap = false, ground = "Air", lamp = 10.0 }
+
+[[presets]]
+name = "Oil on a puddle"
+values = { first = "Oil", firstThick = 420.0, second = "Air", secondThick = 100.0, pairs = 1, lastGap = false, ground = "Water", lamp = 12.0 }
+
+[[presets]]
+name = "Mother-of-pearl"
+values = { first = "Mother-of-pearl", firstThick = 420.0, second = "Glass", secondThick = 30.0, pairs = 15, lastGap = false, ground = "Mother-of-pearl", lamp = 4.0 }
+
+[[presets]]
+name = "Titanium, heated blue"
+values = { first = "Titanium oxide", firstThick = 48.0, second = "Air", secondThick = 100.0, pairs = 1, lastGap = false, ground = "Titanium", lamp = 2.0 }
+
+[[presets]]
+name = "Coated spectacles"
+values = { first = "Magnesium fluoride", firstThick = 100.0, second = "Air", secondThick = 100.0, pairs = 1, lastGap = false, ground = "Glass", lamp = 12.0 }
+
+[[presets]]
+name = "A morpho's shelves"
+values = { first = "Chitin", firstThick = 62.0, second = "Air", secondThick = 132.0, pairs = 8, lastGap = true, ground = "Melanin", lamp = 1.2 }
+
+[[presets]]
+name = "A mirror for one colour"
+values = { first = "Titanium oxide", firstThick = 56.0, second = "Magnesium fluoride", secondThick = 99.0, pairs = 8, lastGap = false, ground = "Glass", lamp = 1.0 }

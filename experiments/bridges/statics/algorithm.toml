@@ -1,0 +1,79 @@
+title = "Forces at Rest"
+description = "The bridge is in balance at every moment, and the balance is worked out afresh as heavier and heavier vehicles creep across. Red members are pulled, blue ones pushed; one that is worked past its strength goes, and its load falls on the rest. Drag between joints to build your own."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "../shared/bridge.ts", "../shared/traffic.ts", "../shared/fall.ts", "../shared/view.ts", "../shared/kit.ts"]
+tags = ["truss", "stiffness method", "buckling"]
+order = 1
+
+[[params]]
+name = "design"
+label = "Bridge"
+type = "choice"
+options = ["Warren truss", "Pratt truss", "Arch", "Cable-stayed", "Ladder (no triangles)", "Just the road"]
+default = "Warren truss"
+
+[[params]]
+name = "steel"
+label = "Members' steel (cm²)"
+type = "float"
+min = 10.0
+max = 120.0
+default = 40.0
+step = 1.0
+
+[[params]]
+name = "joints"
+label = "Joints"
+type = "choice"
+options = ["Pinned", "Welded"]
+default = "Pinned"
+
+[[params]]
+name = "convoy"
+label = "Each vehicle heavier than the last"
+type = "bool"
+default = true
+
+[[params]]
+name = "speed"
+label = "Speed (m/s)"
+type = "float"
+min = 0.5
+max = 20.0
+default = 6.0
+step = 0.5
+
+[[params]]
+name = "magnify"
+label = "Sag drawn this many times over"
+type = "float"
+min = 0.0
+max = 100.0
+default = 30.0
+step = 1.0
+
+[[presets]]
+name = "Warren truss"
+values = { design = "Warren truss", joints = "Pinned" }
+
+[[presets]]
+name = "Arch"
+values = { design = "Arch", joints = "Pinned" }
+
+[[presets]]
+name = "Cable-stayed"
+values = { design = "Cable-stayed", joints = "Pinned" }
+
+[[presets]]
+name = "A ladder with pinned joints"
+values = { design = "Ladder (no triangles)", joints = "Pinned" }
+
+[[presets]]
+name = "A ladder with welded joints"
+values = { design = "Ladder (no triangles)", joints = "Welded" }
+
+[[presets]]
+name = "Thin steel"
+values = { steel = 20.0 }

@@ -1,0 +1,4 @@
+title = "Phantom Traffic Jams"
+description = "Cars on a circular road with nothing in their way, and still a jam appears and drifts backwards. Four models of why: careful drivers and cruise control, drivers who only watch the gap, a row of cells with four rules, and traffic as a fluid. Brake one car and watch."
+tags = ["traffic", "complex systems", "waves"]
+cover = "drivers"

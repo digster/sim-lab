@@ -1,0 +1,99 @@
+title = "Centres and Land"
+description = "Shops and homes spread evenly over a plain, shoppers who like big shops near by, and land that gets dearer where people crowd. Centres appear, hundreds or one, depending on how much a journey costs. Nobody chooses where."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "market.ts", "../shared/kit.ts"]
+tags = ["retail model", "land price", "self-organisation"]
+order = 2
+
+[[params]]
+name = "size"
+label = "How much more than in proportion size draws"
+type = "float"
+min = 0.8
+max = 1.8
+default = 1.2
+step = 0.01
+
+[[params]]
+name = "travel"
+label = "Cost of travel (a square)"
+type = "float"
+min = 0.02
+max = 0.4
+default = 0.1
+step = 0.01
+
+[[params]]
+name = "dear"
+label = "How land gets dear with crowding"
+type = "float"
+min = 0.0
+max = 1.5
+default = 0.6
+step = 0.05
+
+[[params]]
+name = "mind"
+label = "How much people mind its price"
+type = "float"
+min = 0.0
+max = 3.0
+default = 0.6
+step = 0.05
+
+[[params]]
+name = "quick"
+label = "How readily things change (%)"
+type = "float"
+min = 1.0
+max = 30.0
+default = 10.0
+step = 1.0
+
+[[params]]
+name = "water"
+label = "A river and a coast"
+type = "bool"
+default = false
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["Homes and shops", "Homes", "Shops", "Price of land"]
+default = "Homes and shops"
+
+[[params]]
+name = "speed"
+label = "Steps a frame"
+type = "float"
+min = 0.5
+max = 20.0
+default = 3.0
+step = 0.5
+
+[[presets]]
+name = "Towns on a plain"
+values = { size = 1.2, travel = 0.1 }
+
+[[presets]]
+name = "Travel gets cheap"
+values = { size = 1.2, travel = 0.04 }
+
+[[presets]]
+name = "Villages"
+values = { size = 1.2, travel = 0.25 }
+
+[[presets]]
+name = "One city takes all"
+values = { size = 1.5, travel = 0.1 }
+
+[[presets]]
+name = "No centres"
+values = { size = 0.9, travel = 0.1 }
+
+[[presets]]
+name = "River and coast"
+values = { size = 1.2, travel = 0.1, water = true }

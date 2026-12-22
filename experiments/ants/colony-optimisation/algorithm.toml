@@ -1,0 +1,105 @@
+title = "Ant Colony Optimisation"
+description = "What ants taught programmers: a short round trip through many towns, found by made-up ants that mark good trips and forget bad ones. Drag towns, add some, and compare with simpler ways."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "aco.ts", "../shared/kit.ts"]
+tags = ["optimisation", "travelling salesman", "MAX-MIN ant system"]
+order = 4
+
+[[params]]
+name = "towns"
+label = "Towns"
+type = "int"
+min = 8
+max = 160
+default = 60
+
+[[params]]
+name = "layout"
+label = "Where they lie"
+type = "choice"
+options = ["Scattered", "In clusters", "Two rings"]
+default = "Scattered"
+
+[[params]]
+name = "ants"
+label = "Ants a round"
+type = "int"
+min = 1
+max = 100
+default = 20
+
+[[params]]
+name = "scent"
+label = "Weight of scent"
+type = "float"
+min = 0.0
+max = 4.0
+default = 1.0
+step = 0.1
+
+[[params]]
+name = "nearness"
+label = "Weight of nearness"
+type = "float"
+min = 0.0
+max = 8.0
+default = 2.5
+step = 0.1
+
+[[params]]
+name = "fades"
+label = "Scent fades (% a round)"
+type = "float"
+min = 0.5
+max = 50.0
+default = 5.0
+step = 0.5
+
+[[params]]
+name = "untangle"
+label = "Each untangles its trip first (2-opt)"
+type = "bool"
+default = false
+
+[[params]]
+name = "best"
+label = "Show the best trip"
+type = "bool"
+default = true
+
+[[params]]
+name = "latest"
+label = "Show this round's"
+type = "bool"
+default = false
+
+[[params]]
+name = "rounds"
+label = "Rounds a second"
+type = "float"
+min = 1.0
+max = 60.0
+default = 20.0
+step = 1.0
+
+[[presets]]
+name = "Sixty towns"
+values = { towns = 60, scent = 1.0, nearness = 2.5, fades = 5.0, untangle = false }
+
+[[presets]]
+name = "Scent only"
+values = { towns = 60, scent = 1.0, nearness = 0.0, fades = 5.0, untangle = false }
+
+[[presets]]
+name = "Nearness only"
+values = { towns = 60, scent = 0.0, nearness = 2.5, fades = 5.0, untangle = false }
+
+[[presets]]
+name = "With untangling"
+values = { towns = 150, scent = 1.0, nearness = 2.5, fades = 20.0, ants = 10, untangle = true }
+
+[[presets]]
+name = "Two rings"
+values = { towns = 50, layout = "Two rings" }
