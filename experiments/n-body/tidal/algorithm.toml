@@ -1,0 +1,78 @@
+title = "Torn by a Black Hole"
+description = "A star of gas falls past a black hole. The hole pulls harder on its near side than on its far side, and within a certain distance that tears it apart. Half the gas leaves for ever; the other half comes back, less and less as time goes on."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "star.ts", "../shared/kit.ts"]
+tags = ["tidal disruption", "smoothed particles", "self-gravity"]
+order = 7
+
+[[params]]
+name = "deep"
+label = "How deep it dives (1: just to where it loses hold)"
+type = "float"
+min = 0.3
+max = 5.0
+default = 1.0
+step = 0.05
+
+[[params]]
+name = "hole"
+label = "The hole's mass, in stars (powers of ten)"
+type = "float"
+min = 1.5
+max = 6.0
+default = 3.0
+step = 0.25
+
+[[params]]
+name = "blobs"
+label = "Blobs of gas"
+type = "int"
+min = 300
+max = 3000
+default = 1000
+step = 100
+
+[[params]]
+name = "speed"
+label = "Speed"
+type = "float"
+min = 0.1
+max = 10.0
+default = 2.0
+step = 0.1
+
+[[params]]
+name = "view"
+label = "Keep in view"
+type = "choice"
+options = ["The star and the hole", "The star"]
+default = "The star and the hole"
+
+[[params]]
+name = "show"
+label = "Colours"
+type = "choice"
+options = ["What becomes of it", "Density"]
+default = "What becomes of it"
+
+[[presets]]
+name = "Torn apart"
+values = { deep = 1.0, hole = 3.0 }
+
+[[presets]]
+name = "A graze"
+values = { deep = 0.6, hole = 3.0, view = "The star" }
+
+[[presets]]
+name = "Half lost"
+values = { deep = 0.75, hole = 3.0 }
+
+[[presets]]
+name = "A deep dive"
+values = { deep = 2.5, hole = 3.0 }
+
+[[presets]]
+name = "A great hole"
+values = { deep = 1.0, hole = 5.0 }

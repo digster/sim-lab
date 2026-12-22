@@ -1,0 +1,68 @@
+title = "Integrators"
+description = "The same orbit by six ways of taking a step, each allowed equally many looks at the pull, and how wrong each has become. Runge-Kutta is the most exact at first and drifts for ever; leapfrog is wrong at once, and never gets worse."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "methods.ts", "../shared/kit.ts"]
+tags = ["symplectic integration", "energy error", "Kepler problem"]
+order = 5
+
+[[params]]
+name = "problem"
+label = "What moves"
+type = "choice"
+options = ["An ellipse", "A figure of eight", "Three from rest"]
+default = "An ellipse"
+
+[[params]]
+name = "e"
+label = "How far from a circle"
+type = "float"
+min = 0.0
+max = 0.9
+default = 0.5
+step = 0.05
+
+[[params]]
+name = "asks"
+label = "Looks at the pull, each time round"
+type = "int"
+min = 40
+max = 4000
+default = 200
+step = 20
+
+[[params]]
+name = "speed"
+label = "Times round a second"
+type = "float"
+min = 0.05
+max = 10.0
+default = 0.5
+step = 0.05
+
+[[params]]
+name = "hurry"
+label = "Faster and faster"
+type = "bool"
+default = true
+
+[[presets]]
+name = "An ellipse"
+values = { problem = "An ellipse", e = 0.5, asks = 200 }
+
+[[presets]]
+name = "Nearly a comet"
+values = { problem = "An ellipse", e = 0.85, asks = 600 }
+
+[[presets]]
+name = "Ten times the care"
+values = { problem = "An ellipse", e = 0.5, asks = 2000 }
+
+[[presets]]
+name = "A figure of eight"
+values = { problem = "A figure of eight", asks = 300 }
+
+[[presets]]
+name = "Three from rest"
+values = { problem = "Three from rest", asks = 4000, speed = 0.1, hurry = false }

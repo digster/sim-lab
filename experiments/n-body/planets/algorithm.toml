@@ -1,0 +1,106 @@
+title = "Planetary System"
+description = "The sun's planets as they stood on 1 January 2000, moved along their own ellipses exactly, with the pushes they give each other in between. Let a heavier Jupiter carve gaps into the asteroid belt, or send another star through."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "system.ts", "../shared/kit.ts"]
+tags = ["Wisdom-Holman", "Kepler's equation", "Kirkwood gaps"]
+order = 6
+
+[[params]]
+name = "scene"
+label = "Scene"
+type = "choice"
+options = ["The planets", "The asteroid belt", "A star goes by"]
+default = "The asteroid belt"
+
+[[params]]
+name = "jupiter"
+label = "Jupiter's mass (times)"
+type = "float"
+min = 0.0
+max = 30.0
+default = 10.0
+step = 0.5
+
+[[params]]
+name = "asteroids"
+label = "Asteroids"
+type = "int"
+min = 0
+max = 3000
+default = 700
+step = 50
+
+[[params]]
+name = "method"
+label = "Method"
+type = "choice"
+options = ["Wisdom-Holman", "Leapfrog"]
+default = "Wisdom-Holman"
+
+[[params]]
+name = "step"
+label = "Step (days; the belt takes 180)"
+type = "float"
+min = 1.0
+max = 40.0
+default = 8.0
+step = 1.0
+
+[[params]]
+name = "star"
+label = "The other star's mass (suns)"
+type = "float"
+min = 0.05
+max = 3.0
+default = 0.6
+step = 0.05
+
+[[params]]
+name = "near"
+label = "How near it comes (earth to sun = 1)"
+type = "float"
+min = 2.0
+max = 150.0
+default = 30.0
+step = 1.0
+
+[[params]]
+name = "speed"
+label = "Speed"
+type = "float"
+min = 0.1
+max = 10.0
+default = 1.0
+step = 0.1
+
+[[params]]
+name = "squeeze"
+label = "Squeeze distances"
+type = "bool"
+default = true
+
+[[presets]]
+name = "The asteroid belt"
+values = { scene = "The asteroid belt", jupiter = 10.0, asteroids = 700 }
+
+[[presets]]
+name = "The belt under the true Jupiter"
+values = { scene = "The asteroid belt", jupiter = 1.0, asteroids = 700 }
+
+[[presets]]
+name = "The planets"
+values = { scene = "The planets", jupiter = 1.0, method = "Wisdom-Holman", step = 8.0 }
+
+[[presets]]
+name = "The planets, by leapfrog"
+values = { scene = "The planets", jupiter = 1.0, method = "Leapfrog", step = 8.0 }
+
+[[presets]]
+name = "A star goes by"
+values = { scene = "A star goes by", jupiter = 1.0, near = 30.0, star = 0.6 }
+
+[[presets]]
+name = "A star among the planets"
+values = { scene = "A star goes by", jupiter = 1.0, near = 6.0, star = 1.0 }
