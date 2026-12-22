@@ -1,0 +1,4 @@
+title = "Camera and Lens Simulation"
+description = "How a camera lens draws a picture: glasses on a bench with light going through them, the perfect thin lens most renderers use, a real design traced surface by surface with all its faults, and the flare of light that bounces between its glasses."
+tags = ["graphics", "ray tracing", "optics"]
+cover = "real-lens"

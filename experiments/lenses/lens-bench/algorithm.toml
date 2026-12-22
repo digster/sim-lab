@@ -1,0 +1,60 @@
+title = "Lens Bench"
+description = "Build a camera lens from single glasses and watch light go through it, traced exactly at every face. The spots below show how one point of light looks on film, in the middle of the picture and towards its edge, in red, yellow and blue. Drag glasses, bend their faces with the wheel, add and remove them."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "bench.ts", "../shared/lens.ts", "../shared/kit.ts"]
+tags = ["ray tracing", "aberrations", "dispersion"]
+order = 1
+
+[[params]]
+name = "lens"
+label = "Start from"
+type = "choice"
+options = ["Single lens", "Achromat", "Triplet", "Double Gauss", "Wide angle", "Fisheye"]
+default = "Triplet"
+
+[[params]]
+name = "fNumber"
+label = "f-number"
+type = "float"
+min = 1.8
+max = 22.0
+default = 5.6
+step = 0.1
+
+[[params]]
+name = "field"
+label = "Edge of the picture (degrees off axis)"
+type = "float"
+min = 5.0
+max = 40.0
+default = 18.0
+step = 0.5
+
+[[params]]
+name = "rays"
+label = "Colour the rays by"
+type = "choice"
+options = ["Direction", "Colour"]
+default = "Direction"
+
+[[presets]]
+name = "One glass, wide open"
+values = { lens = "Single lens", fNumber = 2.8, rays = "Colour" }
+
+[[presets]]
+name = "One glass, stopped down"
+values = { lens = "Single lens", fNumber = 11.0, rays = "Colour" }
+
+[[presets]]
+name = "Two glasses cure the colours"
+values = { lens = "Achromat", fNumber = 2.8, rays = "Colour" }
+
+[[presets]]
+name = "Portrait lens, wide open"
+values = { lens = "Double Gauss", fNumber = 2.0, rays = "Direction" }
+
+[[presets]]
+name = "Fisheye"
+values = { lens = "Fisheye", fNumber = 5.6, field = 40.0 }
