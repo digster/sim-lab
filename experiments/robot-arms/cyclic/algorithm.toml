@@ -1,0 +1,85 @@
+title = "Cyclic Coordinate Descent"
+description = "One joint at a time, each turned until the hand points at the target, round and round. The simplest way there is to reach for something, with a habit of curling up the fingers first."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "ccd.ts", "../shared/arm.ts", "../shared/bench.ts", "../shared/kit.ts"]
+tags = ["inverse kinematics", "CCD"]
+order = 1
+
+[[params]]
+name = "joints"
+label = "Joints"
+type = "int"
+min = 2
+max = 40
+default = 5
+
+[[params]]
+name = "target"
+label = "The target"
+type = "choice"
+options = ["Jumps about", "Runs round", "Stays"]
+default = "Jumps about"
+
+[[params]]
+name = "from"
+label = "Rounds start from"
+type = "choice"
+options = ["Hand", "Base"]
+default = "Hand"
+
+[[params]]
+name = "single"
+label = "One joint at a time"
+type = "bool"
+default = false
+
+[[params]]
+name = "most"
+label = "A joint turns at most (degrees)"
+type = "float"
+min = 2.0
+max = 180.0
+default = 180.0
+step = 2.0
+
+[[params]]
+name = "bend"
+label = "Joints bend up to (degrees)"
+type = "float"
+min = 20.0
+max = 180.0
+default = 180.0
+step = 5.0
+
+[[params]]
+name = "rate"
+label = "Iterations a second"
+type = "float"
+min = 1.0
+max = 240.0
+default = 12.0
+step = 1.0
+
+[[params]]
+name = "trail"
+label = "Show the shapes on the way"
+type = "bool"
+default = true
+
+[[presets]]
+name = "Hand first"
+values = { joints = 5, from = "Hand", single = false, most = 180.0 }
+
+[[presets]]
+name = "Joint by joint"
+values = { joints = 5, from = "Hand", single = true, rate = 3.0 }
+
+[[presets]]
+name = "Base first"
+values = { joints = 5, from = "Base", single = false }
+
+[[presets]]
+name = "A tentacle"
+values = { joints = 24, from = "Hand", most = 12.0, target = "Runs round", rate = 60.0 }

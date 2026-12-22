@@ -1,0 +1,109 @@
+title = "Jacobian Methods"
+description = "How the hand moves for a small turn of each joint, turned round to say which turns move it as wanted. Transpose, pseudoinverse and damped least squares, with the ellipse that shows which ways are easy, and what happens when it goes flat."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "jacobian.ts", "../shared/arm.ts", "../shared/bench.ts", "../shared/kit.ts"]
+tags = ["inverse kinematics", "Jacobian", "damped least squares"]
+order = 2
+
+[[params]]
+name = "joints"
+label = "Joints"
+type = "int"
+min = 2
+max = 40
+default = 5
+
+[[params]]
+name = "way"
+label = "Method"
+type = "choice"
+options = ["Transpose", "Pseudoinverse", "Damped least squares"]
+default = "Damped least squares"
+
+[[params]]
+name = "damping"
+label = "Damping (m)"
+type = "float"
+min = 0.01
+max = 1.0
+default = 0.15
+step = 0.01
+
+[[params]]
+name = "reach"
+label = "Goes for at most (m) at once"
+type = "float"
+min = 0.05
+max = 2.0
+default = 0.3
+step = 0.05
+
+[[params]]
+name = "ease"
+label = "Evens out its bends, hand still"
+type = "float"
+min = 0.0
+max = 0.5
+default = 0.0
+step = 0.02
+
+[[params]]
+name = "target"
+label = "The target"
+type = "choice"
+options = ["Jumps about", "Runs round", "Stays"]
+default = "Jumps about"
+
+[[params]]
+name = "ellipse"
+label = "Ease ellipse"
+type = "bool"
+default = true
+
+[[params]]
+name = "columns"
+label = "What each joint does to the hand"
+type = "bool"
+default = false
+
+[[params]]
+name = "bend"
+label = "Joints bend up to (degrees)"
+type = "float"
+min = 20.0
+max = 180.0
+default = 180.0
+step = 5.0
+
+[[params]]
+name = "rate"
+label = "Iterations a second"
+type = "float"
+min = 1.0
+max = 240.0
+default = 12.0
+step = 1.0
+
+[[params]]
+name = "trail"
+label = "Show the shapes on the way"
+type = "bool"
+default = true
+
+[[presets]]
+name = "Damped least squares"
+values = { way = "Damped least squares", damping = 0.15, reach = 0.3, joints = 5 }
+
+[[presets]]
+name = "Pseudoinverse, too bold"
+values = { way = "Pseudoinverse", reach = 2.0, joints = 5 }
+
+[[presets]]
+name = "Transpose"
+values = { way = "Transpose", reach = 0.3, joints = 5 }
+
+[[presets]]
+name = "Follows, and keeps an even curve"
+values = { way = "Damped least squares", target = "Runs round", ease = 0.2, joints = 8, rate = 60.0 }

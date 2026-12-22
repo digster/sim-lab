@@ -1,0 +1,69 @@
+title = "FABRIK"
+description = "Reaching without angles: put the hand on the target and drag the arm after it, put the base back and drag it the other way. A few rounds, each a handful of square roots, and arms of forty joints move like ropes."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "fabrik.ts", "../shared/arm.ts", "../shared/bench.ts", "../shared/kit.ts"]
+tags = ["inverse kinematics", "FABRIK"]
+order = 3
+
+[[params]]
+name = "joints"
+label = "Joints"
+type = "int"
+min = 2
+max = 40
+default = 5
+
+[[params]]
+name = "target"
+label = "The target"
+type = "choice"
+options = ["Jumps about", "Runs round", "Stays"]
+default = "Jumps about"
+
+[[params]]
+name = "half"
+label = "Show the half-way shape"
+type = "bool"
+default = true
+
+[[params]]
+name = "bend"
+label = "Joints bend up to (degrees)"
+type = "float"
+min = 20.0
+max = 180.0
+default = 180.0
+step = 5.0
+
+[[params]]
+name = "rate"
+label = "Iterations a second"
+type = "float"
+min = 1.0
+max = 240.0
+default = 12.0
+step = 1.0
+
+[[params]]
+name = "trail"
+label = "Show the shapes on the way"
+type = "bool"
+default = true
+
+[[presets]]
+name = "Five joints"
+values = { joints = 5, bend = 180.0, rate = 12.0 }
+
+[[presets]]
+name = "One round at a time"
+values = { joints = 5, rate = 1.5 }
+
+[[presets]]
+name = "A rope"
+values = { joints = 40, target = "Runs round", rate = 60.0, half = false }
+
+[[presets]]
+name = "Stiff joints"
+values = { joints = 8, bend = 40.0 }
