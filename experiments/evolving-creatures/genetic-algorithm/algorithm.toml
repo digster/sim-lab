@@ -1,0 +1,68 @@
+title = "Genetic Algorithm"
+description = "A crowd of random bodies, each tried, the best copied with small mistakes: swings and phases of muscles, positions of joints, now and then a new limb. Body and movement evolve together. Watch the first hopeless flops turn into runners, hoppers and swimmers; click any creature of the last generation to see it."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "evolver.ts", "../shared/body.ts", "../shared/genes.ts", "../shared/evolver.ts", "../shared/figure.ts", "../shared/sketch.ts", "../shared/kit.ts"]
+tags = ["genetic algorithm", "position-based dynamics", "emergence"]
+order = 1
+
+[[params]]
+name = "task"
+label = "Task"
+type = "choice"
+options = ["Walk", "Jump", "Swim", "Climb"]
+default = "Walk"
+
+[[params]]
+name = "population"
+label = "Creatures in a generation"
+type = "int"
+min = 20
+max = 200
+default = 80
+
+[[params]]
+name = "mutation"
+label = "Size of the mistakes"
+type = "float"
+min = 0.1
+max = 3.0
+default = 1.0
+step = 0.1
+
+[[params]]
+name = "seed"
+label = "Seed"
+type = "int"
+min = 1
+max = 50
+default = 1
+
+[[params]]
+name = "time"
+label = "Time spent evolving (ms a frame)"
+type = "int"
+min = 1
+max = 30
+default = 9
+
+[[presets]]
+name = "Walkers"
+values = { task = "Walk" }
+
+[[presets]]
+name = "Jumpers"
+values = { task = "Jump" }
+
+[[presets]]
+name = "Swimmers"
+values = { task = "Swim" }
+
+[[presets]]
+name = "Climbers"
+values = { task = "Climb" }
+
+[[presets]]
+name = "Timid mutations"
+values = { mutation = 0.2 }

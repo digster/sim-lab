@@ -1,0 +1,4 @@
+title = "Evolving Creatures"
+description = "Joints, bones, muscles and a clock: creatures that evolve to walk, jump, swim or climb, while you watch the best so far. A genetic algorithm shapes body and movement together, CMA-ES trains a given body, and MAP-Elites fills a whole map with different kinds of winner."
+tags = ["simulation", "evolution", "optimisation"]
+cover = "genetic-algorithm"
