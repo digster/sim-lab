@@ -202,8 +202,12 @@ export class Field {
       const x = Math.min(Math.max((o[oi]! + d[di]! * at - LOW[0]) / cell, 0), nx - 1.001);
       const y = Math.min(Math.max((o[oi + 1]! + d[di + 1]! * at - LOW[1]) / cell, 0), ny - 1.001);
       const z = Math.min(Math.max((o[oi + 2]! + d[di + 2]! * at - LOW[2]) / cell, 0), this.nz - 1.001);
-      const [ix, iy, iz] = [x | 0, y | 0, z | 0];
-      const [fx, fy, fz] = [x - ix, y - iy, z - iz];
+      const ix = x | 0;
+      const iy = y | 0;
+      const iz = z | 0;
+      const fx = x - ix;
+      const fy = y - iy;
+      const fz = z - iz;
       const place = iz * area + iy * nx + ix;
       if (this.full[place] === 0) {
         s.base[i] = -1;
@@ -215,7 +219,9 @@ export class Field {
       s.frac[3 * i] = fx;
       s.frac[3 * i + 1] = fy;
       s.frac[3 * i + 2] = fz;
-      const [dx, dy, dz] = [CHANNELS, nx * CHANNELS, area * CHANNELS];
+      const dx = CHANNELS;
+      const dy = nx * CHANNELS;
+      const dz = area * CHANNELS;
       const raw = ((grid[k]! * (1 - fx) + grid[k + dx]! * fx) * (1 - fy) + (grid[k + dy]! * (1 - fx) + grid[k + dy + dx]! * fx) * fy) * (1 - fz) + ((grid[k + dz]! * (1 - fx) + grid[k + dz + dx]! * fx) * (1 - fy) + (grid[k + dz + dy]! * (1 - fx) + grid[k + dz + dy + dx]! * fx) * fy) * fz + this.shift;
       s.raw[i] = raw;
       const dense = raw > 20 ? raw : Math.log(1 + Math.exp(raw));
@@ -270,7 +276,9 @@ export class Field {
     const { s, net, gNet, gGrid, nx, ny } = this;
     const h = this.stepLength;
     const area = nx * ny;
-    const [corner, share, sum] = [this.corner, this.share, this.sum];
+    const corner = this.corner;
+    const share = this.share;
+    const sum = this.sum;
     sum.fill(0);
     let behind = this.rest * (w0 * BACKGROUND[0] + w1 * BACKGROUND[1] + w2 * BACKGROUND[2]);
     for (let i = this.count - 1; i >= 0; i--) {
@@ -279,14 +287,18 @@ export class Field {
       const a = s.a[i]!;
       const t = s.t[i]!;
       const w = t * a;
-      const [fx, fy, fz] = [s.frac[3 * i]!, s.frac[3 * i + 1]!, s.frac[3 * i + 2]!];
+      const fx = s.frac[3 * i]!;
+      const fy = s.frac[3 * i + 1]!;
+      const fz = s.frac[3 * i + 2]!;
       for (let c = 0; c < 8; c++) {
         corner[c] = k + ((c & 1) + ((c >> 1) & 1) * nx + (c >> 2) * area) * CHANNELS;
         share[c] = ((c & 1) === 1 ? fx : 1 - fx) * ((c & 2) === 2 ? fy : 1 - fy) * ((c & 4) === 4 ? fz : 1 - fz);
       }
       let own = 0;
       if (s.asked[i] === 1) {
-        const [c0, c1, c2] = [s.colour[3 * i]!, s.colour[3 * i + 1]!, s.colour[3 * i + 2]!];
+        const c0 = s.colour[3 * i]!;
+        const c1 = s.colour[3 * i + 1]!;
+        const c2 = s.colour[3 * i + 2]!;
         own = w0 * c0 + w1 * c1 + w2 * c2;
         // Through the network.
         const e0 = w * w0 * c0 * (1 - c0);

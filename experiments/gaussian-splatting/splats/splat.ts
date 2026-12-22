@@ -77,9 +77,19 @@ export class Splats {
     const { kept, order, cut } = this;
     for (let q = 0; q < n; q++) {
       const k = order[q]! * KEPT;
-      const [u, v, pa, pb, pc, solid] = [kept[k]!, kept[k + 1]!, kept[k + 2]!, kept[k + 3]!, kept[k + 4]!, kept[k + 5]!];
-      const [r, g, b] = [kept[k + 6]!, kept[k + 7]!, kept[k + 8]!];
-      const [x0, x1, y0, y1] = [kept[k + 9]!, kept[k + 10]!, kept[k + 11]!, kept[k + 12]!];
+      const u = kept[k]!;
+      const v = kept[k + 1]!;
+      const pa = kept[k + 2]!;
+      const pb = kept[k + 3]!;
+      const pc = kept[k + 4]!;
+      const solid = kept[k + 5]!;
+      const r = kept[k + 6]!;
+      const g = kept[k + 7]!;
+      const b = kept[k + 8]!;
+      const x0 = kept[k + 9]!;
+      const x1 = kept[k + 10]!;
+      const y0 = kept[k + 11]!;
+      const y1 = kept[k + 12]!;
       for (let y = y0; y <= y1; y++) {
         const dy = y + 0.5 - v;
         for (let x = x0; x <= x1; x++) {
@@ -112,7 +122,8 @@ export class Splats {
       const k = i * KEPT;
       let [a, b, d] = [BLUR, 0, BLUR];
       for (let w = 0; w < 3; w++) {
-        const [x, y] = [kept[k + 13 + w]!, kept[k + 16 + w]!];
+        const x = kept[k + 13 + w]!;
+        const y = kept[k + 16 + w]!;
         a += x * x;
         b += x * y;
         d += y * y;
@@ -120,9 +131,11 @@ export class Splats {
       // The ellipse's own directions, and how long it is along each.
       const half = 0.5 * (a + d);
       const r = Math.sqrt(0.25 * (a - d) * (a - d) + b * b);
-      const [l0, l1] = [Math.sqrt(half + r), Math.sqrt(Math.max(half - r, 1e-6))];
+      const l0 = Math.sqrt(half + r);
+      const l1 = Math.sqrt(Math.max(half - r, 1e-6));
       const t = 0.5 * Math.atan2(2 * b, a - d);
-      const [co, si] = [Math.cos(t), Math.sin(t)];
+      const co = Math.cos(t);
+      const si = Math.sin(t);
       out.set([kept[k]!, kept[k + 1]!, depth[i]!, kept[k + 5]!, co * l0, si * l0, -si * l1, co * l1, kept[k + 6]!, kept[k + 7]!, kept[k + 8]!], q * 11);
     }
     return n;
@@ -135,7 +148,9 @@ export class Splats {
     let n = 0;
     for (let i = 0; i < this.count; i++) {
       const o = i * PER;
-      const [wx, wy, wz] = [p[o]! - c.at[0], p[o + 1]! - c.at[1], p[o + 2]! - c.at[2]];
+      const wx = p[o]! - c.at[0];
+      const wy = p[o + 1]! - c.at[1];
+      const wz = p[o + 2]! - c.at[2];
       const z = wx * c.ahead[0] + wy * c.ahead[1] + wz * c.ahead[2];
       if (z < 0.2) continue;
       const x = wx * c.right[0] + wy * c.right[1] + wz * c.right[2];
@@ -145,8 +160,13 @@ export class Splats {
       const v = (f * y) / z + c.h / 2;
       // Its axes in the world: a turn's three columns, each as long as its half axis.
       const l = 1 / Math.sqrt(p[o + 6]! ** 2 + p[o + 7]! ** 2 + p[o + 8]! ** 2 + p[o + 9]! ** 2);
-      const [a, b, d, e] = [p[o + 6]! * l, p[o + 7]! * l, p[o + 8]! * l, p[o + 9]! * l];
-      const [s0, s1, s2] = [Math.exp(p[o + 3]!), Math.exp(p[o + 4]!), Math.exp(p[o + 5]!)];
+      const a = p[o + 6]! * l;
+      const b = p[o + 7]! * l;
+      const d = p[o + 8]! * l;
+      const e = p[o + 9]! * l;
+      const s0 = Math.exp(p[o + 3]!);
+      const s1 = Math.exp(p[o + 4]!);
+      const s2 = Math.exp(p[o + 5]!);
       const m = [
         (1 - 2 * (d * d + e * e)) * s0, 2 * (b * d - a * e) * s1, 2 * (b * e + a * d) * s2,
         2 * (b * d + a * e) * s0, (1 - 2 * (b * b + e * e)) * s1, 2 * (d * e - a * b) * s2,
@@ -169,7 +189,8 @@ export class Splats {
         kept[k + 22 + q] = by;
         kept[k + 25 + q] = bz;
       }
-      const [rx, ry] = [Math.sqrt(cut * caa), Math.sqrt(cut * cbb)];
+      const rx = Math.sqrt(cut * caa);
+      const ry = Math.sqrt(cut * cbb);
       const x0 = Math.max(0, Math.ceil(u - rx - 0.5));
       const x1 = Math.min(c.w - 1, Math.floor(u + rx - 0.5));
       const y0 = Math.max(0, Math.ceil(v - ry - 0.5));
@@ -221,9 +242,19 @@ export class Splats {
     for (let at = n - 1; at >= 0; at--) {
       const i = order[at]!;
       const k = i * KEPT;
-      const [u, v, pa, pb, pc, solid] = [kept[k]!, kept[k + 1]!, kept[k + 2]!, kept[k + 3]!, kept[k + 4]!, kept[k + 5]!];
-      const [r, gr, b] = [kept[k + 6]!, kept[k + 7]!, kept[k + 8]!];
-      const [x0, x1, y0, y1] = [kept[k + 9]!, kept[k + 10]!, kept[k + 11]!, kept[k + 12]!];
+      const u = kept[k]!;
+      const v = kept[k + 1]!;
+      const pa = kept[k + 2]!;
+      const pb = kept[k + 3]!;
+      const pc = kept[k + 4]!;
+      const solid = kept[k + 5]!;
+      const r = kept[k + 6]!;
+      const gr = kept[k + 7]!;
+      const b = kept[k + 8]!;
+      const x0 = kept[k + 9]!;
+      const x1 = kept[k + 10]!;
+      const y0 = kept[k + 11]!;
+      const y1 = kept[k + 12]!;
       let [dSolid, dr, dg, db, du, dv, daa, dab, dbb] = [0, 0, 0, 0, 0, 0, 0, 0, 0];
       for (let y = y0; y <= y1; y++) {
         const dy = y + 0.5 - v;
@@ -237,7 +268,9 @@ export class Splats {
           // From back to front, the light that got past this blob tells what reached it.
           const t = left[j]! / (1 - a);
           left[j] = t;
-          const [w0, w1, w2] = [wrong[3 * j]!, wrong[3 * j + 1]!, wrong[3 * j + 2]!];
+          const w0 = wrong[3 * j]!;
+          const w1 = wrong[3 * j + 1]!;
+          const w2 = wrong[3 * j + 2]!;
           const own = w0 * r + w1 * gr + w2 * b;
           // More of this blob: more of its colour, less of all that lies behind.
           const da = t * own - behind[j]! / (1 - a);
@@ -262,7 +295,9 @@ export class Splats {
       this.seen[i]!++;
       g[o + SOLID] = dSolid * solid * (1 - solid);
       const z = this.depth[i]!;
-      const [wx, wy, wz] = [p[o]! - c.at[0], p[o + 1]! - c.at[1], p[o + 2]! - c.at[2]];
+      const wx = p[o]! - c.at[0];
+      const wy = p[o + 1]! - c.at[1];
+      const wz = p[o + 2]! - c.at[2];
       const far = 1 / Math.sqrt(wx * wx + wy * wy + wz * wz);
       const tint = [r > 0 ? dr : Math.min(dr, 0), gr > 0 ? dg : Math.min(dg, 0), b > 0 ? db : Math.min(db, 0)];
       for (let q = 0; q < 3; q++) {
@@ -279,20 +314,27 @@ export class Splats {
       let gz = (-f / (z * z)) * (x * du + y * dv);
       const dm = [0, 0, 0, 0, 0, 0, 0, 0, 0];
       for (let q = 0; q < 3; q++) {
-        const [ax, ay] = [kept[k + 13 + q]!, kept[k + 16 + q]!];
-        const [bx, by, bz] = [kept[k + 19 + q]!, kept[k + 22 + q]!, kept[k + 25 + q]!];
+        const ax = kept[k + 13 + q]!;
+        const ay = kept[k + 16 + q]!;
+        const bx = kept[k + 19 + q]!;
+        const by = kept[k + 22 + q]!;
+        const bz = kept[k + 25 + q]!;
         const ga = 2 * (daa * ax + dab * ay);
         const gb = 2 * (dab * ax + dbb * ay);
         gx -= (f / (z * z)) * bz * ga;
         gy -= (f / (z * z)) * bz * gb;
         gz += ga * ((-f / (z * z)) * bx + ((2 * f * x) / (z * z * z)) * bz) + gb * ((-f / (z * z)) * by + ((2 * f * y) / (z * z * z)) * bz);
-        const [hx, hy] = [(f / z) * ga, (f / z) * gb];
+        const hx = (f / z) * ga;
+        const hy = (f / z) * gb;
         const hz = (-f / (z * z)) * (x * ga + y * gb);
         for (let w = 0; w < 3; w++) dm[3 * w + q] = c.right[w]! * hx + c.down[w]! * hy + c.ahead[w]! * hz;
       }
       for (let w = 0; w < 3; w++) g[o + w] = c.right[w]! * gx + c.down[w]! * gy + c.ahead[w]! * gz;
       const l = Math.sqrt(p[o + 6]! ** 2 + p[o + 7]! ** 2 + p[o + 8]! ** 2 + p[o + 9]! ** 2);
-      const [qa, qb, qc, qd] = [p[o + 6]! / l, p[o + 7]! / l, p[o + 8]! / l, p[o + 9]! / l];
+      const qa = p[o + 6]! / l;
+      const qb = p[o + 7]! / l;
+      const qc = p[o + 8]! / l;
+      const qd = p[o + 9]! / l;
       const s = [Math.exp(p[o + 3]!), Math.exp(p[o + 4]!), Math.exp(p[o + 5]!)];
       const turn = [1 - 2 * (qc * qc + qd * qd), 2 * (qb * qc - qa * qd), 2 * (qb * qd + qa * qc), 2 * (qb * qc + qa * qd), 1 - 2 * (qb * qb + qd * qd), 2 * (qc * qd - qa * qb), 2 * (qb * qd - qa * qc), 2 * (qc * qd + qa * qb), 1 - 2 * (qb * qb + qc * qc)];
       const e = [0, 0, 0, 0, 0, 0, 0, 0, 0];
