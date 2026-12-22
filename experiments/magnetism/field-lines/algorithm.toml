@@ -1,0 +1,62 @@
+title = "Magnets and Filings"
+description = "Bar magnets, wires and lumps of iron to drag about, with the field drawn as iron filings show it, worked out exactly at every pixel. Let magnets go and they snap together or flip over."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "magnets.ts", "../shared/kit.ts", "../shared/view3.ts"]
+tags = ["line integral convolution", "WebGL", "fields"]
+order = 1
+
+[[params]]
+name = "scene"
+label = "Scene"
+type = "choice"
+options = ["Two magnets", "One magnet", "Two wires", "A coil", "Iron in the field", "Halbach row"]
+default = "Two magnets"
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["Iron filings", "Direction as colour"]
+default = "Iron filings"
+
+[[params]]
+name = "lines"
+label = "Draw field lines"
+type = "bool"
+default = false
+
+[[params]]
+name = "loose"
+label = "Magnets are free to move"
+type = "bool"
+default = false
+
+[[presets]]
+name = "Two magnets"
+values = { scene = "Two magnets" }
+
+[[presets]]
+name = "One magnet"
+values = { scene = "One magnet" }
+
+[[presets]]
+name = "Two wires"
+values = { scene = "Two wires" }
+
+[[presets]]
+name = "A coil"
+values = { scene = "A coil" }
+
+[[presets]]
+name = "Iron in the field"
+values = { scene = "Iron in the field" }
+
+[[presets]]
+name = "Halbach row"
+values = { scene = "Halbach row" }
+
+[[presets]]
+name = "Let them go"
+values = { scene = "Two magnets", loose = true }

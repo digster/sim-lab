@@ -1,0 +1,87 @@
+title = "Eddy Currents"
+description = "A metal sheet slides under magnets, and currents swirl in it. Slowly, they trail behind and drag: the brake on a roller coaster. Fast, they grow into a mirror image of the magnets and push them up: a train that floats. One exact formula, ripple by ripple, gives both."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "sheet.ts", "../shared/units.ts", "../shared/kit.ts"]
+tags = ["induction", "braking", "maglev", "FFT"]
+order = 3
+
+[[params]]
+name = "magnets"
+label = "Magnets"
+type = "choice"
+options = ["One pole", "North, then south", "A train's row"]
+default = "North, then south"
+
+[[params]]
+name = "speed"
+label = "Speed (m/s)"
+type = "float"
+min = 0.0
+max = 100.0
+default = 12.0
+step = 0.5
+
+[[params]]
+name = "brake"
+label = "Let it slow down by itself"
+type = "bool"
+default = false
+
+[[params]]
+name = "metal"
+label = "Sheet"
+type = "choice"
+options = ["Copper", "Aluminium", "Brass", "Steel", "Plastic"]
+default = "Aluminium"
+
+[[params]]
+name = "thickness"
+label = "Thickness (mm)"
+type = "float"
+min = 0.5
+max = 20.0
+default = 4.0
+step = 0.5
+
+[[params]]
+name = "height"
+label = "Magnets above it (mm)"
+type = "float"
+min = 2.0
+max = 50.0
+default = 8.0
+step = 1.0
+
+[[params]]
+name = "show"
+label = "Colour"
+type = "choice"
+options = ["The whole field", "The magnets' field"]
+default = "The whole field"
+
+[[params]]
+name = "quick"
+label = "Braking played this many times faster"
+type = "float"
+min = 0.1
+max = 5.0
+default = 1.0
+step = 0.1
+
+[[presets]]
+name = "Slow: a brake"
+values = { speed = 4.0, brake = false }
+
+[[presets]]
+name = "At its strongest"
+values = { speed = 14.0, brake = false }
+
+[[presets]]
+name = "Fast: a mirror"
+values = { speed = 90.0, magnets = "A train's row", thickness = 10.0, brake = false }
+
+[[presets]]
+name = "Braking to a stop"
+values = { speed = 30.0, brake = true, quick = 1.0 }
