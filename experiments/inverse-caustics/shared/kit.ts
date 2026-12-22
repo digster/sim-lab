@@ -336,7 +336,18 @@ export class Ui {
     ctx.stroke();
     for (const v of yt) this.text(fy(v), L - 5, Y(v) + 3, { size: 9.5, colour: C.dim, align: "right" });
     const xt = ticks(spec.x, Math.max(2, Math.floor((R - L) / 44)));
-    xt.forEach((v, i) => this.text(fx(v) + (i === xt.length - 1 && spec.unit ? ` ${spec.unit}` : ""), X(v), B + 13, { size: 9.5, colour: C.dim, align: i === xt.length - 1 && X(v) > R - 16 ? "right" : "center" }));
+    // From the right, so the one with the unit always fits; a label that would touch it is left out.
+    let free = Infinity;
+    for (let i = xt.length - 1; i >= 0; i--) {
+      const last = i === xt.length - 1;
+      const label = fx(xt[i]!) + (last && spec.unit ? ` ${spec.unit}` : "");
+      ctx.font = `${9.5 * u}px system-ui, sans-serif`;
+      const w = ctx.measureText(label).width / u;
+      const right = Math.min(X(xt[i]!) + w / 2, R + 4);
+      if (right > free) continue;
+      this.text(label, right, B + 13, { size: 9.5, colour: C.dim, align: "right" });
+      free = right - w - 6;
+    }
     ctx.save();
     ctx.beginPath();
     ctx.rect(L * u, (T - 3) * u, (R - L + 2) * u, (B - T + 5) * u);

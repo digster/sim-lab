@@ -1,0 +1,79 @@
+title = "Shape Annealing"
+description = "A bridge that designs itself. Joints wander, diagonals flip, joints come and go; every shape is given just the steel its lorry needs, and lighter ones are kept, along with some heavier ones while the search is still hot. Out of a plain truss comes a bow, about 15% lighter."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "annealer.ts", "../shared/bridge.ts", "../shared/traffic.ts", "../shared/fall.ts", "../shared/view.ts", "../shared/kit.ts"]
+tags = ["truss", "simulated annealing", "optimisation"]
+order = 3
+
+[[params]]
+name = "tonnes"
+label = "Lorry it must carry (tonnes)"
+type = "float"
+min = 5.0
+max = 150.0
+default = 60.0
+step = 5.0
+
+[[params]]
+name = "side"
+label = "Built"
+type = "choice"
+options = ["Above the road", "Below the road"]
+default = "Above the road"
+
+[[params]]
+name = "room"
+label = "Room for it (m)"
+type = "float"
+min = 2.0
+max = 11.0
+default = 7.0
+step = 0.5
+
+[[params]]
+name = "safety"
+label = "Times stronger than needed"
+type = "float"
+min = 1.0
+max = 3.0
+default = 1.5
+step = 0.1
+
+[[params]]
+name = "slow"
+label = "Cooling (times slower)"
+type = "float"
+min = 0.2
+max = 8.0
+default = 2.0
+step = 0.2
+
+[[params]]
+name = "seed"
+label = "Seed"
+type = "int"
+min = 1
+max = 50
+default = 1
+
+[[presets]]
+name = "Heavy lorries"
+values = { tonnes = 100.0 }
+
+[[presets]]
+name = "Footbridge"
+values = { tonnes = 5.0 }
+
+[[presets]]
+name = "Hung below"
+values = { side = "Below the road" }
+
+[[presets]]
+name = "Low headroom"
+values = { room = 2.5 }
+
+[[presets]]
+name = "Quenched: no time to wander"
+values = { slow = 0.2 }

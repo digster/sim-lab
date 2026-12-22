@@ -1,0 +1,82 @@
+title = "Bridge in Motion"
+description = "Joints as weights, members as stiff springs, and lorries on sprung wheels, 8,000 steps a second. The bridge bounces, bumps taken at the wrong speed shake it harder and harder, and when a member snaps the jolt can take its neighbours with it, in milliseconds. Cut a member with Shift-click and see whether it matters."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "../shared/bridge.ts", "../shared/traffic.ts", "../shared/fall.ts", "../shared/view.ts", "../shared/kit.ts"]
+tags = ["truss", "mass-spring", "explicit integration"]
+order = 2
+
+[[params]]
+name = "design"
+label = "Bridge"
+type = "choice"
+options = ["Warren truss", "Pratt truss", "Arch", "Cable-stayed", "Ladder (no triangles)", "Just the road"]
+default = "Warren truss"
+
+[[params]]
+name = "steel"
+label = "Members' steel (cm²)"
+type = "float"
+min = 10.0
+max = 120.0
+default = 40.0
+step = 1.0
+
+[[params]]
+name = "convoy"
+label = "Each vehicle heavier than the last"
+type = "bool"
+default = true
+
+[[params]]
+name = "speed"
+label = "Speed (m/s)"
+type = "float"
+min = 1.0
+max = 35.0
+default = 9.0
+step = 0.5
+
+[[params]]
+name = "bumps"
+label = "Dip at every joint of the road (mm)"
+type = "float"
+min = 0.0
+max = 80.0
+default = 0.0
+step = 5.0
+
+[[params]]
+name = "slow"
+label = "Slow motion (times)"
+type = "float"
+min = 1.0
+max = 20.0
+default = 1.0
+step = 0.5
+
+[[params]]
+name = "replay"
+label = "Slow motion once it breaks (times)"
+type = "float"
+min = 1.0
+max = 40.0
+default = 6.0
+step = 1.0
+
+[[presets]]
+name = "Convoy over a truss"
+values = { design = "Warren truss", speed = 9.0, bumps = 0.0 }
+
+[[presets]]
+name = "Bumps at the wrong speed"
+values = { design = "Warren truss", speed = 14.0, bumps = 50.0 }
+
+[[presets]]
+name = "Cable-stayed"
+values = { design = "Cable-stayed", speed = 9.0 }
+
+[[presets]]
+name = "Just the road"
+values = { design = "Just the road", steel = 80.0 }
