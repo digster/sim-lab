@@ -1,0 +1,109 @@
+title = "Drivers and Cruise Control"
+description = "Twenty-two people drive round a circle with nothing in their way, and a jam forms and drifts backwards. Brake a car, hand some of them cruise control, or let one patient car swallow the waves."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "idm.ts", "../shared/kit.ts", "../shared/road.ts"]
+tags = ["car following", "intelligent driver model", "control"]
+order = 1
+
+[[params]]
+name = "cars"
+label = "Cars"
+type = "int"
+min = 4
+max = 60
+default = 22
+
+[[params]]
+name = "length"
+label = "Length of the road (m)"
+type = "float"
+min = 150.0
+max = 800.0
+default = 230.0
+step = 10.0
+
+[[params]]
+name = "cruise"
+label = "Cars on cruise control (%)"
+type = "float"
+min = 0.0
+max = 100.0
+default = 0.0
+step = 5.0
+
+[[params]]
+name = "steady"
+label = "One patient car"
+type = "bool"
+default = false
+
+[[params]]
+name = "careless"
+label = "People's carelessness"
+type = "float"
+min = 0.0
+max = 0.6
+default = 0.15
+step = 0.01
+
+[[params]]
+name = "brisk"
+label = "People speed up at (m/s²)"
+type = "float"
+min = 0.3
+max = 3.0
+default = 0.75
+step = 0.05
+
+[[params]]
+name = "gap"
+label = "Time gap people keep (s)"
+type = "float"
+min = 0.5
+max = 2.5
+default = 0.9
+step = 0.1
+
+[[params]]
+name = "limit"
+label = "Speed they would like (km/h)"
+type = "float"
+min = 20.0
+max = 120.0
+default = 40.0
+step = 5.0
+
+[[params]]
+name = "quick"
+label = "Time runs (times)"
+type = "float"
+min = 0.5
+max = 20.0
+default = 4.0
+step = 0.5
+
+[[presets]]
+name = "Sugiyama's experiment"
+values = { cars = 22, length = 230.0, cruise = 0.0, steady = false }
+
+[[presets]]
+name = "Half on cruise control"
+values = { cars = 20, length = 230.0, cruise = 50.0, steady = false }
+
+[[presets]]
+name = "All on cruise control"
+values = { cars = 22, length = 230.0, cruise = 100.0, steady = false }
+
+[[presets]]
+name = "One patient car"
+values = { cars = 18, length = 230.0, cruise = 0.0, steady = true }
+
+[[presets]]
+name = "Room enough"
+values = { cars = 13, length = 230.0, cruise = 0.0, steady = false }
+
+[[presets]]
+name = "Motorway"
+values = { cars = 40, length = 800.0, cruise = 0.0, steady = false, limit = 110.0, gap = 1.1, quick = 8.0 }
