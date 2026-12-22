@@ -1,0 +1,99 @@
+title = "Division of Labour"
+description = "Three jobs, a nest full of ants and nobody in charge. Each ant minds a job when its cry is louder than her own threshold, and minds sooner what she has done before. Take all the nurses away and see who takes over."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "nest.ts", "../shared/kit.ts"]
+tags = ["response thresholds", "self-organisation"]
+order = 3
+
+[[params]]
+name = "ants"
+label = "Ants"
+type = "int"
+min = 20
+max = 300
+default = 120
+
+[[params]]
+name = "unlike"
+label = "How unlike they are born"
+type = "float"
+min = 0.0
+max = 1.5
+default = 0.4
+step = 0.05
+
+[[params]]
+name = "learns"
+label = "How much doing a job teaches"
+type = "float"
+min = 0.0
+max = 2.0
+default = 0.3
+step = 0.05
+
+[[params]]
+name = "brood"
+label = "The brood's needs"
+type = "float"
+min = 0.0
+max = 6.0
+default = 1.5
+step = 0.1
+
+[[params]]
+name = "rubbish"
+label = "The rubbish"
+type = "float"
+min = 0.0
+max = 6.0
+default = 1.0
+step = 0.1
+
+[[params]]
+name = "stores"
+label = "The stores' needs"
+type = "float"
+min = 0.0
+max = 6.0
+default = 2.0
+step = 0.1
+
+[[params]]
+name = "tires"
+label = "Chance of leaving off, a second"
+type = "float"
+min = 0.01
+max = 0.5
+default = 0.1
+step = 0.01
+
+[[params]]
+name = "quick"
+label = "Time runs (times)"
+type = "float"
+min = 0.5
+max = 40.0
+default = 8.0
+step = 0.5
+
+[[presets]]
+name = "Born unlike, and learning"
+values = { unlike = 0.4, learns = 0.3 }
+
+[[presets]]
+name = "All alike, learning nothing"
+values = { unlike = 0.0, learns = 0.0 }
+
+[[presets]]
+name = "All alike, but learning"
+values = { unlike = 0.0, learns = 0.3 }
+
+[[presets]]
+name = "Born to it"
+values = { unlike = 1.0, learns = 0.0 }
+
+[[presets]]
+name = "A hungry brood"
+values = { brood = 5.0, unlike = 0.4, learns = 0.3 }

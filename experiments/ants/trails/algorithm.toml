@@ -1,0 +1,127 @@
+title = "Foraging Trails"
+description = "Thousands of ants that can smell only what is just in front of them find food, lay trails to it and carry it home. Draw walls across their road, put down more food, wipe a trail out, and watch them find another way."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "colony.ts", "../shared/kit.ts"]
+tags = ["agents", "pheromones", "self-organisation"]
+order = 1
+
+[[params]]
+name = "ants"
+label = "Ants"
+type = "int"
+min = 100
+max = 6000
+default = 2000
+
+[[params]]
+name = "ground"
+label = "Ground"
+type = "choice"
+options = ["Open field", "Two gaps in a wall", "Maze"]
+default = "Two gaps in a wall"
+
+[[params]]
+name = "home"
+label = "They find home by"
+type = "choice"
+options = ["Scent", "Counting steps"]
+default = "Scent"
+
+[[params]]
+name = "fades"
+label = "Scent fades (% a tick)"
+type = "float"
+min = 0.1
+max = 10.0
+default = 2.0
+step = 0.1
+
+[[params]]
+name = "spreads"
+label = "Scent spreads (% a tick)"
+type = "float"
+min = 0.0
+max = 30.0
+default = 2.0
+step = 0.5
+
+[[params]]
+name = "dry"
+label = "An ant's scent lasts (ticks)"
+type = "float"
+min = 50.0
+max = 1000.0
+default = 300.0
+step = 10.0
+
+[[params]]
+name = "strict"
+label = "How strictly they follow it"
+type = "float"
+min = 0.0
+max = 10.0
+default = 5.0
+step = 0.5
+
+[[params]]
+name = "wander"
+label = "How much they wander"
+type = "float"
+min = 0.0
+max = 0.8
+default = 0.12
+step = 0.01
+
+[[params]]
+name = "show"
+label = "Show"
+type = "choice"
+options = ["Both scents", "Way to food", "Way home"]
+default = "Both scents"
+
+[[params]]
+name = "brush"
+label = "Brush"
+type = "choice"
+options = ["Wall", "Food", "Clear", "Wipe scent"]
+default = "Wall"
+
+[[params]]
+name = "width"
+label = "Brush's half-width"
+type = "float"
+min = 1.0
+max = 12.0
+default = 2.5
+step = 0.5
+
+[[params]]
+name = "ticks"
+label = "Ticks a frame"
+type = "float"
+min = 0.5
+max = 20.0
+default = 3.0
+step = 0.5
+
+[[presets]]
+name = "Two gaps in a wall"
+values = { ground = "Two gaps in a wall", home = "Scent", strict = 5.0, fades = 2.0 }
+
+[[presets]]
+name = "Open field"
+values = { ground = "Open field", home = "Scent", strict = 5.0, fades = 2.0 }
+
+[[presets]]
+name = "Maze"
+values = { ground = "Maze", home = "Scent", strict = 5.0, fades = 2.0 }
+
+[[presets]]
+name = "Desert ants, counting steps"
+values = { ground = "Open field", home = "Counting steps", strict = 5.0, fades = 2.0 }
+
+[[presets]]
+name = "Hardly listening"
+values = { ground = "Two gaps in a wall", home = "Scent", strict = 1.0, fades = 2.0 }
