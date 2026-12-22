@@ -112,3 +112,5 @@
 ## 2026-12-22
 
 - (With ten screenshots of a wish list) Plan and work on these. New experiments: Destruction and Fracture ⭐, Bridge Engineering, Magnetism, Inverse Caustics ⭐, Metalworking, Paint and Ink, Camera and Lens Simulation ⭐, Iridescent Materials, 3D Gaussian Splatting, Evolving Creatures ⭐, Artificial Ecosystem, Ant Colonies, Flocking and Crowds, Procedural Plants, Self-Organising Cities, Phantom Traffic Jams, Robotic Arms, Procedural Worlds. Additions to existing ones: Water Rendering ⭐ (a GPU-driven 3D ocean with an orbiting camera, underwater rendering, breaking waves, floating objects), Cloth (self-collision, cutting, tearing, stitching, moving objects, clothing on an articulated body), N-Body Gravity (planetary systems, tidal disruption, other integrators, energy errors drawn), Wind Tunnel ⭐ (3D airflow around cars and wings, live lift and drag, spoilers, ground effect, drafting).
+- Merge into main
+- Raise a PR instead.
