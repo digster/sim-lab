@@ -1,0 +1,74 @@
+title = "Passing Without Bumping"
+description = "People who all walk straight at one another. Each works out which velocities would lead to a bump and gives way by just half, trusting the other to do the rest. Compare with giving way alone, with being pushed apart, and with eyes shut."
+language = "typescript"
+runtime = "web"
+output = "canvas"
+files = ["main.ts", "orca.ts", "../shared/kit.ts"]
+tags = ["ORCA", "velocity obstacles", "linear programming"]
+order = 4
+
+[[params]]
+name = "scene"
+label = "Scene"
+type = "choice"
+options = ["Across a circle", "Two streams", "Four ways"]
+default = "Across a circle"
+
+[[params]]
+name = "method"
+label = "How they avoid each other"
+type = "choice"
+options = ["Half each (ORCA)", "Each alone", "Pushed apart", "Eyes shut"]
+default = "Half each (ORCA)"
+
+[[params]]
+name = "people"
+label = "People"
+type = "int"
+min = 2
+max = 200
+default = 60
+
+[[params]]
+name = "horizon"
+label = "They look ahead (s)"
+type = "float"
+min = 0.5
+max = 8.0
+default = 3.0
+step = 0.5
+
+[[params]]
+name = "trails"
+label = "Trails"
+type = "bool"
+default = true
+
+[[params]]
+name = "quick"
+label = "Time runs (times)"
+type = "float"
+min = 0.5
+max = 8.0
+default = 2.0
+step = 0.5
+
+[[presets]]
+name = "Across a circle"
+values = { scene = "Across a circle", method = "Half each (ORCA)", people = 60 }
+
+[[presets]]
+name = "Two people, each alone"
+values = { scene = "Across a circle", method = "Each alone", people = 2, quick = 1.0 }
+
+[[presets]]
+name = "Two streams"
+values = { scene = "Two streams", method = "Half each (ORCA)", people = 90 }
+
+[[presets]]
+name = "Four ways"
+values = { scene = "Four ways", method = "Half each (ORCA)", people = 110 }
+
+[[presets]]
+name = "Pushed apart"
+values = { scene = "Across a circle", method = "Pushed apart", people = 60 }

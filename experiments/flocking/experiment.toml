@@ -1,0 +1,4 @@
+title = "Flocking and Crowds"
+description = "Birds that go by their nearest seven, fish that mill round nothing, a crowd at a door that is too narrow, and walkers who meet head on and do not bump. What many do when each minds only those beside it."
+tags = ["agents", "crowds", "complex systems"]
+cover = "birds"
