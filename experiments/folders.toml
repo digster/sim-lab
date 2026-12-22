@@ -35,6 +35,7 @@ experiments = [
   "sky",
   "gi-2d",
   "black-holes",
+  "inverse-caustics",
   "image-effects",
 ]
 
